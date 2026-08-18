@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+
+class ProductController extends Controller
+{
+    public function index(Request $request)
+    {
+        $user  = $request->user();
+        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        $products = $owner->products()->latest()->get();
+        $reports  = \App\Models\StoreReport::where('seller_user_id', $owner->id)
+            ->with(['product:id,name'])
+            ->latest()
+            ->get();
+
+        return Inertia::render('Dashboard/Store', [
+            'products' => $products,
+            'reports'  => $reports,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name'                  => 'required|string|max:255',
+            'description'           => 'nullable|string',
+            'price'                 => 'nullable|numeric|min:0',
+            'is_price_variable'     => 'boolean',
+            'external_payment_link' => 'nullable|url|max:255',
+            'image'                 => 'nullable|image|max:5120',
+            'images.*'              => 'nullable|image|max:5120',
+            'attributes'            => 'nullable|array',
+            'listing_type'          => 'required|in:product,service',
+            'service_delivery'      => 'nullable|string|max:255',
+            'stock'                 => 'nullable|integer|min:0',
+        ]);
+
+        $isVariable = $request->boolean('is_price_variable');
+        $price = $isVariable ? 0 : ($validated['price'] ?? 0);
+
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('products', 'public');
+        }
+
+        $images = [];
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $file) {
+                $images[] = $file->store('products', 'public');
+            }
+        }
+
+        if ($imagePath && !in_array($imagePath, $images)) {
+            array_unshift($images, $imagePath);
+        }
+
+        $user  = $request->user();
+        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+
+        $owner->products()->create([
+            'name'                  => $validated['name'],
+            'description'           => $validated['description'],
+            'price'                 => $price,
+            'is_price_variable'     => $isVariable,
+            'external_payment_link' => $validated['external_payment_link'],
+            'image_path'            => $imagePath ?? ($images[0] ?? null),
+            'images'                => $images,
+            'attributes'            => $validated['attributes'] ?? null,
+            'listing_type'          => $validated['listing_type'],
+            'service_delivery'      => $validated['service_delivery'] ?? null,
+            'stock'                 => $validated['stock'] ?? null,
+        ]);
+
+        return back()->with('message', 'Listing added successfully.');
+    }
+
+    public function update(Request $request, Product $product)
+    {
+        $this->authorizeProductAccess($request->user(), $product);
+
+        $validated = $request->validate([
+            'name'                  => 'required|string|max:255',
+            'description'           => 'nullable|string',
+            'price'                 => 'nullable|numeric|min:0',
+            'is_price_variable'     => 'boolean',
+            'external_payment_link' => 'nullable|url|max:255',
+            'image'                 => 'nullable|image|max:5120',
+            'images.*'              => 'nullable|image|max:5120',
+            'retained_images'       => 'nullable|array',
+            'attributes'            => 'nullable|array',
+            'listing_type'          => 'required|in:product,service',
+            'service_delivery'      => 'nullable|string|max:255',
+            'stock'                 => 'nullable|integer|min:0',
+        ]);
+
+        $isVariable = $request->boolean('is_price_variable');
+        $price = $isVariable ? 0 : ($validated['price'] ?? 0);
+
+        // Manage retained vs deleted images safely
+        $existingImages = is_array($product->images) ? $product->images : ($product->image_path ? [$product->image_path] : []);
+        $rawRetained = $request->input('retained_images', $existingImages);
+        $retainedImages = is_array($rawRetained) ? array_values(array_intersect($rawRetained, $existingImages)) : $existingImages;
+
+        // Delete discarded image files (only those that actually belonged to this product)
+        $discardedImages = array_diff($existingImages, $retainedImages);
+        foreach ($discardedImages as $discarded) {
+            Storage::disk('public')->delete($discarded);
+        }
+
+        $imagesList = array_values($retainedImages);
+
+        if ($request->hasFile('image')) {
+            if ($product->image_path && !in_array($product->image_path, $imagesList)) {
+                Storage::disk('public')->delete($product->image_path);
+            }
+            $newCover = $request->file('image')->store('products', 'public');
+            $product->image_path = $newCover;
+            if (!in_array($newCover, $imagesList)) {
+                array_unshift($imagesList, $newCover);
+            }
+        }
+
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $file) {
+                $imagesList[] = $file->store('products', 'public');
+            }
+        }
+
+        $product->update([
+            'name'                  => $validated['name'],
+            'description'           => $validated['description'],
+            'price'                 => $price,
+            'is_price_variable'     => $isVariable,
+            'external_payment_link' => $validated['external_payment_link'],
+            'image_path'            => $product->image_path ?? ($imagesList[0] ?? null),
+            'images'                => array_values(array_unique($imagesList)),
+            'attributes'            => $validated['attributes'] ?? null,
+            'listing_type'          => $validated['listing_type'],
+            'service_delivery'      => $validated['service_delivery'] ?? null,
+            'stock'                 => $validated['stock'] ?? null,
+        ]);
+
+        return back()->with('message', 'Listing updated successfully.');
+    }
+
+    public function destroy(Request $request, Product $product)
+    {
+        $this->authorizeProductAccess($request->user(), $product);
+
+        if ($product->image_path) {
+            Storage::disk('public')->delete($product->image_path);
+        }
+
+        if (is_array($product->images)) {
+            foreach ($product->images as $imgPath) {
+                Storage::disk('public')->delete($imgPath);
+            }
+        }
+
+        $product->delete();
+        return back()->with('message', 'Listing deleted successfully.');
+    }
+
+    private function authorizeProductAccess($user, Product $product)
+    {
+        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        if ($product->user_id !== $owner->id) {
+            abort(403);
+        }
+    }
+}
