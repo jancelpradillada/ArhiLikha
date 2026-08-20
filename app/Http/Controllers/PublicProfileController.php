@@ -13,8 +13,10 @@ class PublicProfileController extends Controller
      */
     public function show(string $username): Response
     {
-        $user = User::where('username', $username)
-            ->firstOrFail();
+        $user = User::findCachedByUsername($username);
+        if (!$user) {
+            abort(404);
+        }
 
         /** @var \App\Models\User|null $authUser */
         $authUser    = auth()->user();
@@ -89,8 +91,10 @@ class PublicProfileController extends Controller
      */
     public function portfolio(string $username): Response
     {
-        $user = User::where('username', $username)
-            ->firstOrFail();
+        $user = User::findCachedByUsername($username);
+        if (!$user) {
+            abort(404);
+        }
 
         // Check if NFC card is active
         if (!$user->nfc_active) {

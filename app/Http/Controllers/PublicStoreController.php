@@ -16,8 +16,10 @@ class PublicStoreController extends Controller
      */
     public function show(string $username)
     {
-        $user = User::where('username', $username)
-            ->firstOrFail();
+        $user = User::findCachedByUsername($username);
+        if (!$user) {
+            abort(404);
+        }
 
         if (!$user->nfc_active) {
             abort(404, 'Store not found or unavailable.');

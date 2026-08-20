@@ -10,35 +10,35 @@ interface DashboardLayoutProps {
 }
 
 const userNavItems = [
-    { category: 'Main', label: 'Overview',   icon: '⊞', href: '/dashboard',           routeKey: 'dashboard' },
-    { category: 'Resources', label: "QR Vault",   icon: <CreditCard className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/qr-vault",   routeKey: "dashboard.qrvault" },
-    { category: 'Resources', label: "Portfolio",  icon: <FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/portfolio",  routeKey: "dashboard.portfolio" },
-    { category: 'Resources', label: "Store",      icon: <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/store",      routeKey: "store.index" },
-    { category: 'Social', label: "My Network", icon: <Globe className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/network",    routeKey: "network.index" },
-    { category: 'Social', label: "Messages",   icon: <MessageCircle className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/chat",       routeKey: "chat.index" },
-    { category: 'Business', label: "Leads",      icon: <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/leads",      routeKey: "dashboard.leads.index", businessOnly: true },
-    { category: 'Business', label: "Orders",     icon: <ShoppingCart className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/orders",     routeKey: "dashboard.orders.index", businessOnly: true },
-    { category: 'Business', label: "Quotes",     icon: <FileText className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/quotes",     routeKey: "dashboard.quotes.index", businessOnly: true },
-    { category: 'Business', label: "Analytics",  icon: <BarChart className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/analytics",  routeKey: "dashboard.analytics", businessOnly: true },
-    { category: 'Business', label: "Team",       icon: <Users className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/team",       routeKey: "dashboard.team.index", businessOnly: true },
-    { category: 'Management', label: "Order NFC Card", icon: <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/card-orders", routeKey: "dashboard.card-orders" },
-    { category: 'Settings', label: "Settings",   icon: <Settings className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/profile",              routeKey: "profile.edit" },
+    { category: 'Main',           label: 'Overview',        icon: '⊞',                                                                        href: '/dashboard',           routeKey: 'dashboard' },
+    { category: 'Digital Brand',  label: 'Portfolio',       icon: <FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/dashboard/portfolio',  routeKey: 'dashboard.portfolio' },
+    { category: 'Digital Brand',  label: 'QR Vault',         icon: <CreditCard className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/dashboard/qr-vault',   routeKey: 'dashboard.qrvault' },
+    { category: 'E-Commerce',     label: 'Store',           icon: <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/dashboard/store',      routeKey: 'store.index' },
+    { category: 'E-Commerce',     label: 'Orders',          icon: <ShoppingCart className="inline-block w-5 h-5 mr-1 align-text-bottom" />,    href: '/dashboard/orders',     routeKey: 'dashboard.orders.index', businessOnly: true },
+    { category: 'E-Commerce',     label: 'Quotes',          icon: <FileText className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/dashboard/quotes',     routeKey: 'dashboard.quotes.index', businessOnly: true },
+    { category: 'Network & CRM',  label: 'My Network',      icon: <Globe className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/dashboard/network',    routeKey: 'network.index' },
+    { category: 'Network & CRM',  label: 'Messages',        icon: <MessageCircle className="inline-block w-5 h-5 mr-1 align-text-bottom" />,    href: '/dashboard/chat',       routeKey: 'chat.index' },
+    { category: 'Network & CRM',  label: 'Leads',           icon: <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" />,          href: '/dashboard/leads',      routeKey: 'dashboard.leads.index', businessOnly: true },
+    { category: 'Network & CRM',  label: 'Analytics',       icon: <BarChart className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/dashboard/analytics',  routeKey: 'dashboard.analytics', businessOnly: true },
+    { category: 'NFC Hardware',   label: 'Order NFC Card',  icon: <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />,         href: '/dashboard/card-orders', routeKey: 'dashboard.card-orders' },
+    { category: 'Account',        label: 'Team',            icon: <Users className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/dashboard/team',       routeKey: 'dashboard.team.index', businessOnly: true },
+    { category: 'Account',        label: 'Settings',        icon: <Settings className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/profile',              routeKey: 'profile.edit' },
 ];
 
 const adminNavItems = [
-    { category: 'Overview', label: 'Platform Overview', icon: '⊞', href: '/admin/dashboard',            routeKey: 'admin.dashboard' },
-    { category: 'CRM & Users', label: "Users CRM",         icon: <Users className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/users",                routeKey: "admin.users.index" },
-    { category: 'CRM & Users', label: "Portfolios CRM",    icon: <FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/portfolios",           routeKey: "admin.portfolios.index" },
-    { category: 'CRM & Users', label: "Issue Reports",     icon: <AlertTriangle className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/reports",              routeKey: "admin.reports.index" },
-    { category: 'CRM & Users', label: "Messages",          icon: <MessageCircle className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/dashboard/chat",          routeKey: "chat.index" },
-    { category: 'Content & Assets', label: "Portfolio Themes",  icon: <Palette className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/portfolio-templates",  routeKey: "admin.portfolio-templates.index" },
-    { category: 'Content & Assets', label: "Stores & Products", icon: <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/stores",               routeKey: "admin.stores.index" },
-    { category: 'Content & Assets', label: "Card Orders",       icon: <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/card-orders",          routeKey: "admin.card-orders.index" },
-    { category: 'Content & Assets', label: "NFC Designs",       icon: <CreditCard className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/nfc-designs",          routeKey: "admin.nfc-designs.index" },
-    { category: 'Landing Page Editor', label: "Landing Content",   icon: <Globe className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/landing/features",     routeKey: "admin.landing.features.index" },
-    { category: 'Landing Page Editor', label: "Pricing Plans",     icon: <Banknote className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/landing/pricing",      routeKey: "admin.landing.pricing.index" },
-    { category: 'Marketing', label: "Promotions",        icon: <Flame className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/promotions",           routeKey: "admin.promotions.index" },
-    { category: 'Settings', label: "System Settings",   icon: <Settings className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: "/admin/settings",             routeKey: "admin.settings.index" },
+    { category: 'Overview',             label: 'Platform Overview', icon: '⊞',                                                                        href: '/admin/dashboard',            routeKey: 'admin.dashboard' },
+    { category: 'User & CRM',           label: 'Users CRM',         icon: <Users className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/admin/users',                routeKey: 'admin.users.index' },
+    { category: 'User & CRM',           label: 'Portfolios CRM',    icon: <FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/admin/portfolios',           routeKey: 'admin.portfolios.index' },
+    { category: 'User & CRM',           label: 'Issue Reports',     icon: <AlertTriangle className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: '/admin/reports',              routeKey: 'admin.reports.index' },
+    { category: 'User & CRM',           label: 'Messages',          icon: <MessageCircle className="inline-block w-5 h-5 mr-1 align-text-bottom" />,    href: '/dashboard/chat',          routeKey: 'chat.index' },
+    { category: 'Assets & Fulfillment', label: 'Portfolio Themes',  icon: <Palette className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/admin/portfolio-templates',  routeKey: 'admin.portfolio-templates.index' },
+    { category: 'Assets & Fulfillment', label: 'Stores & Products', icon: <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/admin/stores',               routeKey: 'admin.stores.index' },
+    { category: 'Assets & Fulfillment', label: 'Card Orders',       icon: <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />,         href: '/admin/card-orders',          routeKey: 'admin.card-orders.index' },
+    { category: 'Assets & Fulfillment', label: 'NFC Designs',       icon: <CreditCard className="inline-block w-5 h-5 mr-1 align-text-bottom" />,      href: '/admin/nfc-designs',          routeKey: 'admin.nfc-designs.index' },
+    { category: 'CMS & Marketing',      label: 'Landing Content',   icon: <Globe className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/admin/landing/features',     routeKey: 'admin.landing.features.index' },
+    { category: 'CMS & Marketing',      label: 'Pricing Plans',     icon: <Banknote className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/admin/landing/pricing',      routeKey: 'admin.landing.pricing.index' },
+    { category: 'CMS & Marketing',      label: 'Promotions',        icon: <Flame className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/admin/promotions',           routeKey: 'admin.promotions.index' },
+    { category: 'System',               label: 'System Settings',   icon: <Settings className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/admin/settings',             routeKey: 'admin.settings.index' },
 ];
 
 export default function DashboardLayout({ children, title = 'Dashboard' }: PropsWithChildren<DashboardLayoutProps>) {
@@ -119,7 +119,7 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                 .glass { background: rgba(139,92,246,0.06); backdrop-filter: blur(20px); border: 1px solid rgba(139,92,246,0.14); }
                 .main-content { flex: 1; overflow-y: auto; }
                 .top-bar { position: sticky; top: 0; z-index: 30; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; background: rgba(7,11,26,0.88); backdrop-filter: blur(24px); border-bottom: 1px solid rgba(139,92,246,0.12); box-shadow: 0 1px 0 rgba(139,92,246,0.06), 0 4px 24px rgba(0,0,0,0.25); }
-                @media (max-width: 768px) { .sidebar { transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); position: fixed; z-index: 50; height: 100dvh; } .sidebar.open { transform: translateX(0); } }
+                @media (max-width: 768px) { .sidebar { transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); position: fixed; z-index: 9999; height: 100dvh; } .sidebar.open { transform: translateX(0); } }
                 @media (min-width: 769px) { .hamburger-btn { display: none !important; } }
                 .sub-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.03em; }
                 .nav-section-label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.2); letter-spacing: 0.12em; text-transform: uppercase; padding: 0 16px; margin-bottom: 8px; }
@@ -262,7 +262,7 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
 
             {/* Mobile overlay */}
             {sidebarOpen && (
-                <div onClick={() => setSidebarOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', zIndex: 40, backdropFilter: 'blur(4px)' }} />
+                <div onClick={() => setSidebarOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', zIndex: 9998, backdropFilter: 'blur(4px)' }} />
             )}
 
             {/* ── MAIN ─────────────────────────────────────────────────── */}

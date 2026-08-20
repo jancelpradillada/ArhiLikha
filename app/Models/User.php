@@ -31,6 +31,7 @@ class User extends Authenticatable
         'payment_details',
         'nfc_active',
         'parent_id',
+        'last_seen_at',
     ];
 
     /**
@@ -42,6 +43,41 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
+
+    /**
+     * The accessors to append to the model's array form.
+     *
+     * @var list<string>
+     */
+    protected $appends = [
+        'avatar',
+        'is_online',
+        'last_seen_human',
+    ];
+
+    /**
+     * Get the user's avatar image URL from profile_data.
+     */
+    public function getAvatarAttribute(): ?string
+    {
+        return $this->profile_data['avatar'] ?? null;
+    }
+
+    public function getIsOnlineAttribute(): bool
+    {
+        return $this->last_seen_at ? $this->last_seen_at->gt(now()->subMinutes(3)) : false;
+    }
+
+    public function getLastSeenHumanAttribute(): string
+    {
+        if (!$this->last_seen_at) {
+            return 'Offline';
+        }
+        if ($this->is_online) {
+            return 'Active now';
+        }
+        return 'Offline • Last seen ' . $this->last_seen_at->diffForHumans();
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -56,7 +92,56 @@ class User extends Authenticatable
             'profile_data'      => 'array',
             'payment_details'   => 'array',
             'nfc_active'        => 'boolean',
+            'last_seen_at'      => 'datetime',
         ];
+    }
+
+    /**
+     * Boot model listeners for event-driven cache invalidation.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (User $user) {
+            $user->clearUserCache();
+        });
+
+        static::deleted(function (User $user) {
+            $user->clearUserCache();
+        });
+    }
+
+    /**
+     * Find a user by ID using database cache.
+     */
+    public static function findCachedById(int $id): ?self
+    {
+        return \Illuminate\Support\Facades\Cache::remember("user_id_{$id}", 86400, function () use ($id) {
+            return self::find($id);
+        });
+    }
+
+    /**
+     * Find a user by Username using database cache.
+     */
+    public static function findCachedByUsername(string $username): ?self
+    {
+        return \Illuminate\Support\Facades\Cache::remember("user_username_{$username}", 86400, function () use ($username) {
+            return self::where('username', $username)->first();
+        });
+    }
+
+    /**
+     * Clear all database cache keys associated with this user.
+     */
+    public function clearUserCache(): void
+    {
+        \Illuminate\Support\Facades\Cache::forget("user_id_{$this->id}");
+        if ($this->username) {
+            \Illuminate\Support\Facades\Cache::forget("user_username_{$this->username}");
+        }
+        if ($this->parent_id) {
+            \Illuminate\Support\Facades\Cache::forget("user_sub_accounts_{$this->parent_id}");
+        }
     }
 
     /**

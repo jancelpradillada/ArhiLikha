@@ -129,6 +129,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Chat
     Route::get('/dashboard/chat', [\App\Http\Controllers\ChatController::class, 'index'])->name('chat.index');
+    Route::get('/api/chat-connections', [\App\Http\Controllers\ChatController::class, 'getConnections'])->name('chat.connections');
     Route::get('/api/chat/{contact}', [\App\Http\Controllers\ChatController::class, 'show'])->name('chat.show');
     Route::post('/api/chat', [\App\Http\Controllers\ChatController::class, 'store'])->name('chat.store');
 

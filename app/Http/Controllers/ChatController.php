@@ -10,31 +10,101 @@ use Inertia\Inertia;
 
 class ChatController extends Controller
 {
+    private function updatePresenceIfNeeded(User $user)
+    {
+        if (!$user->last_seen_at || $user->last_seen_at->lt(now()->subMinutes(2))) {
+            User::where('id', $user->id)->update(['last_seen_at' => now()]);
+        }
+    }
+
+    private function fetchEnrichedConnections(User $user)
+    {
+        $connections = $user->connections()->with('connectedUser')->get()->map(function ($conn) {
+            $u = $conn->connectedUser;
+            if ($u) {
+                $u->avatar = $u->avatar ?? ($u->profile_data['avatar'] ?? null);
+            }
+            return $u;
+        })->filter();
+
+        $followers = \App\Models\Connection::where('connected_user_id', $user->id)->with('user')->get()->map(function ($conn) {
+            $u = $conn->user;
+            if ($u) {
+                $u->avatar = $u->avatar ?? ($u->profile_data['avatar'] ?? null);
+            }
+            return $u;
+        })->filter();
+
+        $mergedUsers = $connections->concat($followers)->unique('id');
+        if ($mergedUsers->isEmpty()) {
+            return collect();
+        }
+
+        $userIDs = $mergedUsers->pluck('id');
+
+        // BATCH QUERY 1: All unread counts grouped by sender in ONE query
+        $unreadCounts = Message::where('receiver_id', $user->id)
+            ->whereIn('sender_id', $userIDs)
+            ->where('is_read', false)
+            ->selectRaw('sender_id, COUNT(*) as count')
+            ->groupBy('sender_id')
+            ->pluck('count', 'sender_id');
+
+        // BATCH QUERY 2: Latest message per contact in ONE query using subselect
+        $latestMessages = Message::whereIn('id', function ($query) use ($user, $userIDs) {
+            $query->selectRaw('MAX(id)')
+                ->from('messages')
+                ->where(function ($q) use ($user, $userIDs) {
+                    $q->where('sender_id', $user->id)->whereIn('receiver_id', $userIDs);
+                })
+                ->orWhere(function ($q) use ($user, $userIDs) {
+                    $q->whereIn('sender_id', $userIDs)->where('receiver_id', $user->id);
+                })
+                ->groupByRaw('CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END', [$user->id]);
+        })->get()->keyBy(function ($msg) use ($user) {
+            return $msg->sender_id == $user->id ? $msg->receiver_id : $msg->sender_id;
+        });
+
+        return $mergedUsers->map(function ($c) use ($unreadCounts, $latestMessages) {
+            $latestMsg = $latestMessages->get($c->id);
+
+            $c->unread_count = $unreadCounts->get($c->id, 0);
+            $c->latest_message_snippet = $latestMsg ? $latestMsg->content : null;
+            $c->latest_message_at = $latestMsg ? $latestMsg->created_at->toIso8601String() : null;
+
+            return $c;
+        })->sort(function ($a, $b) {
+            if (($a->unread_count > 0) !== ($b->unread_count > 0)) {
+                return ($b->unread_count > 0) <=> ($a->unread_count > 0);
+            }
+            return ($b->latest_message_at ?? '') <=> ($a->latest_message_at ?? '');
+        })->values();
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
-
-        // Get network connections (users I've saved)
-        $connections = $user->connections()->with('connectedUser')->get()->map(function ($conn) {
-            return $conn->connectedUser;
-        });
-
-        // Add users who have saved me to my connections
-        $followers = \App\Models\Connection::where('connected_user_id', $user->id)->with('user')->get()->map(function ($conn) {
-            return $conn->user;
-        });
-
-        // Merge and unique
-        $allConnections = $connections->concat($followers)->unique('id')->values();
+        $this->updatePresenceIfNeeded($user);
 
         return Inertia::render('Dashboard/Chat', [
-            'connections' => $allConnections,
+            'connections' => $this->fetchEnrichedConnections($user),
+        ]);
+    }
+
+    public function getConnections(Request $request)
+    {
+        $user = $request->user();
+        $this->updatePresenceIfNeeded($user);
+
+        return response()->json([
+            'connections' => $this->fetchEnrichedConnections($user)
         ]);
     }
 
     public function show(Request $request, User $contact)
     {
         $user = $request->user();
+        $this->updatePresenceIfNeeded($user);
 
         $skip = $request->input('skip', 0);
 
@@ -60,19 +130,28 @@ class ChatController extends Controller
 
     public function store(Request $request)
     {
+        $user = $request->user();
+        $this->updatePresenceIfNeeded($user);
+
         $validated = $request->validate([
             'receiver_id' => 'required|exists:users,id',
             'content'     => 'required|string|max:1000',
         ]);
 
         $message = Message::create([
-            'sender_id'   => $request->user()->id,
+            'sender_id'   => $user->id,
             'receiver_id' => $validated['receiver_id'],
             'content'     => $validated['content'],
             'is_read'     => false,
         ]);
 
         $message->load('sender');
+
+        try {
+            broadcast(new MessageSent($message))->toOthers();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Broadcast failed: ' . $e->getMessage());
+        }
 
         return response()->json([
             'message' => $message

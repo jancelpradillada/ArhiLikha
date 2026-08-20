@@ -1,6 +1,6 @@
 import { Head, usePage, Link } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { Hand, MessageCircle, Search, Send, ArrowLeft, CheckCheck, User as UserIcon, Menu } from 'lucide-react';
 
@@ -19,68 +19,149 @@ interface User {
     username: string;
     profile_data?: any;
     avatar?: string;
+    unread_count?: number;
+    latest_message_snippet?: string;
+    latest_message_at?: string;
+    is_online?: boolean;
+    last_seen_human?: string;
 }
 
 export default function Chat({ connections }: { connections: User[] }) {
     const { auth } = usePage<any>().props;
     const user = auth.user;
 
+    const [connectionsList, setConnectionsList] = useState<User[]>(connections || []);
     const [activeContact, setActiveContact] = useState<User | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
     const [inputMsg, setInputMsg] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [hasMore, setHasMore] = useState(false);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+    useEffect(() => {
+        if (connections) {
+            setConnectionsList(connections);
+        }
+    }, [connections]);
     
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
     const messengerContainerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    const frameId = useRef<number | null>(null);
+    const [keyboardOffset, setKeyboardOffset] = useState(0);
+    const [visualViewportOffsetTop, setVisualViewportOffsetTop] = useState(0);
+    const [vvHeight, setVvHeight] = useState(typeof window !== 'undefined' ? window.innerHeight : 0);
+    const [topPinOffset, setTopPinOffset] = useState(0);
+    const [isMobile, setIsMobile] = useState(false);
 
-    // iOS Safari Visual Viewport height handler to prevent header clipping when soft keyboard pops up
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.visualViewport) return;
+        const checkMobile = () => setIsMobile(window.innerWidth <= 768);
+        checkMobile();
+        window.addEventListener('resize', checkMobile);
+        return () => window.removeEventListener('resize', checkMobile);
+    }, []);
+
+    // Lock body scroll when active in mobile chat to prevent WebKit page scroll shift
+    useEffect(() => {
+        if (isMobile && activeContact) {
+            document.body.style.overflow = 'hidden';
+            document.body.style.position = 'fixed';
+            document.body.style.width = '100%';
+            document.body.style.height = '100%';
+        } else {
+            document.body.style.overflow = '';
+            document.body.style.position = '';
+            document.body.style.width = '';
+            document.body.style.height = '';
+        }
+        return () => {
+            document.body.style.overflow = '';
+            document.body.style.position = '';
+            document.body.style.width = '';
+            document.body.style.height = '';
+        };
+    }, [isMobile, !!activeContact]);
+
+    // Memoize connection search filtering & unread/recency sorting
+    const filteredConnections = useMemo(() => {
+        let list = connectionsList;
+        if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase();
+            list = list.filter(c => 
+                c.name.toLowerCase().includes(q) || 
+                c.username.toLowerCase().includes(q)
+            );
+        }
+        return [...list].sort((a, b) => {
+            const aUnread = (a.unread_count || 0) > 0 ? 1 : 0;
+            const bUnread = (b.unread_count || 0) > 0 ? 1 : 0;
+            if (aUnread !== bUnread) {
+                return bUnread - aUnread;
+            }
+            const aTime = a.latest_message_at ? new Date(a.latest_message_at).getTime() : 0;
+            const bTime = b.latest_message_at ? new Date(b.latest_message_at).getTime() : 0;
+            return bTime - aTime;
+        });
+    }, [connectionsList, searchQuery]);
+
+    // iOS Safari Visual Viewport keyboard height & offsetTop calculation handler (throttled via rAF)
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
 
         const updateVisualViewport = () => {
-            if (window.innerWidth <= 768) {
-                const vv = window.visualViewport;
-                if (vv && messengerContainerRef.current) {
-                    const top = vv.offsetTop;
-                    const height = vv.height;
-                    messengerContainerRef.current.style.position = 'fixed';
-                    messengerContainerRef.current.style.top = `${top}px`;
-                    messengerContainerRef.current.style.height = `${height}px`;
-                    messengerContainerRef.current.style.left = '0';
-                    messengerContainerRef.current.style.width = '100vw';
-                    window.scrollTo(0, 0);
+            if (frameId.current) cancelAnimationFrame(frameId.current);
+
+            frameId.current = requestAnimationFrame(() => {
+                if (window.innerWidth <= 768) {
+                    const vv = window.visualViewport;
+                    const sy = window.scrollY || 0;
+                    const currentVvHeight = vv ? vv.height : window.innerHeight;
+                    const vvTop = vv ? vv.offsetTop : 0;
+                    const offset = vv ? Math.max(0, window.innerHeight - vv.height) : 0;
+                    const topOffset = sy + vvTop;
+
+                    setKeyboardOffset(prev => (prev === offset ? prev : offset));
+                    setVisualViewportOffsetTop(prev => (prev === vvTop ? prev : vvTop));
+                    setVvHeight(prev => (prev === currentVvHeight ? prev : currentVvHeight));
+                    setTopPinOffset(prev => (prev === topOffset ? prev : topOffset));
+                } else {
+                    setKeyboardOffset(0);
+                    setVisualViewportOffsetTop(0);
+                    setVvHeight(window.innerHeight);
+                    setTopPinOffset(0);
                 }
-            } else if (messengerContainerRef.current) {
-                messengerContainerRef.current.style.position = '';
-                messengerContainerRef.current.style.top = '';
-                messengerContainerRef.current.style.height = '';
-                messengerContainerRef.current.style.left = '';
-                messengerContainerRef.current.style.width = '';
-            }
+            });
         };
 
-        window.visualViewport.addEventListener('resize', updateVisualViewport);
-        window.visualViewport.addEventListener('scroll', updateVisualViewport);
+        window.addEventListener('scroll', updateVisualViewport, { passive: true });
+        window.visualViewport?.addEventListener('resize', updateVisualViewport);
+        window.visualViewport?.addEventListener('scroll', updateVisualViewport);
         updateVisualViewport();
 
         return () => {
+            if (frameId.current) cancelAnimationFrame(frameId.current);
+            window.removeEventListener('scroll', updateVisualViewport);
             window.visualViewport?.removeEventListener('resize', updateVisualViewport);
             window.visualViewport?.removeEventListener('scroll', updateVisualViewport);
         };
     }, [activeContact?.id]);
 
     const scrollToBottom = () => {
-        setTimeout(() => {
+        const doScroll = () => {
             if (messagesContainerRef.current) {
                 messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
-            } else {
-                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
             }
-        }, 50);
+            if (messagesEndRef.current) {
+                messagesEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' });
+            }
+        };
+
+        doScroll();
+        requestAnimationFrame(doScroll);
+        setTimeout(doScroll, 50);
+        setTimeout(doScroll, 150);
+        setTimeout(doScroll, 300);
     };
 
     // Message fetch logic with optional silent poll flag
@@ -88,6 +169,8 @@ export default function Chat({ connections }: { connections: User[] }) {
         if (!activeContact) return;
         axios.get(`/api/chat/${activeContact.id}`).then(res => {
             const newMsgs = res.data.messages;
+            let shouldScroll = false;
+
             setMessages(prev => {
                 // If silent poll and count hasn't changed, retain previous state to avoid unnecessary renders
                 if (isSilent && prev.length === newMsgs.length && prev.length > 0) {
@@ -95,10 +178,13 @@ export default function Chat({ connections }: { connections: User[] }) {
                         return prev;
                     }
                 }
-                scrollToBottom();
+                shouldScroll = true;
                 return newMsgs;
             });
             setHasMore(res.data.has_more);
+            if (shouldScroll) {
+                scrollToBottom();
+            }
         }).catch(err => {
             console.error("Chat poll error", err);
         });
@@ -115,6 +201,10 @@ export default function Chat({ connections }: { connections: User[] }) {
         });
     };
 
+    const lastMessageId = useMemo(() => {
+        return messages.length > 0 ? messages[messages.length - 1].id : null;
+    }, [messages]);
+
     // Initial load when active contact changes
     useEffect(() => {
         if (activeContact) {
@@ -124,16 +214,113 @@ export default function Chat({ connections }: { connections: User[] }) {
         }
     }, [activeContact?.id]);
 
-    // Silent background AJAX polling (every 3 seconds) for real-time live chat feel
+    // Ensure viewport automatically snaps to bottom whenever a new message is added/updated
+    useEffect(() => {
+        if (activeContact && messages.length > 0) {
+            scrollToBottom();
+        }
+    }, [activeContact?.id, messages.length, lastMessageId]);
+
+    // Fast active chat room polling (every 2 seconds) for 100% reliable 1-2s message receipt
     useEffect(() => {
         if (!activeContact) return;
 
         const interval = setInterval(() => {
             fetchMessages(true);
-        }, 3000);
+        }, 2000);
 
         return () => clearInterval(interval);
     }, [activeContact?.id]);
+
+    // Smart background connections & presence sync (every 6s + instant on window focus)
+    const syncConnections = useCallback(() => {
+        axios.get('/api/chat-connections').then(res => {
+            if (res.data.connections) {
+                setConnectionsList(prev => {
+                    const newConnections = res.data.connections;
+                    return newConnections.map((nc: User) => {
+                        if (activeContact && Number(activeContact.id) === Number(nc.id)) {
+                            return { ...nc, unread_count: 0 };
+                        }
+                        return nc;
+                    });
+                });
+            }
+        }).catch(() => {});
+    }, [activeContact?.id]);
+
+    useEffect(() => {
+        const interval = setInterval(syncConnections, 6000);
+        window.addEventListener('focus', syncConnections);
+
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener('focus', syncConnections);
+        };
+    }, [syncConnections]);
+
+    // Real-Time WebSocket Listener (Laravel Echo & Reverb)
+    useEffect(() => {
+        if (!user || typeof window === 'undefined' || !window.Echo) return;
+
+        const channel = window.Echo.private(`chat.${user.id}`);
+
+        const handleIncomingMessage = (incomingMsg: Message) => {
+            const senderIdNum = Number(incomingMsg.sender_id);
+
+            // If message belongs to active contact room, append directly to chat messages
+            if (activeContact && Number(activeContact.id) === senderIdNum) {
+                setMessages(prev => {
+                    if (prev.some(m => Number(m.id) === Number(incomingMsg.id))) return prev;
+                    return [...prev, incomingMsg];
+                });
+                scrollToBottom();
+            }
+
+            // Update contact list recency & unread count in real time
+            setConnectionsList(prev => {
+                const exists = prev.some(c => Number(c.id) === senderIdNum);
+                
+                // If message is from a NEW contact not yet in sidebar, refetch connections instantly (0ms)
+                if (!exists) {
+                    syncConnections();
+                    return prev;
+                }
+
+                return prev.map(c => {
+                    if (Number(c.id) === senderIdNum) {
+                        const isCurrentActive = activeContact && Number(activeContact.id) === Number(c.id);
+                        return {
+                            ...c,
+                            latest_message_snippet: incomingMsg.content,
+                            latest_message_at: incomingMsg.created_at,
+                            unread_count: isCurrentActive ? 0 : ((c.unread_count || 0) + 1)
+                        };
+                    }
+                    return c;
+                });
+            });
+        };
+
+        // Listen for server broadcasts
+        channel.listen('MessageSent', (e: { message: Message }) => {
+            handleIncomingMessage(e.message);
+        });
+
+        // Listen for 0ms-15ms client socket whispers
+        channel.listenForWhisper('instant_message', (incomingMsg: Message) => {
+            handleIncomingMessage(incomingMsg);
+        });
+
+        return () => {
+            window.Echo?.leave(`chat.${user.id}`);
+        };
+    }, [user?.id, activeContact?.id]);
+
+    const selectContact = (contact: User) => {
+        setActiveContact(contact);
+        setConnectionsList(prev => prev.map(c => Number(c.id) === Number(contact.id) ? { ...c, unread_count: 0 } : c));
+    };
 
     const sendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -148,15 +335,37 @@ export default function Chat({ connections }: { connections: User[] }) {
             created_at: new Date().toISOString()
         };
 
+        // 1. INSTANT LOCAL UI RENDER (0ms)
         setMessages(prev => [...prev, optimisticMsg]);
+        setConnectionsList(prev => prev.map(c => {
+            if (Number(c.id) === Number(activeContact.id)) {
+                return {
+                    ...c,
+                    latest_message_snippet: optimisticMsg.content,
+                    latest_message_at: optimisticMsg.created_at,
+                    unread_count: 0
+                };
+            }
+            return c;
+        }));
         setInputMsg('');
         scrollToBottom();
+
+        // 2. INSTANT CLIENT WEBSOCKET WHISPER TO RECIPIENT (5ms - 15ms SNAP)
+        if (typeof window !== 'undefined' && window.Echo) {
+            try {
+                window.Echo.private(`chat.${activeContact.id}`).whisper('instant_message', optimisticMsg);
+            } catch (err) {
+                // Whisper fallback
+            }
+        }
 
         // Keep input focused after sending so mobile keyboard doesn't close
         setTimeout(() => {
             inputRef.current?.focus();
         }, 10);
 
+        // 3. BACKGROUND PERSISTENCE TO MYSQL (ASYNCHRONOUS)
         try {
             const res = await axios.post('/api/chat', {
                 receiver_id: activeContact.id,
@@ -164,35 +373,115 @@ export default function Chat({ connections }: { connections: User[] }) {
             });
             // Replace optimistic message with the real DB record
             setMessages(prev => prev.map(m => m.id === optimisticMsg.id ? res.data.message : m));
-            scrollToBottom();
         } catch (error) {
             console.error("Failed to send message", error);
             setMessages(prev => prev.filter(m => m.id !== optimisticMsg.id));
         }
     };
 
-    const filteredConnections = connections.filter(c => 
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.username.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
     return (
         <DashboardLayout title="Messages">
-            <Head title="Messages — Meta Messenger" />            <style>{`
-                .messenger-container { display: flex; flex: 1; height: 100%; gap: 0; width: 100%; max-width: 1400px; margin: 0 auto; background: rgba(7,11,26,0.95); border-radius: 0; overflow: hidden; }
-                .messenger-sidebar { width: 340px; background: rgba(13,19,38,0.95); border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
-                .messenger-chat { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, rgba(124,58,237,0.08) 0%, transparent 60%), #070b1a; overflow: hidden; position: relative; overscroll-behavior-y: contain; }
-                .messenger-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; cursor: pointer; transition: all 0.2s ease; text-align: left; width: 100%; border: 1px solid transparent; }
-                .messenger-item:hover { background: rgba(255,255,255,0.04); }
-                .messenger-item.active { background: linear-gradient(135deg, rgba(124,58,237,0.2), rgba(109,40,217,0.12)); border-color: rgba(139,92,246,0.3); }
-                .hamburger-sidebar-btn { display: none; }
+            <Head title="Messages — Meta Messenger" />
 
+            <style>{`
+                .messenger-container {
+                    display: flex;
+                    height: calc(100vh - 120px);
+                    background: rgba(13, 19, 38, 0.6);
+                    backdrop-filter: blur(20px);
+                    border: 1px solid rgba(255, 255, 255, 0.08);
+                    border-radius: 20px;
+                    overflow: hidden;
+                    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+                }
+                .messenger-sidebar {
+                    width: 320px;
+                    border-right: 1px solid rgba(255, 255, 255, 0.08);
+                    display: flex;
+                    flex-direction: column;
+                    background: rgba(7, 11, 26, 0.5);
+                }
+                .messenger-chat {
+                    flex: 1;
+                    display: flex;
+                    flex-direction: column;
+                    background: rgba(13, 19, 38, 0.4);
+                    position: relative;
+                }
+                .messenger-item {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    padding: 12px 14px;
+                    border-radius: 14px;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                    border: none;
+                    background: transparent;
+                    width: 100%;
+                    text-align: left;
+                }
+                .messenger-item:hover {
+                    background: rgba(255, 255, 255, 0.05);
+                }
+                .messenger-item.active {
+                    background: linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(76, 29, 149, 0.2));
+                    border: 1px solid rgba(139, 92, 246, 0.3);
+                }
+                .back-btn-mobile {
+                    display: none;
+                    background: rgba(255,255,255,0.08);
+                    border: 1px solid rgba(255,255,255,0.1);
+                    color: white;
+                    padding: 8px;
+                    border-radius: 10px;
+                    margin-right: 4px;
+                }
+                .hamburger-sidebar-btn {
+                    display: none;
+                    background: rgba(255,255,255,0.08);
+                    border: 1px solid rgba(255,255,255,0.1);
+                    color: white;
+                    padding: 6px;
+                    border-radius: 8px;
+                    margin-right: 10px;
+                    cursor: pointer;
+                }
+
+                /* Mobile Messenger Optimization */
                 @media (max-width: 768px) {
-                    .hamburger-sidebar-btn { display: flex !important; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.25); color: #c4b5fd; cursor: pointer; flex-shrink: 0; margin-right: 10px; }
-                    .messenger-container { position: fixed; inset: 0; z-index: 45; height: 100dvh; width: 100vw; margin: 0; padding: 0; background: #070b1a; }
-                    .messenger-sidebar { width: 100%; height: 100%; display: ${activeContact ? 'none' : 'flex'} !important; border-right: none; }
-                    .messenger-chat { width: 100%; display: ${activeContact ? 'flex' : 'none'} !important; height: 100%; min-height: 0; overflow: hidden; position: fixed; inset: 0; z-index: 50; flex-direction: column; overscroll-behavior-y: contain; }
-                    .back-btn-mobile { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,0.08); color: white; cursor: pointer; border: none; margin-right: 8px; flex-shrink: 0; }
+                    .hamburger-sidebar-btn {
+                        display: flex !important;
+                        align-items: center;
+                        justify-content: center;
+                    }
+                    .messenger-container {
+                        position: fixed;
+                        inset: 0;
+                        z-index: 45;
+                        height: 100dvh;
+                        width: 100vw;
+                        border-radius: 0;
+                        border: none;
+                        background: #070b1a;
+                    }
+                    .messenger-sidebar {
+                        width: 100%;
+                        display: ${activeContact ? 'none' : 'flex'} !important;
+                        height: 100%;
+                    }
+                    .messenger-chat {
+                        width: 100%;
+                        display: ${activeContact ? 'flex' : 'none'} !important;
+                        height: 100%;
+                        min-height: 0;
+                        overflow: hidden;
+                    }
+                    .back-btn-mobile {
+                        display: flex !important;
+                        align-items: center;
+                        justify-content: center;
+                    }
                 }
             `}</style>
 
@@ -214,7 +503,7 @@ export default function Chat({ connections }: { connections: User[] }) {
                                 <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: 'white' }}>Chats</h2>
                             </div>
                             <span style={{ fontSize: '11px', fontWeight: 700, background: 'rgba(124,58,237,0.2)', color: '#c4b5fd', padding: '2px 8px', borderRadius: '99px', border: '1px solid rgba(139,92,246,0.3)' }}>
-                                {connections.length} Network
+                                {connectionsList.length} Network
                             </span>
                         </div>
 
@@ -240,24 +529,42 @@ export default function Chat({ connections }: { connections: User[] }) {
                         ) : (
                             filteredConnections.map(contact => {
                                 const isActive = activeContact?.id === contact.id;
+                                const avatarSrc = contact.avatar || contact.profile_data?.avatar;
+                                const hasUnread = (contact.unread_count || 0) > 0;
                                 return (
                                     <button
                                         key={contact.id}
-                                        onClick={() => setActiveContact(contact)}
+                                        onClick={() => selectContact(contact)}
                                         className={`messenger-item ${isActive ? 'active' : ''}`}
+                                        style={{ position: 'relative' }}
                                     >
                                         <div style={{ position: 'relative', flexShrink: 0 }}>
                                             <div style={{ width: '46px', height: '46px', borderRadius: '50%', background: 'linear-gradient(135deg, #7c3aed, #4c1d95)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '16px', color: 'white', boxShadow: '0 4px 12px rgba(124,58,237,0.3)' }}>
-                                                {contact.avatar ? <img src={contact.avatar} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : contact.name.charAt(0)}
+                                                {avatarSrc ? <img src={avatarSrc} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : contact.name.charAt(0)}
                                             </div>
-                                            <span style={{ position: 'absolute', bottom: '1px', right: '1px', width: '12px', height: '12px', borderRadius: '50%', background: '#34d399', border: '2px solid #0d1326' }} />
+                                            {hasUnread ? (
+                                                <span style={{ position: 'absolute', top: '-2px', right: '-2px', minWidth: '18px', height: '18px', borderRadius: '99px', background: 'linear-gradient(135deg, #ec4899, #7c3aed)', color: 'white', fontSize: '10px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px', border: '2px solid #0d1326', boxShadow: '0 2px 8px rgba(236,72,153,0.5)' }}>
+                                                    {contact.unread_count}
+                                                </span>
+                                            ) : contact.is_online ? (
+                                                <span style={{ position: 'absolute', bottom: '1px', right: '1px', width: '12px', height: '12px', borderRadius: '50%', background: '#34d399', border: '2px solid #0d1326' }} />
+                                            ) : (
+                                                <span style={{ position: 'absolute', bottom: '1px', right: '1px', width: '10px', height: '10px', borderRadius: '50%', background: 'rgba(255,255,255,0.25)', border: '2px solid #0d1326' }} />
+                                            )}
                                         </div>
                                         <div style={{ minWidth: 0, flex: 1 }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <div style={{ fontWeight: 700, fontSize: '14px', color: 'white', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{contact.name}</div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                                <div style={{ fontWeight: hasUnread ? 800 : 700, fontSize: '14px', color: hasUnread ? '#f472b6' : 'white', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                    {contact.name}
+                                                </div>
+                                                {hasUnread && (
+                                                    <span style={{ fontSize: '10px', fontWeight: 800, background: 'linear-gradient(135deg, #ec4899, #7c3aed)', color: 'white', padding: '2px 8px', borderRadius: '99px', flexShrink: 0, boxShadow: '0 2px 6px rgba(236,72,153,0.4)' }}>
+                                                        {contact.unread_count} new
+                                                    </span>
+                                                )}
                                             </div>
-                                            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
-                                                @{contact.username}
+                                            <div style={{ fontSize: '12px', color: hasUnread ? '#f472b6' : 'rgba(255,255,255,0.4)', fontWeight: hasUnread ? 700 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
+                                                {contact.latest_message_snippet || `@${contact.username}`}
                                             </div>
                                         </div>
                                     </button>
@@ -268,11 +575,21 @@ export default function Chat({ connections }: { connections: User[] }) {
                 </div>
 
                 {/* ── MESSENGER RIGHT CHAT ROOM ── */}
-                <div className="messenger-chat">
+                <div className="messenger-chat" style={isMobile && activeContact ? { position: 'fixed', top: `${visualViewportOffsetTop}px`, height: `${vvHeight}px`, left: 0, right: 0, zIndex: 50, display: 'flex', flexDirection: 'column', overflow: 'hidden' } : undefined}>
                     {activeContact ? (
                         <>
                             {/* Meta Messenger Chat Header */}
-                            <div style={{ position: 'sticky', top: 0, zIndex: 50, flexShrink: 0, padding: '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(13,19,38,0.95)', backdropFilter: 'blur(16px)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div style={isMobile ? {
+                                position: 'absolute', top: 0, left: 0, right: 0, height: '64px', zIndex: 50,
+                                padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.08)',
+                                background: '#0d1326', backdropFilter: 'blur(16px)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+                            } : {
+                                position: 'sticky', top: 0, zIndex: 50, flexShrink: 0,
+                                padding: '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)',
+                                background: 'rgba(13,19,38,0.95)', backdropFilter: 'blur(16px)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+                            }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                     <button className="back-btn-mobile" onClick={() => setActiveContact(null)}>
                                         <ArrowLeft className="w-5 h-5" />
@@ -286,25 +603,37 @@ export default function Chat({ connections }: { connections: User[] }) {
                                     >
                                         <div style={{ position: 'relative' }}>
                                             <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'linear-gradient(135deg, #7c3aed, #4c1d95)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '15px', color: 'white' }}>
-                                                {activeContact.avatar ? <img src={activeContact.avatar} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : activeContact.name.charAt(0)}
+                                                {(activeContact.avatar || activeContact.profile_data?.avatar) ? <img src={activeContact.avatar || activeContact.profile_data?.avatar} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : activeContact.name.charAt(0)}
                                             </div>
-                                            <span style={{ position: 'absolute', bottom: '0', right: '0', width: '11px', height: '11px', borderRadius: '50%', background: '#34d399', border: '2px solid #0d1326' }} />
                                         </div>
                                         <div>
                                             <div style={{ fontWeight: 800, fontSize: '15px', color: 'white', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                 {activeContact.name}
                                                 <span style={{ fontSize: '11px', color: '#a78bfa', fontWeight: 600 }}>↗</span>
                                             </div>
-                                            <div style={{ fontSize: '11px', color: '#34d399', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
-                                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#34d399', display: 'inline-block' }} /> Active now
-                                            </div>
+                                            {activeContact.is_online ? (
+                                                <div style={{ fontSize: '11px', color: '#34d399', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#34d399', display: 'inline-block' }} /> Active now
+                                                </div>
+                                            ) : (
+                                                <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.45)', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 500 }}>
+                                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'rgba(255,255,255,0.3)', display: 'inline-block' }} />
+                                                    {activeContact.last_seen_human || 'Offline'}
+                                                </div>
+                                            )}
                                         </div>
                                     </Link>
                                 </div>
                             </div>
 
                             {/* Chat Messages Body */}
-                            <div ref={messagesContainerRef} style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <div ref={messagesContainerRef} style={isMobile ? {
+                                position: 'absolute', top: '64px', bottom: '68px', left: 0, right: 0, zIndex: 40,
+                                overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px',
+                                overscrollBehaviorY: 'contain'
+                            } : {
+                                flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px'
+                            }}>
                                 {hasMore && (
                                     <div style={{ textAlign: 'center', marginBottom: '8px' }}>
                                         <button 
@@ -357,7 +686,14 @@ export default function Chat({ connections }: { connections: User[] }) {
                             </div>
 
                             {/* Meta Messenger Bottom Typing Bar */}
-                            <div style={{ padding: '14px 20px', borderTop: '1px solid rgba(255,255,255,0.08)', background: 'rgba(13,19,38,0.95)', flexShrink: 0 }}>
+                            <div style={isMobile ? {
+                                position: 'absolute', bottom: 0, left: 0, right: 0, height: '68px', zIndex: 50,
+                                padding: '12px 16px', borderTop: '1px solid rgba(255,255,255,0.08)',
+                                background: '#0d1326'
+                            } : {
+                                padding: '14px 20px', borderTop: '1px solid rgba(255,255,255,0.08)',
+                                background: 'rgba(13,19,38,0.95)', flexShrink: 0
+                            }}>
                                 <form onSubmit={sendMessage} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                     <input 
                                         ref={inputRef}
@@ -366,10 +702,19 @@ export default function Chat({ connections }: { connections: User[] }) {
                                         value={inputMsg}
                                         onChange={e => setInputMsg(e.target.value)}
                                         onFocus={() => {
+                                            window.scrollTo(0, 0);
+                                            requestAnimationFrame(() => window.scrollTo(0, 0));
+                                            setTimeout(() => window.scrollTo(0, 0), 50);
+                                            setTimeout(() => window.scrollTo(0, 0), 150);
+                                            scrollToBottom();
+                                        }}
+                                        onBlur={() => {
                                             setTimeout(() => {
                                                 window.scrollTo(0, 0);
-                                                scrollToBottom();
-                                            }, 50);
+                                                setKeyboardOffset(0);
+                                                setVisualViewportOffsetTop(0);
+                                                setTopPinOffset(0);
+                                            }, 100);
                                         }}
                                         autoComplete="off"
                                         autoCorrect="off"
