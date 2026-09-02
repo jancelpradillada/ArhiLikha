@@ -237,7 +237,7 @@ class FileUploadController extends Controller
 
         // Staff/admin may also delete canva designs and payment account QRs within staff folders
         if (! $ownedByUser && $user->isStaff()) {
-            $staffPrefixes = ['canva_designs/', 'payment_account_qr/'];
+            $staffPrefixes = ['canva_designs/', 'payment_account_qrs/']; // BUG-04: was 'payment_account_qr/' (missing 's')
             $ownedByUser = collect($staffPrefixes)->contains(
                 fn($prefix) => str_starts_with($relativePath, $prefix)
             );

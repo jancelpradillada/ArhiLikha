@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Star, CheckCircle, FileText, ShoppingCart, ShoppingBag, Target } from 'lucide-react';
+import { Star, CheckCircle, FileText, ShoppingCart, ShoppingBag, Target, Search, X } from 'lucide-react';
 
 /* ─────────────────────────────────────────────
    Star helpers
@@ -96,7 +96,7 @@ function ReviewSection({ productId, username }: { productId: number; username: s
             </div>
 
             {success && (
-                <div style={{ background: "rgba(5,150,105,0.1)', border: '1px solid rgba(5,150,105,0.3)', color: '#34d399', padding: '10px 14px', borderRadius: '12px', fontSize: '13px', fontWeight: 600, marginBottom: '16px" }}>
+                <div style={{ background: 'rgba(5,150,105,0.1)', border: '1px solid rgba(5,150,105,0.3)', color: '#34d399', padding: '10px 14px', borderRadius: '12px', fontSize: '13px', fontWeight: 600, marginBottom: '16px' }}>
                     ✓ Thanks for your review!
                 </div>
             )}
@@ -422,14 +422,88 @@ function ReportIssueModal({ product, username, onClose }: { product?: any; usern
    Shopee Product Detail Modal
 ───────────────────────────────────────────── */
 function ShopeeProductModal({ product, username, onClose, onAddToCart, onBuyNow, onQuote, onReport }: any) {
-    const images: string[] = product.images && product.images.length > 0 
-        ? product.images 
+    const rawImages = typeof product.images === 'string'
+        ? (function() { try { return JSON.parse(product.images); } catch { return []; } })()
+        : product.images;
+    const images: string[] = Array.isArray(rawImages) && rawImages.length > 0 
+        ? rawImages 
         : (product.image_path ? [product.image_path] : []);
 
     const [activeImgIndex, setActiveImgIndex] = useState(0);
     const [quantity, setQuantity] = useState(1);
     const isService = product.listing_type === 'service';
-    const isOutOfStock = !isService && product.stock === 0;
+
+    // ── Variant Selection ──────────────────────────────────────────────────────
+    const rawAttributes = typeof product.attributes === 'string'
+        ? (function() { try { return JSON.parse(product.attributes); } catch { return []; } })()
+        : (product.attributes || []);
+    
+    const variantGroups: { name: string; options: string[] }[] = Array.isArray(rawAttributes)
+        ? rawAttributes.map((g: any) => {
+            const rawOpts = g?.options;
+            let options: string[] = [];
+            if (Array.isArray(rawOpts)) {
+                options = rawOpts.map(o => String(o));
+            } else if (typeof rawOpts === 'string') {
+                options = rawOpts.split(',').map(s => s.trim()).filter(Boolean);
+            }
+            return {
+                name: String(g?.name || ''),
+                options: options,
+            };
+        }).filter(g => g.name && g.options.length > 0)
+        : [];
+
+    const rawCombinations = typeof product.variant_combinations === 'string'
+        ? (function() { try { return JSON.parse(product.variant_combinations); } catch { return []; } })()
+        : (product.variant_combinations || []);
+
+    const variantCombinations: { combination: Record<string, string>; price: number; stock: number | null; sku?: string }[] = Array.isArray(rawCombinations)
+        ? rawCombinations.map((c: any) => {
+            let comboObj: Record<string, string> = {};
+            if (typeof c?.combination === 'string') {
+                try { comboObj = JSON.parse(c.combination); } catch { comboObj = {}; }
+            } else if (c?.combination && typeof c.combination === 'object') {
+                comboObj = c.combination;
+            }
+            return {
+                combination: comboObj,
+                price: Number(c?.price ?? 0),
+                stock: c?.stock !== null && c?.stock !== undefined ? Number(c.stock) : null,
+                sku: c?.sku ? String(c.sku) : undefined,
+            };
+        })
+        : [];
+
+    const hasVariants = variantGroups.length > 0 && variantCombinations.length > 0;
+
+    const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
+
+    // Find the matching combination for the current selection
+    const matchedCombo = hasVariants
+        ? variantCombinations.find(c => {
+            const keys = Object.keys(c.combination);
+            return keys.every(k => selectedVariants[k] === c.combination[k]);
+        }) ?? null
+        : null;
+
+    const allVariantsSelected = hasVariants
+        ? variantGroups.every(g => selectedVariants[g.name])
+        : true;
+
+    // Derive effective price and stock from the matched combination (or fall back to product)
+    const effectivePrice = hasVariants && matchedCombo ? Number(matchedCombo.price) : Number(product.price);
+    const effectiveStock = hasVariants && matchedCombo
+        ? matchedCombo.stock
+        : product.stock;
+
+    const isOutOfStock = !isService && (
+        allVariantsSelected
+            ? effectiveStock === 0
+            : false // don't show out-of-stock until all selected
+    );
+    // ─────────────────────────────────────────────────────────────────────────
+
     const avgRating = product.reviews_avg_rating ? Number(product.reviews_avg_rating) : 0;
     const reviewCount = product.reviews_count ?? 0;
 
@@ -490,8 +564,10 @@ function ShopeeProductModal({ product, username, onClose, onAddToCart, onBuyNow,
                             </div>
                             <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)' }}>| {reviewCount} Ratings</span>
                             {!isService && product.stock !== null && (
-                                <span style={{ fontSize: '13px', color: product.stock > 0 ? '#34d399' : '#f87171', fontWeight: 700 }}>
-                                    | {product.stock > 0 ? `${product.stock} Available` : 'Out of Stock'}
+                                <span style={{ fontSize: '13px', color: (effectiveStock ?? 1) > 0 ? '#34d399' : '#f87171', fontWeight: 700 }}>
+                                    | {allVariantsSelected
+                                        ? ((effectiveStock ?? 1) > 0 ? `${effectiveStock} Available` : 'Out of Stock')
+                                        : 'Select variants to see stock'}
                                 </span>
                             )}
                         </div>
@@ -499,33 +575,86 @@ function ShopeeProductModal({ product, username, onClose, onAddToCart, onBuyNow,
                         {/* Price Banner */}
                         <div style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', padding: '16px 20px', borderRadius: '16px', marginBottom: '16px' }}>
                             <div style={{ fontSize: '11px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', fontWeight: 700, letterSpacing: '0.08em', marginBottom: '4px' }}>
-                                {product.is_price_variable ? 'Price Quote' : 'Special Price'}
+                                {product.is_price_variable ? 'Price Quote' : (hasVariants && !allVariantsSelected ? 'Select a variant' : 'Price')}
                             </div>
                             <div style={{ fontSize: '28px', fontWeight: 900, color: '#10b981' }}>
-                                {product.is_price_variable ? 'Custom Quote' : `₱${Number(product.price).toLocaleString()}`}
+                                {product.is_price_variable
+                                    ? 'Custom Quote'
+                                    : hasVariants && !allVariantsSelected
+                                        ? (() => {
+                                            const prices = (product.variant_combinations || []).map((c: any) => Number(c.price));
+                                            const min = Math.min(...prices), max = Math.max(...prices);
+                                            return min === max ? `₱${min.toLocaleString()}` : `₱${min.toLocaleString()} – ₱${max.toLocaleString()}`;
+                                        })()
+                                        : `₱${effectivePrice.toLocaleString()}`}
                             </div>
                             {isService && product.service_delivery && (
                                 <div style={{ fontSize: '12px', color: '#a78bfa', marginTop: '6px', fontWeight: 600 }}>⏱ {product.service_delivery}</div>
                             )}
                         </div>
 
-                        {/* Dynamic Item Specifications & Attributes (Type, Size, Color, etc.) */}
-                        {(product.attributes?.length > 0 || isService) && (
-                            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '14px', padding: '12px 14px', marginBottom: '16px' }}>
-                                <div style={{ fontSize: '10px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '8px' }}>
-                                    Specifications & Details
-                                </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
-                                    <div style={{ background: 'rgba(0,0,0,0.25)', padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                        <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>Listing Type</span>
-                                        <span style={{ fontSize: '12px', fontWeight: 700, color: 'white' }}>{isService ? 'Service / Gig' : 'Physical Product'}</span>
-                                    </div>
-                                    {product.attributes?.map((attr: any, idx: number) => (
-                                        <div key={idx} style={{ background: 'rgba(0,0,0,0.25)', padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                            <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{attr.name}</span>
-                                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#34d399' }}>{attr.value}</span>
+                        {/* ── Variant Picker ── */}
+                        {hasVariants && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '16px' }}>
+                                {variantGroups.map(group => (
+                                    <div key={group.name}>
+                                        <div style={{ fontSize: '11px', fontWeight: 800, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                                            {group.name}:
+                                            {selectedVariants[group.name] && (
+                                                <span style={{ color: '#a78bfa', marginLeft: '6px', textTransform: 'none', letterSpacing: 0 }}>{selectedVariants[group.name]}</span>
+                                            )}
                                         </div>
-                                    ))}
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                            {group.options.filter(o => o.trim()).map(opt => {
+                                                const isSelected = selectedVariants[group.name] === opt;
+                                                // Check if this option is available in any combination given other selections
+                                                const isAvailable = variantCombinations.some(c => {
+                                                    const testSelection = { ...selectedVariants, [group.name]: opt };
+                                                    return Object.keys(c.combination).every(k =>
+                                                        !testSelection[k] || testSelection[k] === c.combination[k]
+                                                    ) && (c.stock === null || c.stock > 0);
+                                                });
+                                                return (
+                                                    <button
+                                                        key={opt}
+                                                        type="button"
+                                                        disabled={!isAvailable}
+                                                        onClick={() => setSelectedVariants(prev => ({ ...prev, [group.name]: opt }))}
+                                                        style={{
+                                                            padding: '6px 16px',
+                                                            borderRadius: '99px',
+                                                            fontSize: '13px',
+                                                            fontWeight: 700,
+                                                            cursor: isAvailable ? 'pointer' : 'not-allowed',
+                                                            opacity: isAvailable ? 1 : 0.35,
+                                                            border: isSelected ? '2px solid #a78bfa' : '1px solid rgba(255,255,255,0.15)',
+                                                            background: isSelected ? 'rgba(124,58,237,0.25)' : 'rgba(255,255,255,0.05)',
+                                                            color: isSelected ? '#a78bfa' : 'rgba(255,255,255,0.8)',
+                                                            transition: 'all 0.15s',
+                                                        }}
+                                                    >
+                                                        {opt}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ))}
+                                {!allVariantsSelected && (
+                                    <p style={{ fontSize: '12px', color: '#f59e0b', margin: 0, fontWeight: 600 }}>
+                                        ⚠ Please select all variants before adding to cart.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Product Type Info (for services) */}
+                        {isService && (
+                            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '14px', padding: '12px 14px', marginBottom: '16px' }}>
+                                <div style={{ fontSize: '10px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '8px' }}>Service Details</div>
+                                <div style={{ background: 'rgba(0,0,0,0.25)', padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)', display: 'inline-block' }}>
+                                    <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>Type</span>
+                                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'white' }}>Service / Gig</span>
                                 </div>
                             </div>
                         )}
@@ -533,13 +662,13 @@ function ShopeeProductModal({ product, username, onClose, onAddToCart, onBuyNow,
                         <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', lineHeight: 1.5, margin: '0 0 16px', flex: 1 }}>{product.description}</p>
 
                         {/* Quantity Counter */}
-                        {!product.is_price_variable && !isOutOfStock && (
+                        {!product.is_price_variable && !isOutOfStock && allVariantsSelected && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
                                 <span style={{ fontSize: '13px', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>Quantity:</span>
                                 <div style={{ display: 'flex', alignItems: 'center', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '10px', overflow: 'hidden', background: 'rgba(255,255,255,0.05)' }}>
                                     <button onClick={() => setQuantity(q => Math.max(1, q - 1))} style={{ background: 'transparent', border: 'none', color: 'white', width: '36px', height: '36px', fontSize: '18px', fontWeight: 700, cursor: 'pointer' }}>-</button>
                                     <span style={{ width: '40px', textAlign: 'center', fontWeight: 800, fontSize: '14px' }}>{quantity}</span>
-                                    <button onClick={() => setQuantity(q => (product.stock !== null && q >= product.stock) ? q : q + 1)} style={{ background: 'transparent', border: 'none', color: 'white', width: '36px', height: '36px', fontSize: '18px', fontWeight: 700, cursor: 'pointer' }}>+</button>
+                                    <button onClick={() => setQuantity(q => (effectiveStock !== null && q >= effectiveStock) ? q : q + 1)} style={{ background: 'transparent', border: 'none', color: 'white', width: '36px', height: '36px', fontSize: '18px', fontWeight: 700, cursor: 'pointer' }}>+</button>
                                 </div>
                             </div>
                         )}
@@ -553,18 +682,18 @@ function ShopeeProductModal({ product, username, onClose, onAddToCart, onBuyNow,
                             ) : (
                                 <>
                                     <button
-                                        disabled={isOutOfStock}
-                                        onClick={() => { onAddToCart(product, quantity); onClose(); }}
-                                        style={{ flex: 1, background: 'rgba(16,185,129,0.15)', border: '1px solid #10b981', color: '#10b981', padding: '14px', borderRadius: '14px', fontWeight: 800, fontSize: '14px', cursor: isOutOfStock ? 'not-allowed' : 'pointer', opacity: isOutOfStock ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                                        disabled={isOutOfStock || !allVariantsSelected}
+                                        onClick={() => { onAddToCart({ ...product, selected_variants: selectedVariants }, quantity); onClose(); }}
+                                        style={{ flex: 1, background: 'rgba(16,185,129,0.15)', border: '1px solid #10b981', color: '#10b981', padding: '14px', borderRadius: '14px', fontWeight: 800, fontSize: '14px', cursor: (isOutOfStock || !allVariantsSelected) ? 'not-allowed' : 'pointer', opacity: (isOutOfStock || !allVariantsSelected) ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                                     >
                                         <ShoppingCart className="w-5 h-5" /> Add to Cart
                                     </button>
                                     <button
-                                        disabled={isOutOfStock}
-                                        onClick={() => { onBuyNow(product, quantity); }}
-                                        style={{ flex: 1, background: 'linear-gradient(135deg, #10b981, #059669)', color: 'white', border: 'none', padding: '14px', borderRadius: '14px', fontWeight: 800, fontSize: '14px', cursor: isOutOfStock ? 'not-allowed' : 'pointer', opacity: isOutOfStock ? 0.5 : 1, boxShadow: '0 8px 24px rgba(16,185,129,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                                        disabled={isOutOfStock || !allVariantsSelected}
+                                        onClick={() => { onBuyNow({ ...product, selected_variants: selectedVariants }, quantity); }}
+                                        style={{ flex: 1, background: 'linear-gradient(135deg, #10b981, #059669)', color: 'white', border: 'none', padding: '14px', borderRadius: '14px', fontWeight: 800, fontSize: '14px', cursor: (isOutOfStock || !allVariantsSelected) ? 'not-allowed' : 'pointer', opacity: (isOutOfStock || !allVariantsSelected) ? 0.5 : 1, boxShadow: '0 8px 24px rgba(16,185,129,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                                     >
-                                        {isOutOfStock ? 'Out of Stock' : 'Buy Now'}
+                                        {isOutOfStock ? 'Out of Stock' : !allVariantsSelected ? 'Select All Variants' : 'Buy Now'}
                                     </button>
                                 </>
                             )}
@@ -598,6 +727,7 @@ function ShopeeProductModal({ product, username, onClose, onAddToCart, onBuyNow,
 export default function StoreShow({ profile }: any) {
     const products = profile.products || [];
     const [activeTab, setActiveTab]       = useState<'all' | 'products' | 'services'>('all');
+    const [searchQuery, setSearchQuery]   = useState('');
     const [cart, setCart]                 = useState<any[]>([]);
     const [isCartOpen, setIsCartOpen]     = useState(false);
     const [lightboxSrc, setLightboxSrc]   = useState<string | null>(null);
@@ -662,9 +792,19 @@ export default function StoreShow({ profile }: any) {
     const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
     const filteredItems = useMemo(() => {
-        if (activeTab === 'all') return products;
-        return products.filter((p: any) => (p.listing_type || 'product') === (activeTab === 'products' ? 'product' : 'service'));
-    }, [products, activeTab]);
+        let base = products;
+        if (activeTab !== 'all') {
+            base = base.filter((p: any) => (p.listing_type || 'product') === (activeTab === 'products' ? 'product' : 'service'));
+        }
+        if (searchQuery.trim()) {
+            const q = searchQuery.trim().toLowerCase();
+            base = base.filter((p: any) =>
+                (p.name || '').toLowerCase().includes(q) ||
+                (p.description || '').toLowerCase().includes(q)
+            );
+        }
+        return base;
+    }, [products, activeTab, searchQuery]);
 
     const initials = profile.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
 
@@ -737,18 +877,75 @@ export default function StoreShow({ profile }: any) {
                         <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '15px', margin: 0 }}>Browse official listings from {profile.name.split(' ')[0]}</p>
                     </div>
 
+                    {/* Search Bar */}
+                    <div style={{ position: 'relative', marginBottom: '24px' }}>
+                        <Search
+                            style={{
+                                position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)',
+                                width: '18px', height: '18px',
+                                color: searchQuery ? '#10b981' : 'rgba(255,255,255,0.3)',
+                                transition: 'color 0.2s', pointerEvents: 'none',
+                            }}
+                        />
+                        <input
+                            id="store-search"
+                            type="text"
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                            placeholder="Search products & services…"
+                            style={{
+                                width: '100%', boxSizing: 'border-box',
+                                background: 'rgba(255,255,255,0.05)',
+                                border: searchQuery ? '1px solid rgba(16,185,129,0.5)' : '1px solid rgba(255,255,255,0.1)',
+                                borderRadius: '14px',
+                                padding: '14px 48px',
+                                color: 'white', fontSize: '15px', outline: 'none',
+                                transition: 'border-color 0.2s, box-shadow 0.2s',
+                                boxShadow: searchQuery ? '0 0 0 3px rgba(16,185,129,0.12)' : 'none',
+                            }}
+                        />
+                        {searchQuery && (
+                            <button
+                                onClick={() => setSearchQuery('')}
+                                style={{
+                                    position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)',
+                                    background: 'rgba(255,255,255,0.1)', border: 'none', color: 'rgba(255,255,255,0.6)',
+                                    width: '24px', height: '24px', borderRadius: '50%', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}
+                                aria-label="Clear search"
+                            >
+                                <X style={{ width: '13px', height: '13px' }} />
+                            </button>
+                        )}
+                    </div>
+
                     {/* Filter Tabs */}
-                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: '40px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: searchQuery.trim() ? '16px' : '40px', flexWrap: 'wrap' }}>
                         <button className={`tab-btn ${activeTab === 'all' ? 'active' : ''}`} onClick={() => setActiveTab('all')}>All</button>
                         <button className={`tab-btn ${activeTab === 'products' ? 'active' : ''}`} onClick={() => setActiveTab("products")}><ShoppingBag className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Products</button>
                         <button className={`tab-btn ${activeTab === 'services' ? 'active' : ''}`} onClick={() => setActiveTab("services")}><Target className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Services</button>
                     </div>
 
+                    {/* Search result count */}
+                    {searchQuery.trim() && (
+                        <div style={{ textAlign: 'center', marginBottom: '28px', fontSize: '13px', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>
+                            {filteredItems.length === 0
+                                ? <span>No results for <em style={{ color: '#10b981', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
+                                : <span><strong style={{ color: '#10b981' }}>{filteredItems.length}</strong> result{filteredItems.length !== 1 ? 's' : ''} for <em style={{ color: '#10b981', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
+                            }
+                        </div>
+                    )}
+
                     {/* Store Grid */}
                     {filteredItems.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '60px 20px', color: 'rgba(255,255,255,0.3)' }}>
-                            <div style={{ fontSize: '48px', marginBottom: "16px" }}><ShoppingBag className="inline-block w-6 h-6 mr-1 align-text-bottom" /></div>
-                            No items found in this category.
+                            <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}>
+                                {searchQuery ? <Search style={{ width: '48px', height: '48px', opacity: 0.3 }} /> : <ShoppingBag style={{ width: '48px', height: '48px', opacity: 0.3 }} />}
+                            </div>
+                            {searchQuery
+                                ? <span>No items match <em style={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'normal' }}>"{searchQuery}"</em>. Try a different keyword.</span>
+                                : 'No items found in this category.'}
                         </div>
                     ) : (
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))', gap: '20px' }}>
@@ -840,7 +1037,7 @@ export default function StoreShow({ profile }: any) {
                             Your cart is empty
                         </div>
                     ) : (
-                        <div style={{ display: "flex', flexDirection: 'column', gap: '20px" }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                             {cart.map(item => (
                                 <div key={item.id} style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
                                     {item.image_path ? (
@@ -851,7 +1048,7 @@ export default function StoreShow({ profile }: any) {
                                         </div>
                                     )}
                                     <div style={{ flex: 1 }}>
-                                        <div style={{ fontWeight: 700, fontSize: "14px', marginBottom: '4px" }}>{item.name}</div>
+                                        <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>{item.name}</div>
                                         <div style={{ color: item.is_price_variable ? '#a78bfa' : '#10b981', fontWeight: 800, fontSize: '13px', marginBottom: '8px' }}>
                                             {item.is_price_variable ? 'TBD (Quote)' : `₱${Number(item.price).toLocaleString()}`}
                                         </div>

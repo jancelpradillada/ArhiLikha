@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import axios from 'axios';
 import { useState, useEffect, useRef } from 'react';
 import { ShoppingCart, FileText, Package, CreditCard, Target, ShoppingBag, MapPin, Store as StoreIcon, ShieldCheck, Download, ZoomIn } from 'lucide-react';
 
@@ -70,14 +71,28 @@ export default function Checkout({ profile }: any) {
         payment_proof: null as File | null,
         notes: '',
         items: [] as any[],
+        promo_code: '',
     });
+
+    // Promo Code State
+    const [promoCodeInput, setPromoCodeInput] = useState('');
+    const [promoStatus, setPromoStatus] = useState<'none' | 'verifying' | 'valid' | 'invalid'>('none');
+    const [promoMessage, setPromoMessage] = useState('');
+    const [discountData, setDiscountData] = useState<{ discount_value: number, discount_type: string, calculated_discount: number } | null>(null);
 
     useEffect(() => {
         const saved = localStorage.getItem(`cart_${profile.username}`);
         if (saved) {
             const parsed = JSON.parse(saved);
             setCart(parsed);
-            setData('items', parsed.map((i: any) => ({ id: i.id, quantity: i.quantity })));
+            setData('items', parsed.map((i: any) => ({
+                id: i.id,
+                quantity: i.quantity,
+                // Pass variant selection to backend (Option B)
+                selected_variants: i.selected_variants && Object.keys(i.selected_variants).length > 0
+                    ? i.selected_variants
+                    : undefined,
+            })));
         }
         setLoaded(true);
     }, [profile.username]);
@@ -91,6 +106,36 @@ export default function Checkout({ profile }: any) {
             setData('payment_proof', e.target.files[0]);
             setProofPreview(URL.createObjectURL(e.target.files[0]));
         }
+    };
+
+    const handleVerifyPromo = async () => {
+        if (!promoCodeInput.trim()) return;
+        setPromoStatus('verifying');
+        setPromoMessage('');
+        
+        try {
+            const res = await axios.post(`/p/${profile.username}/store/promo/validate`, {
+                code: promoCodeInput,
+                cart_total: cartTotal
+            });
+            setPromoStatus('valid');
+            setPromoMessage(res.data.message);
+            setDiscountData(res.data.promotion);
+            setData('promo_code', res.data.promotion.code);
+        } catch (err: any) {
+            setPromoStatus('invalid');
+            setPromoMessage(err.response?.data?.message || 'Invalid promo code');
+            setDiscountData(null);
+            setData('promo_code', '');
+        }
+    };
+
+    const handleClearPromo = () => {
+        setPromoCodeInput('');
+        setPromoStatus('none');
+        setPromoMessage('');
+        setDiscountData(null);
+        setData('promo_code', '');
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -210,6 +255,12 @@ export default function Checkout({ profile }: any) {
                                     )}
                                     <div style={{ flex: 1 }}>
                                         <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: '2px' }}>{item.name}</div>
+                                        {/* Show selected variant combination */}
+                                        {item.selected_variants && Object.keys(item.selected_variants).length > 0 && (
+                                            <div style={{ fontSize: '11px', color: '#a78bfa', fontWeight: 700, marginBottom: '2px' }}>
+                                                {Object.entries(item.selected_variants).map(([k, v]) => `${k}: ${v}`).join(' · ')}
+                                            </div>
+                                        )}
                                         <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>Qty: {item.quantity}</div>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
@@ -326,9 +377,40 @@ export default function Checkout({ profile }: any) {
                                     <span>Shipping Subtotal</span>
                                     <span style={{ fontWeight: 700, color: '#10b981' }}>FREE</span>
                                 </div>
+                                {discountData && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#34d399' }}>
+                                        <span>Promo Discount</span>
+                                        <span style={{ fontWeight: 700 }}>- ₱{discountData.calculated_discount.toLocaleString()}</span>
+                                    </div>
+                                )}
                                 {hasQuoteItem && !isQuoteOnlyCart && (
                                     <div style={{ fontSize: '12px', color: '#c4b5fd', background: 'rgba(167,139,250,0.1)', padding: '8px 12px', borderRadius: '8px' }}>
                                         📌 Quote items evaluated separately by seller.
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Promo Code Input */}
+                            <div style={{ marginBottom: '20px', background: 'rgba(255,255,255,0.03)', padding: '16px', borderRadius: '14px', border: '1px dashed rgba(255,255,255,0.15)' }}>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', marginBottom: '8px' }}>Promo Code</label>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <input 
+                                        type="text" 
+                                        placeholder="Enter code" 
+                                        value={promoCodeInput} 
+                                        onChange={e => { setPromoCodeInput(e.target.value); setPromoStatus('none'); setPromoMessage(''); }} 
+                                        disabled={promoStatus === 'valid'}
+                                        style={{ flex: 1, background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '10px 14px', color: 'white', outline: 'none', textTransform: 'uppercase' }} 
+                                    />
+                                    {promoStatus === 'valid' ? (
+                                        <button type="button" onClick={handleClearPromo} style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', padding: '0 16px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>Remove</button>
+                                    ) : (
+                                        <button type="button" onClick={handleVerifyPromo} disabled={!promoCodeInput || promoStatus === 'verifying'} style={{ background: 'rgba(124,58,237,0.15)', border: '1px solid rgba(124,58,237,0.3)', color: '#a78bfa', padding: '0 16px', borderRadius: '8px', fontWeight: 700, cursor: (!promoCodeInput || promoStatus === 'verifying') ? 'not-allowed' : 'pointer', opacity: (!promoCodeInput || promoStatus === 'verifying') ? 0.6 : 1 }}>Apply</button>
+                                    )}
+                                </div>
+                                {promoMessage && (
+                                    <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: 600, color: promoStatus === 'valid' ? '#34d399' : '#f87171' }}>
+                                        {promoMessage}
                                     </div>
                                 )}
                             </div>
@@ -337,7 +419,7 @@ export default function Checkout({ profile }: any) {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                                     <span style={{ fontWeight: 800, fontSize: '16px' }}>Total Payment:</span>
                                     <span style={{ fontWeight: 900, fontSize: '26px', color: '#10b981' }}>
-                                        {isQuoteOnlyCart ? 'TBD' : `₱${cartTotal.toLocaleString()}`}
+                                        {isQuoteOnlyCart ? 'TBD' : `₱${Math.max(0, cartTotal - (discountData?.calculated_discount || 0)).toLocaleString()}`}
                                     </span>
                                 </div>
                                 <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', textAlign: 'right', marginTop: '4px' }}>VAT Included</div>

@@ -18,10 +18,12 @@ class OrderItem extends Model
         'listing_type',
         'quantity',
         'line_total',
+        'selected_variants',
     ];
 
     protected $casts = [
-        'is_price_variable' => 'boolean',
+        'is_price_variable'  => 'boolean',
+        'selected_variants'  => 'array',
     ];
 
     public function order()

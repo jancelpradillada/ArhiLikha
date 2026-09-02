@@ -512,24 +512,26 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                                     </div>
                                                     <div className="flex flex-col gap-4">
                                                         {featuredProducts.map((product: any) => (
-                                                            <motion.div whileHover={{ y: -4 }} key={product.id} className="product-card group relative">
-                                                                <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                                {product.image_path && (
-                                                                    <div className="h-48 overflow-hidden relative">
-                                                                        <img src={`/storage/${product.image_path}`} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                                                                        <div className="absolute inset-0 bg-gradient-to-t from-[#030712] via-transparent to-transparent opacity-80" />
-                                                                    </div>
-                                                                )}
-                                                                <div className="p-5 relative z-10">
-                                                                    <div className="flex justify-between items-start gap-3 mb-2">
-                                                                        <h3 className="font-bold text-[17px] leading-tight group-hover:text-emerald-300 transition-colors">{product.name}</h3>
-                                                                        <div className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl font-black text-[14px] whitespace-nowrap shadow-sm">
-                                                                            {product.is_price_variable ? "Custom Quote" : `₱${Number(product.price).toLocaleString()}`}
+                                                            <Link href={`/p/${profile.username}/store`} key={product.id} className="block no-underline">
+                                                                <motion.div whileHover={{ y: -4 }} className="product-card group relative cursor-pointer">
+                                                                    <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                                    {product.image_path && (
+                                                                        <div className="h-48 overflow-hidden relative">
+                                                                            <img src={`/storage/${product.image_path}`} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                                                                            <div className="absolute inset-0 bg-gradient-to-t from-[#030712] via-transparent to-transparent opacity-80" />
                                                                         </div>
+                                                                    )}
+                                                                    <div className="p-5 relative z-10">
+                                                                        <div className="flex justify-between items-start gap-3 mb-2">
+                                                                            <h3 className="font-bold text-[17px] leading-tight group-hover:text-emerald-300 transition-colors">{product.name}</h3>
+                                                                            <div className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl font-black text-[14px] whitespace-nowrap shadow-sm">
+                                                                                {product.is_price_variable ? "Custom Quote" : `₱${Number(product.price).toLocaleString()}`}
+                                                                            </div>
+                                                                        </div>
+                                                                        {product.description && <p className="text-slate-900/70 dark:text-white/50 text-[13px] leading-relaxed">{product.description}</p>}
                                                                     </div>
-                                                                    {product.description && <p className="text-slate-900/70 dark:text-white/50 text-[13px] leading-relaxed">{product.description}</p>}
-                                                                </div>
-                                                            </motion.div>
+                                                                </motion.div>
+                                                            </Link>
                                                         ))}
                                                     </div>
                                                 </div>
@@ -545,36 +547,38 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                                     </div>
                                                     <div className="flex flex-col gap-4">
                                                         {featuredServices.map((product: any) => (
-                                                            <motion.div whileHover={{ y: -4 }} key={product.id} className="service-card group relative">
-                                                                <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                                {product.image_path && (
-                                                                    <div className="h-40 overflow-hidden relative">
-                                                                        <img src={`/storage/${product.image_path}`} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                                                                        <div className="absolute inset-0 bg-gradient-to-t from-[#030712] via-transparent to-transparent opacity-80" />
-                                                                    </div>
-                                                                )}
-                                                                <div className="p-5 relative z-10">
-                                                                    <div className="flex justify-between items-start gap-3 mb-2">
-                                                                        <h3 className="font-bold text-[17px] leading-tight group-hover:text-violet-300 transition-colors">{product.name}</h3>
-                                                                        <div className="bg-violet-500/15 text-violet-400 border border-violet-500/30 px-3 py-1.5 rounded-xl font-black text-[14px] text-right shadow-sm">
-                                                                            {product.is_price_variable ? (
-                                                                                "Custom Quote"
-                                                                            ) : (
-                                                                                <>
-                                                                                    <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider mb-0.5">Starting at</div>
-                                                                                    {"₱"}{Number(product.price).toLocaleString()}
-                                                                                </>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                    {product.service_delivery && (
-                                                                        <div className="flex items-center gap-1.5 text-[12px] text-violet-400 font-bold mb-2 bg-violet-500/10 inline-flex px-2.5 py-1 rounded-lg">
-                                                                            <span>⏱</span> {product.service_delivery}
+                                                            <Link href={`/p/${profile.username}/store`} key={product.id} className="block no-underline">
+                                                                <motion.div whileHover={{ y: -4 }} className="service-card group relative cursor-pointer">
+                                                                    <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                                    {product.image_path && (
+                                                                        <div className="h-40 overflow-hidden relative">
+                                                                            <img src={`/storage/${product.image_path}`} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                                                                            <div className="absolute inset-0 bg-gradient-to-t from-[#030712] via-transparent to-transparent opacity-80" />
                                                                         </div>
                                                                     )}
-                                                                    {product.description && <p className="text-slate-900/70 dark:text-white/50 text-[13px] leading-relaxed">{product.description}</p>}
-                                                                </div>
-                                                            </motion.div>
+                                                                    <div className="p-5 relative z-10">
+                                                                        <div className="flex justify-between items-start gap-3 mb-2">
+                                                                            <h3 className="font-bold text-[17px] leading-tight group-hover:text-violet-300 transition-colors">{product.name}</h3>
+                                                                            <div className="bg-violet-500/15 text-violet-400 border border-violet-500/30 px-3 py-1.5 rounded-xl font-black text-[14px] text-right shadow-sm">
+                                                                                {product.is_price_variable ? (
+                                                                                    "Custom Quote"
+                                                                                ) : (
+                                                                                    <>
+                                                                                        <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider mb-0.5">Starting at</div>
+                                                                                        {"₱"}{Number(product.price).toLocaleString()}
+                                                                                    </>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                        {product.service_delivery && (
+                                                                            <div className="flex items-center gap-1.5 text-[12px] text-violet-400 font-bold mb-2 bg-violet-500/10 inline-flex px-2.5 py-1 rounded-lg">
+                                                                                <span>⏱</span> {product.service_delivery}
+                                                                            </div>
+                                                                        )}
+                                                                        {product.description && <p className="text-slate-900/70 dark:text-white/50 text-[13px] leading-relaxed">{product.description}</p>}
+                                                                    </div>
+                                                                </motion.div>
+                                                            </Link>
                                                         ))}
                                                     </div>
                                                 </div>

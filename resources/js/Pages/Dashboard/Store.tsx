@@ -1,10 +1,22 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import EmptyState from '@/Components/EmptyState';
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { router } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Target, ShoppingBag, Pencil, Sparkles, Camera } from 'lucide-react';
+import { Target, ShoppingBag, Pencil, Sparkles, Camera, Search, X } from 'lucide-react';
+
+interface VariantGroup {
+    name: string;
+    options: string[];
+}
+
+interface VariantCombination {
+    combination: Record<string, string>;
+    price: number | string;
+    stock: number | string | null;
+    sku: string;
+}
 
 interface Product {
     id: number;
@@ -13,12 +25,34 @@ interface Product {
     price: string;
     image_path: string | null;
     images?: string[] | null;
-    attributes?: { name: string; value: string }[] | null;
+    attributes?: VariantGroup[] | null;
+    variant_combinations?: VariantCombination[] | null;
     external_payment_link: string | null;
     listing_type: 'product' | 'service';
     service_delivery: string | null;
     is_price_variable: boolean;
     stock: number | null;
+}
+
+/** Compute the Cartesian product of an array of arrays */
+function cartesian(arrays: string[][]): string[][] {
+    return arrays.reduce<string[][]>(
+        (acc, curr) => acc.flatMap(a => curr.map(b => [...a, b])),
+        [[]]
+    );
+}
+
+/** Generate all variant combination rows from variant groups */
+function generateCombinations(groups: VariantGroup[]): VariantCombination[] {
+    const filled = groups.filter(g => g.name.trim() && g.options.filter(o => o.trim()).length > 0);
+    if (filled.length === 0) return [];
+    const names = filled.map(g => g.name.trim());
+    const optionArrays = filled.map(g => g.options.filter(o => o.trim()).map(o => o.trim()));
+    return cartesian(optionArrays).map(values => {
+        const combination: Record<string, string> = {};
+        names.forEach((name, i) => { combination[name] = values[i]; });
+        return { combination, price: '', stock: '', sku: '' };
+    });
 }
 
 export default function Store() {
@@ -53,25 +87,61 @@ export default function Store() {
         image: null as File | null,
         images: [] as File[],
         retained_images: [] as string[],
-        attributes: [] as { name: string; value: string }[],
+        attributes: [] as VariantGroup[],           // variant group definitions
+        variant_combinations: [] as VariantCombination[], // per-combo price/stock/sku
         listing_type: 'product' as 'product' | 'service',
         service_delivery: '',
         is_price_variable: false,
         stock: '' as number | string,
     });
 
-    const addAttributeRow = () => {
-        setData('attributes', [...data.attributes, { name: '', value: '' }]);
+    // ── Variant Group helpers ──────────────────────────────────────────────────
+    const addVariantGroup = () => {
+        const newGroups = [...data.attributes, { name: '', options: [''] }];
+        setData('attributes', newGroups);
+        setData('variant_combinations', []);
     };
 
-    const removeAttributeRow = (index: number) => {
-        setData('attributes', data.attributes.filter((_, i) => i !== index));
+    const removeVariantGroup = (idx: number) => {
+        const newGroups = data.attributes.filter((_, i) => i !== idx);
+        setData('attributes', newGroups);
+        setData('variant_combinations', generateCombinations(newGroups));
     };
 
-    const updateAttributeRow = (index: number, field: 'name' | 'value', val: string) => {
-        const updated = [...data.attributes];
-        updated[index] = { ...updated[index], [field]: val };
-        setData('attributes', updated);
+    const updateGroupName = (idx: number, name: string) => {
+        const newGroups = [...data.attributes];
+        newGroups[idx] = { ...newGroups[idx], name };
+        setData('attributes', newGroups);
+        setData('variant_combinations', generateCombinations(newGroups));
+    };
+
+    const addOption = (groupIdx: number) => {
+        const newGroups = [...data.attributes];
+        newGroups[groupIdx] = { ...newGroups[groupIdx], options: [...newGroups[groupIdx].options, ''] };
+        setData('attributes', newGroups);
+    };
+
+    const updateOption = (groupIdx: number, optIdx: number, val: string) => {
+        const newGroups = [...data.attributes];
+        const opts = [...newGroups[groupIdx].options];
+        opts[optIdx] = val;
+        newGroups[groupIdx] = { ...newGroups[groupIdx], options: opts };
+        setData('attributes', newGroups);
+        setData('variant_combinations', generateCombinations(newGroups));
+    };
+
+    const removeOption = (groupIdx: number, optIdx: number) => {
+        const newGroups = [...data.attributes];
+        const opts = newGroups[groupIdx].options.filter((_, i) => i !== optIdx);
+        newGroups[groupIdx] = { ...newGroups[groupIdx], options: opts };
+        setData('attributes', newGroups);
+        setData('variant_combinations', generateCombinations(newGroups));
+    };
+
+    const updateCombination = (idx: number, field: 'price' | 'stock' | 'sku', val: string) => {
+        const updated = [...data.variant_combinations];
+        updated[idx] = { ...updated[idx], [field]: val };
+        setData('variant_combinations', updated);
     };
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -121,26 +191,72 @@ export default function Store() {
 
     const handleEdit = (product: Product) => {
         setIsEditing(product.id);
-        const existingImgs = product.images && product.images.length > 0
-            ? product.images
+
+        const rawImgs = typeof product.images === 'string'
+            ? (function() { try { return JSON.parse(product.images); } catch { return []; } })()
+            : product.images;
+        const existingImgs: string[] = Array.isArray(rawImgs) && rawImgs.length > 0
+            ? rawImgs
             : (product.image_path ? [product.image_path] : []);
 
         setRetainedImages(existingImgs);
         setNewImagePreviews([]);
 
+        const rawCombos = typeof product.variant_combinations === 'string'
+            ? (function() { try { return JSON.parse(product.variant_combinations); } catch { return []; } })()
+            : (product.variant_combinations || []);
+
+        const existingCombos: VariantCombination[] = Array.isArray(rawCombos)
+            ? rawCombos.map((c: any) => {
+                let comboObj: Record<string, string> = {};
+                if (typeof c?.combination === 'string') {
+                    try { comboObj = JSON.parse(c.combination); } catch { comboObj = {}; }
+                } else if (c?.combination && typeof c.combination === 'object') {
+                    comboObj = c.combination;
+                }
+                return {
+                    combination: comboObj,
+                    price: c?.price !== undefined ? String(c.price) : '',
+                    stock: c?.stock !== null && c?.stock !== undefined ? String(c.stock) : '',
+                    sku: c?.sku ? String(c.sku) : '',
+                };
+            })
+            : [];
+
+        const rawAttributes = typeof product.attributes === 'string'
+            ? (function() { try { return JSON.parse(product.attributes); } catch { return []; } })()
+            : (product.attributes || []);
+
+        const existingAttributes: VariantGroup[] = Array.isArray(rawAttributes)
+            ? rawAttributes.map((g: any) => {
+                const rawOpts = g?.options;
+                let options: string[] = [];
+                if (Array.isArray(rawOpts)) {
+                    options = rawOpts.map(o => String(o));
+                } else if (typeof rawOpts === 'string') {
+                    options = rawOpts.split(',').map(s => s.trim()).filter(Boolean);
+                }
+                return {
+                    name: String(g?.name || ''),
+                    options: options,
+                };
+            })
+            : [];
+
         setData({
-            name: product.name,
+            name: product.name || '',
             description: product.description || '',
-            price: product.price,
+            price: product.price ? String(product.price) : '',
             external_payment_link: product.external_payment_link || '',
             image: null,
             images: [],
             retained_images: existingImgs,
-            attributes: product.attributes || [],
+            attributes: existingAttributes,
+            variant_combinations: existingCombos,
             listing_type: product.listing_type || 'product',
             service_delivery: product.service_delivery || '',
-            is_price_variable: product.is_price_variable || false,
-            stock: product.stock !== null ? product.stock : '',
+            is_price_variable: Boolean(product.is_price_variable),
+            stock: product.stock !== null && product.stock !== undefined ? product.stock : '',
         });
         setImagePreview(product.image_path ? `/storage/${product.image_path}` : null);
         clearErrors();
@@ -177,8 +293,19 @@ export default function Store() {
     };
 
     const isService = data.listing_type === 'service';
-    const productItems = products.filter(p => p.listing_type === 'product');
-    const serviceItems = products.filter(p => p.listing_type === 'service');
+    const [searchQuery, setSearchQuery] = useState('');
+
+    const filteredProducts = useMemo(() => {
+        if (!searchQuery.trim()) return products;
+        const q = searchQuery.trim().toLowerCase();
+        return products.filter(p =>
+            (p.name || '').toLowerCase().includes(q) ||
+            (p.description || '').toLowerCase().includes(q)
+        );
+    }, [products, searchQuery]);
+
+    const productItems = filteredProducts.filter(p => p.listing_type === 'product');
+    const serviceItems = filteredProducts.filter(p => p.listing_type === 'service');
 
     const inputStyle: React.CSSProperties = {
         width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
@@ -190,44 +317,71 @@ export default function Store() {
         textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '6px',
     };
 
-    const renderListingCard = (product: Product) => (
-        <div key={product.id} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            {product.image_path ? (
-                <img src={`/storage/${product.image_path}`} alt={product.name} style={{ width: '100%', height: '140px', objectFit: 'cover' }} />
-            ) : (
-                <div style={{ width: '100%', height: '140px', background: 'rgba(255,255,255,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px' }}>
-                    {product.listing_type === "service" ? <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> : <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
-                </div>
-            )}
-            <div style={{ padding: "16px', flex: 1, display: 'flex', flexDirection: 'column', gap: '6px" }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <h4 style={{ fontWeight: 700, fontSize: '15px', margin: 0, flex: 1, paddingRight: '8px' }}>{product.name}</h4>
-                    <span style={{ color: product.is_price_variable ? '#a78bfa' : '#34d399', fontWeight: 800, fontSize: '14px', flexShrink: 0 }}>
-                        {product.is_price_variable ? 'Custom Quote' : `${product.listing_type === 'service' ? 'From ' : ''}₱${Number(product.price).toLocaleString()}`}
-                    </span>
-                </div>
-                {product.service_delivery && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: '#a78bfa', fontWeight: 600 }}>
-                        <span>⏱</span> {product.service_delivery}
+    const renderListingCard = (product: Product) => {
+        const rawAttrs = typeof product.attributes === 'string'
+            ? (function() { try { return JSON.parse(product.attributes); } catch { return []; } })()
+            : (product.attributes || []);
+        const cardAttributes: any[] = Array.isArray(rawAttrs) ? rawAttrs : [];
+
+        const rawCombos = typeof product.variant_combinations === 'string'
+            ? (function() { try { return JSON.parse(product.variant_combinations); } catch { return []; } })()
+            : (product.variant_combinations || []);
+        const cardCombos: any[] = Array.isArray(rawCombos) ? rawCombos : [];
+
+        return (
+            <div key={product.id} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                {product.image_path ? (
+                    <img src={`/storage/${product.image_path}`} alt={product.name} style={{ width: '100%', height: '140px', objectFit: 'cover' }} />
+                ) : (
+                    <div style={{ width: '100%', height: '140px', background: 'rgba(255,255,255,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px' }}>
+                        {product.listing_type === "service" ? <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> : <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
                     </div>
                 )}
-                {!isService && product.stock !== null && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: product.stock > 0 ? '#34d399' : '#f87171', fontWeight: 600 }}>
-                        <span>📦</span> {product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
+                <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <h4 style={{ fontWeight: 700, fontSize: '15px', margin: 0, flex: 1, paddingRight: '8px' }}>{product.name}</h4>
+                        <span style={{ color: product.is_price_variable ? '#a78bfa' : '#34d399', fontWeight: 800, fontSize: '14px', flexShrink: 0 }}>
+                            {product.is_price_variable ? 'Custom Quote' : `${product.listing_type === 'service' ? 'From ' : ''}₱${Number(product.price).toLocaleString()}`}
+                        </span>
                     </div>
-                )}
-                {product.description && (
-                    <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', margin: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                        {product.description}
-                    </p>
-                )}
-                <div style={{ marginTop: 'auto', display: 'flex', gap: '8px', paddingTop: '12px' }}>
-                    <button onClick={() => handleEdit(product)} style={{ flex: 1, background: 'rgba(255,255,255,0.08)', color: 'white', border: 'none', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Edit</button>
-                    <button onClick={() => handleDelete(product.id)} style={{ flex: 1, background: 'rgba(239,68,68,0.12)', color: '#f87171', border: 'none', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Delete</button>
+                    {product.service_delivery && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: '#a78bfa', fontWeight: 600 }}>
+                            <span>⏱</span> {product.service_delivery}
+                        </div>
+                    )}
+                    {!isService && product.stock !== null && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: product.stock > 0 ? '#34d399' : '#f87171', fontWeight: 600 }}>
+                            <span>📦</span> {product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
+                        </div>
+                    )}
+                    {product.description && (
+                        <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', margin: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                            {product.description}
+                        </p>
+                    )}
+                    {/* Variant summary badge */}
+                    {cardAttributes.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
+                            {cardAttributes.map((g: any, i: number) => (
+                                <span key={i} style={{ background: 'rgba(124,58,237,0.15)', color: '#a78bfa', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', border: '1px solid rgba(124,58,237,0.25)' }}>
+                                    {g?.name || 'Variant'}
+                                </span>
+                            ))}
+                            {cardCombos.length > 0 && (
+                                <span style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', border: '1px solid rgba(52,211,153,0.2)' }}>
+                                    {cardCombos.length} combos
+                                </span>
+                            )}
+                        </div>
+                    )}
+                    <div style={{ marginTop: 'auto', display: 'flex', gap: '8px', paddingTop: '12px' }}>
+                        <button onClick={() => handleEdit(product)} style={{ flex: 1, background: 'rgba(255,255,255,0.08)', color: 'white', border: 'none', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Edit</button>
+                        <button onClick={() => handleDelete(product.id)} style={{ flex: 1, background: 'rgba(239,68,68,0.12)', color: '#f87171', border: 'none', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Delete</button>
+                    </div>
                 </div>
             </div>
-        </div>
-    );
+        );
+    };
 
     return (
         <DashboardLayout title="Store & Services">
@@ -287,17 +441,76 @@ export default function Store() {
                 {mainTab === 'listings' && (
                     <>
                         {products.length > 0 && (
-                            <div style={{ display: 'flex', gap: '8px', marginBottom: '32px' }}>
-                                <button className={`filter-btn ${viewFilter === 'all' ? 'active' : ''}`} onClick={() => setViewFilter('all')}>
-                                    All Listings
-                                </button>
-                                <button className={`filter-btn ${viewFilter === 'product' ? 'active' : ''}`} onClick={() => setViewFilter("product")}>
-                                    <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Products Only
-                                </button>
-                                <button className={`filter-btn ${viewFilter === 'service' ? 'active' : ''}`} onClick={() => setViewFilter("service")}>
-                                    <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Services Only
-                                </button>
-                            </div>
+                            <>
+                                {/* Search Bar */}
+                                <div style={{ position: 'relative', marginBottom: '16px' }}>
+                                    <Search
+                                        style={{
+                                            position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)',
+                                            width: '16px', height: '16px',
+                                            color: searchQuery ? '#a78bfa' : 'rgba(255,255,255,0.3)',
+                                            transition: 'color 0.2s', pointerEvents: 'none',
+                                        }}
+                                    />
+                                    <input
+                                        id="dashboard-store-search"
+                                        type="text"
+                                        value={searchQuery}
+                                        onChange={e => setSearchQuery(e.target.value)}
+                                        placeholder="Search your listings…"
+                                        style={{
+                                            width: '100%', boxSizing: 'border-box',
+                                            background: 'rgba(255,255,255,0.05)',
+                                            border: searchQuery ? '1px solid rgba(124,58,237,0.5)' : '1px solid rgba(255,255,255,0.1)',
+                                            borderRadius: '12px',
+                                            padding: '12px 44px',
+                                            color: 'white', fontSize: '14px', outline: 'none',
+                                            transition: 'border-color 0.2s, box-shadow 0.2s',
+                                            boxShadow: searchQuery ? '0 0 0 3px rgba(124,58,237,0.12)' : 'none',
+                                            fontFamily: 'inherit',
+                                        }}
+                                    />
+                                    {searchQuery && (
+                                        <button
+                                            onClick={() => setSearchQuery('')}
+                                            style={{
+                                                position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
+                                                background: 'rgba(255,255,255,0.1)', border: 'none', color: 'rgba(255,255,255,0.6)',
+                                                width: '22px', height: '22px', borderRadius: '50%', cursor: 'pointer',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                            }}
+                                            aria-label="Clear search"
+                                        >
+                                            <X style={{ width: '12px', height: '12px' }} />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Type Filter Buttons */}
+                                <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+                                    <button className={`filter-btn ${viewFilter === 'all' ? 'active' : ''}`} onClick={() => setViewFilter('all')}>
+                                        All Listings
+                                    </button>
+                                    <button className={`filter-btn ${viewFilter === 'product' ? 'active' : ''}`} onClick={() => setViewFilter("product")}>
+                                        <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Products Only
+                                    </button>
+                                    <button className={`filter-btn ${viewFilter === 'service' ? 'active' : ''}`} onClick={() => setViewFilter("service")}>
+                                        <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Services Only
+                                    </button>
+                                </div>
+
+                                {/* Result count */}
+                                {searchQuery.trim() && (
+                                    <div style={{ marginBottom: '24px', fontSize: '12px', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>
+                                        {filteredProducts.length === 0
+                                            ? <span>No listings match <em style={{ color: '#a78bfa', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
+                                            : <span>Showing <strong style={{ color: '#a78bfa' }}>{filteredProducts.length}</strong> of <strong>{products.length}</strong> listings for <em style={{ color: '#a78bfa', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
+                                        }
+                                    </div>
+                                )}
+
+                                {!searchQuery.trim() && <div style={{ marginBottom: '20px' }} />}
+                            </>
                         )}
 
                         {/* ── PRODUCTS SECTION ──────────────────────────────────────── */}
@@ -330,7 +543,7 @@ export default function Store() {
                             </div>
                         )}
 
-                        {/* ── EMPTY STATE LISTINGS ──────────────────────────────────────── */}
+                        {/* ── EMPTY STATES ──────────────────────────────────────── */}
                         {products.length === 0 && (
                             <EmptyState
                                 icon={<ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
@@ -339,6 +552,16 @@ export default function Store() {
                                 actionLabel="+ Add Your First Listing"
                                 onAction={handleAddNew}
                             />
+                        )}
+
+                        {products.length > 0 && searchQuery.trim() && filteredProducts.length === 0 && (
+                            <div style={{ textAlign: 'center', padding: '60px 20px', color: 'rgba(255,255,255,0.35)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
+                                    <Search style={{ width: '44px', height: '44px', opacity: 0.3 }} />
+                                </div>
+                                <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '6px' }}>No listings found</div>
+                                <div style={{ fontSize: '13px' }}>Nothing matched <em style={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'normal' }}>"{searchQuery}"</em>. Try a different keyword.</div>
+                            </div>
                         )}
                     </>
                 )}
@@ -559,42 +782,125 @@ export default function Store() {
                                     <textarea style={{ ...inputStyle, resize: 'vertical', minHeight: '100px' }} rows={4} value={data.description} onChange={e => setData('description', e.target.value)} placeholder={isService ? 'Describe what the client gets, your process, and expected outcomes...' : 'Describe your product or item...'} />
                                 </div>
 
-                                {/* Dynamic Item Specifications & Attributes (Type, Size, Color, etc.) */}
-                                <div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                                        <label style={{ ...labelStyle, marginBottom: 0 }}>Item Specifications (Type, Size, Color, Material, etc.)</label>
-                                        <button type="button" onClick={addAttributeRow} style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>
-                                            + Add Specification
-                                        </button>
-                                    </div>
-                                    {data.attributes.length > 0 ? (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                            {data.attributes.map((attr, idx) => (
-                                                <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                    <input
-                                                        style={{ ...inputStyle, flex: 1 }}
-                                                        type="text"
-                                                        placeholder="Name (e.g. Size, Color, Type)"
-                                                        value={attr.name}
-                                                        onChange={e => updateAttributeRow(idx, 'name', e.target.value)}
-                                                    />
-                                                    <input
-                                                        style={{ ...inputStyle, flex: 1.5 }}
-                                                        type="text"
-                                                        placeholder="Value (e.g. XL, Emerald Green, Cotton)"
-                                                        value={attr.value}
-                                                        onChange={e => updateAttributeRow(idx, 'value', e.target.value)}
-                                                    />
-                                                    <button type="button" onClick={() => removeAttributeRow(idx)} style={{ background: 'rgba(239,68,68,0.2)', border: 'none', color: '#f87171', width: '36px', height: '36px', borderRadius: '8px', cursor: 'pointer', fontWeight: 700, flexShrink: 0 }}>✕</button>
-                                                </div>
-                                            ))}
+                                {/* ── PRODUCT VARIANTS (only for physical products) ───────── */}
+                                {!isService && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+                                        {/* Section header */}
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <div>
+                                                <label style={{ ...labelStyle, marginBottom: '2px' }}>Product Variants</label>
+                                                <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', margin: 0 }}>
+                                                    Add variant groups (e.g. Color, Size, Material). Each combination gets its own price &amp; stock.
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={addVariantGroup}
+                                                style={{ background: 'rgba(124,58,237,0.15)', color: '#a78bfa', border: '1px solid rgba(124,58,237,0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
+                                            >
+                                                + Add Variant Group
+                                            </button>
                                         </div>
-                                    ) : (
-                                        <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', margin: 0 }}>
-                                            Click "+ Add Specification" to specify dynamic attributes like Type, Size, Color, Warranty, Material, or Dimensions.
-                                        </p>
-                                    )}
-                                </div>
+
+                                        {/* Variant Group Builder */}
+                                        {data.attributes.length > 0 && (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                                {data.attributes.map((group, gIdx) => (
+                                                    <div key={gIdx} style={{ background: 'rgba(124,58,237,0.06)', border: '1px solid rgba(124,58,237,0.2)', borderRadius: '12px', padding: '14px' }}>
+                                                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '10px' }}>
+                                                            <input
+                                                                style={{ ...inputStyle, flex: 1, fontSize: '13px', fontWeight: 700 }}
+                                                                placeholder="Variant Name (e.g. Color, Size, Material)"
+                                                                value={group.name}
+                                                                onChange={e => updateGroupName(gIdx, e.target.value)}
+                                                            />
+                                                            <button type="button" onClick={() => removeVariantGroup(gIdx)} style={{ background: 'rgba(239,68,68,0.15)', border: 'none', color: '#f87171', width: '34px', height: '34px', borderRadius: '8px', cursor: 'pointer', fontWeight: 800, flexShrink: 0 }}>✕</button>
+                                                        </div>
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                                            {group.options.map((opt, oIdx) => (
+                                                                <div key={oIdx} style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '99px', padding: '4px 4px 4px 12px', gap: '4px' }}>
+                                                                    <input
+                                                                        style={{ background: 'transparent', border: 'none', color: 'white', outline: 'none', fontSize: '13px', fontWeight: 600, width: `${Math.max(40, opt.length * 9)}px`, minWidth: '40px', maxWidth: '120px' }}
+                                                                        placeholder="Option"
+                                                                        value={opt}
+                                                                        onChange={e => updateOption(gIdx, oIdx, e.target.value)}
+                                                                    />
+                                                                    {group.options.length > 1 && (
+                                                                        <button type="button" onClick={() => removeOption(gIdx, oIdx)} style={{ background: 'rgba(239,68,68,0.2)', border: 'none', color: '#f87171', width: '20px', height: '20px', borderRadius: '50%', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontWeight: 800 }}>✕</button>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => addOption(gIdx)}
+                                                                style={{ background: 'transparent', border: '1px dashed rgba(167,139,250,0.4)', color: '#a78bfa', borderRadius: '99px', padding: '4px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                                            >
+                                                                + Add Option
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        {/* Combination Matrix */}
+                                        {data.variant_combinations.length > 0 && (
+                                            <div>
+                                                <label style={{ ...labelStyle, color: '#34d399' }}>
+                                                    Variant Pricing &amp; Stock ({data.variant_combinations.length} combinations)
+                                                </label>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '320px', overflowY: 'auto', paddingRight: '4px' }}>
+                                                    {/* Header */}
+                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 70px 90px', gap: '6px', padding: '0 4px' }}>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Combination</span>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Price (₱)</span>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Stock</span>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>SKU (opt.)</span>
+                                                    </div>
+                                                    {data.variant_combinations.map((combo, cIdx) => (
+                                                        <div key={cIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 70px 90px', gap: '6px', alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '10px', padding: '8px 10px' }}>
+                                                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#a78bfa' }}>
+                                                                {Object.values(combo.combination).join(' · ')}
+                                                            </span>
+                                                            <input
+                                                                style={{ ...inputStyle, padding: '6px 8px', fontSize: '12px' }}
+                                                                type="number"
+                                                                min="0"
+                                                                step="0.01"
+                                                                placeholder="0.00"
+                                                                value={combo.price}
+                                                                onChange={e => updateCombination(cIdx, 'price', e.target.value)}
+                                                            />
+                                                            <input
+                                                                style={{ ...inputStyle, padding: '6px 8px', fontSize: '12px' }}
+                                                                type="number"
+                                                                min="0"
+                                                                step="1"
+                                                                placeholder="∞"
+                                                                value={combo.stock ?? ''}
+                                                                onChange={e => updateCombination(cIdx, 'stock', e.target.value)}
+                                                            />
+                                                            <input
+                                                                style={{ ...inputStyle, padding: '6px 8px', fontSize: '12px' }}
+                                                                type="text"
+                                                                placeholder="SKU-001"
+                                                                value={combo.sku}
+                                                                onChange={e => updateCombination(cIdx, 'sku', e.target.value)}
+                                                            />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {data.attributes.length === 0 && (
+                                            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', margin: 0, padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px dashed rgba(255,255,255,0.08)', textAlign: 'center' }}>
+                                                No variants defined. Click "+ Add Variant Group" to set options like Color, Size, or Material — each combination will have its own price &amp; stock.
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
 
                                 {/* Actions */}
                                 <div style={{ display: 'flex', gap: '12px', marginTop: '12px', justifyContent: 'flex-end' }}>

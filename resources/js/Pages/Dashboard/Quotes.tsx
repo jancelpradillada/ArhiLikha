@@ -44,6 +44,12 @@ const STATUS_LABELS: Record<string, React.ReactNode> = {
 
 function QuoteDetailModal({ quote, onClose }: { quote: QuoteRequest; onClose: () => void }) {
     const { data, setData, patch, processing } = useForm({ status: quote.status });
+    
+    // Convert to Order state
+    const [showConvert, setShowConvert] = useState(false);
+    const { data: convertData, setData: setConvertData, post: postConvert, processing: converting } = useForm({
+        quoted_price: '',
+    });
 
     const updateStatus = () => {
         patch(route("dashboard.quotes.update", quote.id), {
@@ -55,6 +61,17 @@ function QuoteDetailModal({ quote, onClose }: { quote: QuoteRequest; onClose: ()
     const deleteQuote = () => {
         if (!confirm(`Delete quote request from ${quote.customer_name}?`)) return;
         router.delete(route('dashboard.quotes.destroy', quote.id), {
+            preserveScroll: true,
+            onSuccess: onClose,
+        });
+    };
+
+    const handleConvert = () => {
+        if (!convertData.quoted_price || isNaN(Number(convertData.quoted_price))) {
+            alert('Please enter a valid quoted price.');
+            return;
+        }
+        postConvert(route('dashboard.quotes.convert', quote.id), {
             preserveScroll: true,
             onSuccess: onClose,
         });
@@ -124,19 +141,49 @@ function QuoteDetailModal({ quote, onClose }: { quote: QuoteRequest; onClose: ()
                         style={{ flex: 1, background: 'linear-gradient(135deg, #3b82f6, #2563eb)', color: 'white', padding: '12px 16px', borderRadius: '12px', fontWeight: 700, fontSize: '14px', textDecoration: 'none', textAlign: 'center', cursor: "pointer" }}>
                         <Mail className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Reply via Email
                     </a>
-                    <div style={{ display: "flex', gap: '8px', alignItems: 'center" }}>
+                    
+                    {quote.status !== 'closed' && (
+                        <button onClick={() => setShowConvert(!showConvert)}
+                            style={{ flex: 1, background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: 'white', padding: '12px 16px', borderRadius: '12px', fontWeight: 700, fontSize: '14px', cursor: 'pointer' }}>
+                            <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Convert to Order
+                        </button>
+                    )}
+
+                    <div style={{ display: "flex", gap: '8px', alignItems: 'center' }}>
                         <select value={data.status} onChange={e => setData('status', e.target.value as any)}
                             style={{ background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)', color: 'white', padding: '12px 12px', borderRadius: '12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', outline: "none" }}>
-                            <option value="pending"><Clock className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Pending</option>
-                            <option value="responded"><CheckCircle className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Responded</option>
-                            <option value="closed"><Lock className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Closed</option>
+                            <option value="pending">Pending</option>
+                            <option value="responded">Responded</option>
+                            <option value="closed">Closed</option>
                         </select>
                         <button onClick={updateStatus} disabled={processing || data.status === quote.status}
-                            style={{ background: "rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)', color: 'white', padding: '12px 14px', borderRadius: '12px', fontWeight: 700, fontSize: '13px', cursor: 'pointer", opacity: (processing || data.status === quote.status) ? 0.5 : 1 }}>
+                            style={{ background: "rgba(255,255,255,0.1)", border: '1px solid rgba(255,255,255,0.15)', color: 'white', padding: '12px 14px', borderRadius: '12px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', opacity: (processing || data.status === quote.status) ? 0.5 : 1 }}>
                             Save
                         </button>
                     </div>
                 </div>
+
+                {/* Convert Panel */}
+                {showConvert && quote.status !== 'closed' && (
+                    <div style={{ marginTop: '16px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: '14px', padding: '16px' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#34d399', marginBottom: '8px' }}>Finalize Quote & Create Order</div>
+                        <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>
+                            Enter the final agreed price for this custom request. An order will be created and the customer can pay online.
+                        </p>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            <input 
+                                type="number" 
+                                placeholder="Total Price (₱)" 
+                                value={convertData.quoted_price} 
+                                onChange={e => setConvertData('quoted_price', e.target.value)} 
+                                style={{ flex: 1, background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '10px 14px', color: 'white', outline: 'none' }}
+                            />
+                            <button onClick={handleConvert} disabled={converting} style={{ background: '#10b981', color: 'white', border: 'none', padding: '0 16px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', opacity: converting ? 0.7 : 1 }}>
+                                {converting ? 'Creating...' : 'Create Order'}
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 <button onClick={deleteQuote}
                     style={{ marginTop: '16px', width: '100%', background: 'transparent', border: '1px solid rgba(248,113,113,0.2)', color: 'rgba(248,113,113,0.7)', padding: '10px', borderRadius: '12px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>

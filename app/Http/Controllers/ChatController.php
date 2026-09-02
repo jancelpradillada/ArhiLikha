@@ -20,19 +20,11 @@ class ChatController extends Controller
     private function fetchEnrichedConnections(User $user)
     {
         $connections = $user->connections()->with('connectedUser')->get()->map(function ($conn) {
-            $u = $conn->connectedUser;
-            if ($u) {
-                $u->avatar = $u->avatar ?? ($u->profile_data['avatar'] ?? null);
-            }
-            return $u;
+            return $conn->connectedUser; // avatar is already provided by the model accessor
         })->filter();
 
         $followers = \App\Models\Connection::where('connected_user_id', $user->id)->with('user')->get()->map(function ($conn) {
-            $u = $conn->user;
-            if ($u) {
-                $u->avatar = $u->avatar ?? ($u->profile_data['avatar'] ?? null);
-            }
-            return $u;
+            return $conn->user; // avatar is already provided by the model accessor
         })->filter();
 
         $mergedUsers = $connections->concat($followers)->unique('id');
@@ -120,6 +112,8 @@ class ChatController extends Controller
                 ->where('receiver_id', $user->id)
                 ->where('is_read', false)
                 ->update(['is_read' => true]);
+            // Bust the unread count cache for the current user
+            \Illuminate\Support\Facades\Cache::forget("unread_messages_{$user->id}");
         }
 
         return response()->json([
@@ -146,6 +140,9 @@ class ChatController extends Controller
         ]);
 
         $message->load('sender');
+
+        // Bust the unread count cache for the recipient so they see the new count quickly
+        \Illuminate\Support\Facades\Cache::forget("unread_messages_{$message->receiver_id}");
 
         try {
             broadcast(new MessageSent($message))->toOthers();

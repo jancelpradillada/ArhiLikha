@@ -67,16 +67,39 @@ class DashboardOrderController extends Controller
             $previousStatus = $lockedOrder->order_status;
             $lockedOrder->update($validated);
 
-            // If order was newly cancelled, return item stock to product inventory
+            // If order was newly cancelled, return item stock to product/variant inventory
             if (isset($validated['order_status']) && $validated['order_status'] === 'cancelled' && $previousStatus !== 'cancelled') {
                 $lockedOrder->load('items.product');
                 foreach ($lockedOrder->items as $item) {
-                    if ($item->product && $item->product->stock !== null) {
+                    $selectedVariants = $item->selected_variants;
+                    if ($selectedVariants && is_array($selectedVariants) && count($selectedVariants) > 0 && $item->product) {
+                        $combo = \App\Models\ProductVariantCombination::where('product_id', $item->product_id)
+                            ->get()
+                            ->first(function ($c) use ($selectedVariants) {
+                                return $c->combination == $selectedVariants;
+                            });
+                        if ($combo && $combo->stock !== null) {
+                            $combo->increment('stock', $item->quantity);
+                        }
+                    } elseif ($item->product && $item->product->stock !== null) {
                         $item->product->increment('stock', $item->quantity);
                     }
                 }
             }
         });
+
+        // Feature 6: Notify the customer by email when order status changes
+        if (isset($validated['order_status'])) {
+            $freshOrder = Order::with(['seller', 'items'])->find($order->id);
+            if ($freshOrder && $freshOrder->customer_email) {
+                try {
+                    \Illuminate\Support\Facades\Mail::to($freshOrder->customer_email)
+                        ->queue(new \App\Mail\OrderStatusUpdated($freshOrder, $validated['order_status']));
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Order status email failed: ' . $e->getMessage());
+                }
+            }
+        }
 
         return back()->with('message', 'Order updated successfully.');
     }
@@ -155,6 +178,12 @@ class DashboardOrderController extends Controller
         } elseif ($user->isParent()) {
             $subAccountIds = $user->subAccounts()->pluck('id')->toArray();
             if (in_array($order->seller_user_id, $subAccountIds)) {
+                $canUpdate = true;
+            }
+        } elseif ($user->isSubAccount()) {
+            // BUG-03: Sub-accounts share their parent's store; allow them to issue invoices
+            $owner = $user->parentAccount ?? $user;
+            if ($order->seller_user_id === $owner->id) {
                 $canUpdate = true;
             }
         }

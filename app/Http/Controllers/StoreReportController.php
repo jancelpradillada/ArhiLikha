@@ -107,10 +107,15 @@ class StoreReportController extends Controller
     public function updateStatus(Request $request, StoreReport $report)
     {
         $user = $request->user();
-        $ownerId = $user->isSubAccount() ? ($user->parent_id ?? $user->id) : $user->id;
+        if (!$user->isAdmin()) {
+            $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+            $allowedIds = $owner->isParent() || $user->isSubAccount()
+                ? $owner->subAccounts()->pluck('id')->push($owner->id)->toArray()
+                : [$user->id];
 
-        if (!$user->isAdmin() && $report->seller_user_id !== $ownerId) {
-            abort(403, 'Unauthorized report access.');
+            if (!in_array($report->seller_user_id, $allowedIds)) {
+                abort(403, 'Unauthorized report access.');
+            }
         }
 
         $validated = $request->validate([

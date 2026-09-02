@@ -35,6 +35,7 @@ Route::get('/p/{username}/vcard', [\App\Http\Controllers\VCardController::class,
 // Public Store Routes
 Route::get('/p/{username}/store', [\App\Http\Controllers\PublicStoreController::class, 'show'])->name('public.store');
 Route::get('/p/{username}/store/checkout', [\App\Http\Controllers\PublicStoreController::class, 'checkout'])->name('public.store.checkout');
+Route::post('/p/{username}/store/promo/validate', [\App\Http\Controllers\PromoCodeController::class, 'validateCode'])->middleware('throttle:10,1')->name('public.store.promo.validate');
 Route::post('/p/{username}/store/order', [\App\Http\Controllers\PublicStoreController::class, 'placeOrder'])->middleware('throttle:10,1')->name('public.store.order.place');
 Route::get('/p/{username}/store/order/{order_token}', [\App\Http\Controllers\PublicStoreController::class, 'confirmation'])->name('public.store.confirmation');
 Route::get('/p/{username}/store/order/{order_token}/invoice-pdf', [\App\Http\Controllers\PublicStoreController::class, 'downloadInvoicePdf'])->name('public.store.invoice.pdf');
@@ -108,13 +109,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard/leads/export', [DashboardLeadController::class, 'exportCsv'])->name('dashboard.leads.export');
     Route::delete('/dashboard/leads/{lead}', [DashboardLeadController::class, 'destroy'])->name('dashboard.leads.destroy');
 
-    // QR Vault / Payment Details
-    Route::get('/dashboard/qr-vault', function () {
-        $user = auth()->user();
-        return inertia('Dashboard/QrVault', [
-            'payment_details' => $user->payment_details ?? [],
-        ]);
-    })->name('dashboard.qrvault');
+    // QR Vault / Payment Details — BUG-13: extracted to QrVaultController
+    Route::get('/dashboard/qr-vault', [\App\Http\Controllers\QrVaultController::class, 'index'])->name('dashboard.qrvault');
     Route::patch('/profile/payment-details', [PaymentDetailsController::class, 'update'])->name('payment-details.update');
 
     // Card Orders
@@ -143,6 +139,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard/quotes', [\App\Http\Controllers\QuoteRequestController::class, 'index'])->name('dashboard.quotes.index');
     Route::patch('/dashboard/quotes/{quoteRequest}', [\App\Http\Controllers\QuoteRequestController::class, 'update'])->name('dashboard.quotes.update');
     Route::delete('/dashboard/quotes/{quoteRequest}', [\App\Http\Controllers\QuoteRequestController::class, 'destroy'])->name('dashboard.quotes.destroy');
+    Route::post('/dashboard/quotes/{quoteRequest}/convert', [\App\Http\Controllers\QuoteRequestController::class, 'convertToOrder'])->name('dashboard.quotes.convert');
 
     // Customer Issue Reports (Seller Management)
     Route::patch('/dashboard/reports/{report}', [\App\Http\Controllers\StoreReportController::class, 'updateStatus'])->name('dashboard.reports.update');

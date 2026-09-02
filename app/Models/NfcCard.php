@@ -32,8 +32,10 @@ class NfcCard extends Model
     public static function generateCode(): string
     {
         do {
-            // Format: ALK-XXXX-XXXX (e.g., ALK-A3F9-C12B)
-            $code = 'ALK-' . strtoupper(substr(md5(uniqid()), 0, 4)) . '-' . strtoupper(substr(md5(uniqid()), 4, 4));
+            // BUG-05: Use cryptographically secure random_bytes() instead of predictable md5(uniqid())
+            $part1 = strtoupper(bin2hex(random_bytes(2)));
+            $part2 = strtoupper(bin2hex(random_bytes(2)));
+            $code  = "ALK-{$part1}-{$part2}";
         } while (static::where('activation_code', $code)->exists());
 
         return $code;

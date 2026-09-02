@@ -112,6 +112,16 @@ class TeamController extends Controller
             abort(403, 'Unauthorized.');
         }
 
+        // BUG-10: Clean up related records before hard-deleting to prevent orphaned data
+        // Remove the user's connections (saved profiles)
+        \App\Models\Connection::where('user_id', $member->id)
+            ->orWhere('connected_user_id', $member->id)
+            ->delete();
+
+        // Unlink their NFC cards (don't delete — the physical card may be re-assigned later)
+        \App\Models\NfcCard::where('user_id', $member->id)
+            ->update(['user_id' => null, 'status' => 'unassigned']);
+
         $member->delete();
 
         return redirect()->back()->with('success', 'Team member removed successfully.');

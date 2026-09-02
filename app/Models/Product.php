@@ -41,4 +41,17 @@ class Product extends Model
     {
         return $this->hasMany(ProductReview::class);
     }
+
+    public function variantCombinations()
+    {
+        return $this->hasMany(ProductVariantCombination::class);
+    }
+
+    /**
+     * True when the product has at least one variant combination defined.
+     */
+    public function getHasVariantsAttribute(): bool
+    {
+        return $this->variantCombinations()->exists();
+    }
 }

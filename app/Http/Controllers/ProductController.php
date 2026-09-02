@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\ProductVariantCombination;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -20,7 +21,7 @@ class ProductController extends Controller
             ->get();
 
         return Inertia::render('Dashboard/Store', [
-            'products' => $products,
+            'products' => $products->load('variantCombinations'),
             'reports'  => $reports,
         ]);
     }
@@ -28,17 +29,24 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'                  => 'required|string|max:255',
-            'description'           => 'nullable|string',
-            'price'                 => 'nullable|numeric|min:0',
-            'is_price_variable'     => 'boolean',
-            'external_payment_link' => 'nullable|url|max:255',
-            'image'                 => 'nullable|image|max:5120',
-            'images.*'              => 'nullable|image|max:5120',
-            'attributes'            => 'nullable|array',
-            'listing_type'          => 'required|in:product,service',
-            'service_delivery'      => 'nullable|string|max:255',
-            'stock'                 => 'nullable|integer|min:0',
+            'name'                   => 'required|string|max:255',
+            'description'            => 'nullable|string',
+            'price'                  => 'nullable|numeric|min:0',
+            'is_price_variable'      => 'boolean',
+            'external_payment_link'  => 'nullable|url|max:255',
+            'image'                  => 'nullable|image|max:5120',
+            'images.*'               => 'nullable|image|max:5120',
+            'attributes'             => 'nullable|array',
+            'attributes.*.name'      => 'nullable|string|max:100',
+            'attributes.*.options'   => 'nullable|array',
+            'listing_type'           => 'required|in:product,service',
+            'service_delivery'       => 'nullable|string|max:255',
+            'stock'                  => 'nullable|integer|min:0',
+            'variant_combinations'           => 'nullable|array',
+            'variant_combinations.*.combination' => 'required|array',
+            'variant_combinations.*.price'       => 'required|numeric|min:0',
+            'variant_combinations.*.stock'       => 'nullable|integer|min:0',
+            'variant_combinations.*.sku'         => 'nullable|string|max:100',
         ]);
 
         $isVariable = $request->boolean('is_price_variable');
@@ -63,7 +71,7 @@ class ProductController extends Controller
         $user  = $request->user();
         $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
 
-        $owner->products()->create([
+        $product = $owner->products()->create([
             'name'                  => $validated['name'],
             'description'           => $validated['description'],
             'price'                 => $price,
@@ -77,6 +85,18 @@ class ProductController extends Controller
             'stock'                 => $validated['stock'] ?? null,
         ]);
 
+        // Sync variant combinations (Option B)
+        if (!empty($validated['variant_combinations'])) {
+            foreach ($validated['variant_combinations'] as $combo) {
+                $product->variantCombinations()->create([
+                    'combination' => $combo['combination'],
+                    'price'       => $combo['price'],
+                    'stock'       => $combo['stock'] ?? null,
+                    'sku'         => $combo['sku'] ?? null,
+                ]);
+            }
+        }
+
         return back()->with('message', 'Listing added successfully.');
     }
 
@@ -85,18 +105,25 @@ class ProductController extends Controller
         $this->authorizeProductAccess($request->user(), $product);
 
         $validated = $request->validate([
-            'name'                  => 'required|string|max:255',
-            'description'           => 'nullable|string',
-            'price'                 => 'nullable|numeric|min:0',
-            'is_price_variable'     => 'boolean',
-            'external_payment_link' => 'nullable|url|max:255',
-            'image'                 => 'nullable|image|max:5120',
-            'images.*'              => 'nullable|image|max:5120',
-            'retained_images'       => 'nullable|array',
-            'attributes'            => 'nullable|array',
-            'listing_type'          => 'required|in:product,service',
-            'service_delivery'      => 'nullable|string|max:255',
-            'stock'                 => 'nullable|integer|min:0',
+            'name'                   => 'required|string|max:255',
+            'description'            => 'nullable|string',
+            'price'                  => 'nullable|numeric|min:0',
+            'is_price_variable'      => 'boolean',
+            'external_payment_link'  => 'nullable|url|max:255',
+            'image'                  => 'nullable|image|max:5120',
+            'images.*'               => 'nullable|image|max:5120',
+            'retained_images'        => 'nullable|array',
+            'attributes'             => 'nullable|array',
+            'attributes.*.name'      => 'nullable|string|max:100',
+            'attributes.*.options'   => 'nullable|array',
+            'listing_type'           => 'required|in:product,service',
+            'service_delivery'       => 'nullable|string|max:255',
+            'stock'                  => 'nullable|integer|min:0',
+            'variant_combinations'           => 'nullable|array',
+            'variant_combinations.*.combination' => 'required|array',
+            'variant_combinations.*.price'       => 'required|numeric|min:0',
+            'variant_combinations.*.stock'       => 'nullable|integer|min:0',
+            'variant_combinations.*.sku'         => 'nullable|string|max:100',
         ]);
 
         $isVariable = $request->boolean('is_price_variable');
@@ -145,6 +172,19 @@ class ProductController extends Controller
             'service_delivery'      => $validated['service_delivery'] ?? null,
             'stock'                 => $validated['stock'] ?? null,
         ]);
+
+        // Sync variant combinations — delete all existing and recreate (Option B)
+        if ($request->has('variant_combinations')) {
+            $product->variantCombinations()->delete();
+            foreach ($validated['variant_combinations'] ?? [] as $combo) {
+                $product->variantCombinations()->create([
+                    'combination' => $combo['combination'],
+                    'price'       => $combo['price'],
+                    'stock'       => $combo['stock'] ?? null,
+                    'sku'         => $combo['sku'] ?? null,
+                ]);
+            }
+        }
 
         return back()->with('message', 'Listing updated successfully.');
     }

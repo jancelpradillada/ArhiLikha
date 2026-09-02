@@ -97,12 +97,65 @@ class QuoteRequestController extends Controller
         $user  = $request->user();
         $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
 
+        // BUG-11: Also allow parent account owners to delete quotes belonging to sub-accounts
         if ($quoteRequest->seller_user_id !== $owner->id) {
-            abort(403);
+            $subIds = $owner->subAccounts()->pluck('id')->toArray();
+            if (!in_array($quoteRequest->seller_user_id, $subIds)) {
+                abort(403);
+            }
         }
 
         $quoteRequest->delete();
 
         return redirect()->back()->with('success', 'Quote request removed.');
+    }
+
+    /**
+     * Convert a quote request to a real order.
+     */
+    public function convertToOrder(Request $request, QuoteRequest $quoteRequest)
+    {
+        $user = $request->user();
+        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+
+        if ($quoteRequest->seller_user_id !== $owner->id) {
+            $subIds = $owner->subAccounts()->pluck('id')->toArray();
+            if (!in_array($quoteRequest->seller_user_id, $subIds)) {
+                abort(403);
+            }
+        }
+
+        $validated = $request->validate([
+            'quoted_price' => 'required|numeric|min:0',
+        ]);
+
+        $product = $quoteRequest->product;
+
+        $order = \App\Models\Order::create([
+            'seller_user_id' => $quoteRequest->seller_user_id,
+            'customer_name' => $quoteRequest->customer_name,
+            'customer_email' => $quoteRequest->customer_email,
+            'customer_phone' => $quoteRequest->customer_phone,
+            'payment_method' => 'online', // Expected to pay online upon invoice
+            'payment_status' => 'pending',
+            'order_status' => 'pending',
+            'subtotal' => $validated['quoted_price'],
+            'total' => $validated['quoted_price'],
+            'notes' => 'Converted from Quote Request. ' . $quoteRequest->requirements,
+        ]);
+
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'product_price' => $validated['quoted_price'],
+            'quantity' => 1,
+            'line_total' => $validated['quoted_price'],
+            'is_price_variable' => $product->is_price_variable,
+            'listing_type' => $product->listing_type,
+        ]);
+
+        $quoteRequest->update(['status' => 'closed']);
+
+        return redirect()->route('dashboard.orders.index')->with('success', 'Quote converted to order successfully. You can now issue an invoice.');
     }
 }

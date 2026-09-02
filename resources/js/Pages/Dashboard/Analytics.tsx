@@ -13,7 +13,7 @@ import {
     Filler
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
-import { BarChart, Globe } from 'lucide-react';
+import { BarChart, Globe, Store as StoreIcon } from 'lucide-react';
 
 ChartJS.register(
     CategoryScale,
@@ -30,12 +30,16 @@ ChartJS.register(
 interface AnalyticsProps {
     chartLabels: string[];
     chartData: number[];
+    revenueChartData?: number[];
     metrics: {
         total_views: number;
         total_downloads: number;
         conversion_rate: number;
+        total_orders?: number;
+        total_revenue?: number;
     };
     topLocations?: { name: string; count: number }[];
+    topProducts?: { product_name: string; total_sold: number; total_revenue: number }[];
     sub_accounts?: any[];
     filter_user_id?: string | number | null;
     days?: number;
@@ -48,7 +52,7 @@ const DATE_FILTERS = [
     { label: '90D', value: 90, desc: 'Last 90 days' },
 ];
 
-export default function Analytics({ chartLabels, chartData, metrics, topLocations = [], sub_accounts = [], filter_user_id, days = 7 }: AnalyticsProps) {
+export default function Analytics({ chartLabels, chartData, revenueChartData = [], metrics, topLocations = [], topProducts = [], sub_accounts = [], filter_user_id, days = 7 }: AnalyticsProps) {
 
     const navigate = (newDays: number, userId?: string | number | null) => {
         const params: Record<string, any> = { days: newDays };
@@ -74,6 +78,28 @@ export default function Analytics({ chartLabels, chartData, metrics, topLocation
                 pointBorderWidth: 2,
                 pointHoverBackgroundColor: '#ffffff',
                 pointHoverBorderColor: '#db2777',
+                pointRadius: days <= 14 ? 5 : 3,
+                pointHoverRadius: 7,
+            },
+        ],
+    };
+
+    const revenueData = {
+        labels: chartLabels,
+        datasets: [
+            {
+                label: 'Revenue',
+                data: revenueChartData,
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                borderWidth: 2.5,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#059669',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                pointHoverBackgroundColor: '#ffffff',
+                pointHoverBorderColor: '#059669',
                 pointRadius: days <= 14 ? 5 : 3,
                 pointHoverRadius: 7,
             },
@@ -131,6 +157,35 @@ export default function Analytics({ chartLabels, chartData, metrics, topLocation
         interaction: { intersect: false, mode: 'index' as const },
     };
 
+    const revenueOptions = {
+        ...options,
+        plugins: {
+            ...options.plugins,
+            tooltip: {
+                ...options.plugins.tooltip,
+                borderColor: 'rgba(16,185,129,0.3)',
+                callbacks: {
+                    title: (items: any[]) => items[0]?.label ?? '',
+                    label: (item: any) => `₱${item.raw.toLocaleString()}`,
+                },
+            },
+        },
+        scales: {
+            ...options.scales,
+            y: {
+                ...options.scales.y,
+                ticks: {
+                    ...options.scales.y.ticks,
+                    callback: function(value: any) {
+                        if (value >= 1000000) return '₱' + (value / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+                        if (value >= 1000) return '₱' + (value / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+                        return '₱' + value;
+                    }
+                }
+            }
+        }
+    };
+
     return (
         <DashboardLayout title="Analytics">
             <Head title="Analytics — ArhiLikha" />
@@ -174,10 +229,12 @@ export default function Analytics({ chartLabels, chartData, metrics, topLocation
                         { label: 'Total Views',        value: metrics.total_views,     color: 'white' },
                         { label: 'Contact Downloads',  value: metrics.total_downloads, color: '#34d399' },
                         { label: 'Conversion Rate',    value: `${metrics.conversion_rate}%`, color: '#a78bfa' },
+                        { label: 'Store Orders',       value: metrics.total_orders ?? 0, color: '#3b82f6' },
+                        { label: 'Store Revenue',      value: `₱${(metrics.total_revenue ?? 0).toLocaleString()}`, color: '#10b981' },
                     ].map(m => (
                         <div key={m.label} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '18px', padding: '24px', textAlign: 'center' }}>
                             <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '10px' }}>{m.label}</div>
-                            <div style={{ fontSize: '42px', fontWeight: 900, lineHeight: 1, color: m.color }}>{m.value}</div>
+                            <div style={{ fontSize: '32px', fontWeight: 900, lineHeight: 1, color: m.color }}>{m.value}</div>
                             <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', marginTop: '6px' }}>{activeFilter.desc}</div>
                         </div>
                     ))}
@@ -235,6 +292,56 @@ export default function Analytics({ chartLabels, chartData, metrics, topLocation
                                             </div>
                                             <div style={{ height: '4px', background: 'rgba(255,255,255,0.07)', borderRadius: '99px', overflow: 'hidden' }}>
                                                 <div style={{ height: '100%', width: `${pct}%`, background: 'linear-gradient(90deg, #7c3aed, #a78bfa)', borderRadius: '99px' }} />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* ── STORE REVENUE & TOP PRODUCTS ──────────────────────── */}
+                <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', marginTop: '24px' }}>
+
+                    {/* Revenue Chart */}
+                    <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '24px', padding: '24px', flex: '1 1 560px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                            <div style={{ fontSize: '14px', fontWeight: 700, color: 'rgba(255,255,255,0.75)' }}>
+                                Store Revenue
+                                <span style={{ marginLeft: '8px', fontSize: '12px', color: 'rgba(255,255,255,0.35)', fontWeight: 500 }}>{activeFilter.desc}</span>
+                            </div>
+                        </div>
+
+                        <div style={{ height: '340px' }}>
+                            <Line data={revenueData} options={revenueOptions} />
+                        </div>
+                    </div>
+
+                    {/* Top Products */}
+                    <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '24px', padding: '24px', flex: '1 1 260px', overflowY: 'auto', maxHeight: '420px' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '16px', color: 'rgba(255,255,255,0.75)' }}>Top Products <StoreIcon className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
+
+                        {(!topProducts || topProducts.length === 0) ? (
+                            <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '13px', textAlign: 'center', marginTop: '60px' }}>
+                                No sales data yet.
+                            </div>
+                        ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {topProducts.map((prod, i) => {
+                                    const maxCount = topProducts[0].total_sold;
+                                    const pct = Math.round((prod.total_sold / maxCount) * 100);
+                                    return (
+                                        <div key={i} style={{ padding: '12px 14px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                                                <span style={{ fontSize: '13px', fontWeight: 600 }}>{prod.product_name}</span>
+                                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                                                    <span style={{ fontSize: '13px', fontWeight: 800, color: '#10b981' }}>{prod.total_sold} sold</span>
+                                                    <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)' }}>₱{Number(prod.total_revenue).toLocaleString()}</span>
+                                                </div>
+                                            </div>
+                                            <div style={{ height: '4px', background: 'rgba(255,255,255,0.07)', borderRadius: '99px', overflow: 'hidden' }}>
+                                                <div style={{ height: '100%', width: `${pct}%`, background: 'linear-gradient(90deg, #10b981, #059669)', borderRadius: '99px' }} />
                                             </div>
                                         </div>
                                     );

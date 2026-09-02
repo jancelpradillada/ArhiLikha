@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\ProductVariantCombination;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -27,18 +28,18 @@ class PublicStoreController extends Controller
 
         if ($user->isSubAccount()) {
             $parent = $user->parentAccount()->with(['products' => function ($q) {
-                $q->withCount('reviews')->withAvg('reviews', 'rating');
+                $q->withCount('reviews')->withAvg('reviews', 'rating')->with('variantCombinations');
             }])->first();
             if ($parent) {
                 $user->setRelation('products', $parent->products);
             } else {
                 $user->load(['products' => function ($q) {
-                    $q->withCount('reviews')->withAvg('reviews', 'rating');
+                    $q->withCount('reviews')->withAvg('reviews', 'rating')->with('variantCombinations');
                 }]);
             }
         } else {
             $user->load(['products' => function ($q) {
-                $q->withCount('reviews')->withAvg('reviews', 'rating');
+                $q->withCount('reviews')->withAvg('reviews', 'rating')->with('variantCombinations');
             }]);
         }
 
@@ -59,8 +60,10 @@ class PublicStoreController extends Controller
      */
     public function checkout(string $username)
     {
-        $user = User::where('username', $username)
-            ->firstOrFail();
+        $user = User::findCachedByUsername($username);
+        if (!$user) {
+            abort(404);
+        }
 
         if (!$user->nfc_active) {
             abort(404, 'Checkout not found or unavailable.');
@@ -89,24 +92,29 @@ class PublicStoreController extends Controller
      */
     public function placeOrder(Request $request, string $username)
     {
-        $user = User::where('username', $username)->firstOrFail();
+        $user = User::findCachedByUsername($username);
+        if (!$user) {
+            abort(404);
+        }
 
         if (!$user->nfc_active) {
             abort(404, 'Store is currently unavailable.');
         }
 
         $validated = $request->validate([
-            'customer_name'     => 'required|string|max:255',
-            'customer_email'    => 'required|email|max:255',
-            'customer_phone'    => 'nullable|string|max:20',
-            'payment_method'    => 'required|in:online,cod',
-            'shipping_address'  => 'nullable|string',
-            'payment_reference' => 'nullable|string|max:255',
-            'payment_proof'     => 'nullable|image|max:5120', // max 5mb
-            'notes'             => 'nullable|string',
-            'items'             => 'required|array|min:1',
-            'items.*.id'        => 'required|exists:products,id',
-            'items.*.quantity'  => 'required|integer|min:1',
+            'customer_name'              => 'required|string|max:255',
+            'customer_email'             => 'required|email|max:255',
+            'customer_phone'             => 'nullable|string|max:20',
+            'payment_method'             => 'required|in:online,cod',
+            'shipping_address'           => 'nullable|string',
+            'payment_reference'          => 'nullable|string|max:255',
+            'payment_proof'              => 'nullable|image|max:5120',
+            'notes'                      => 'nullable|string',
+            'items'                      => 'required|array|min:1',
+            'items.*.id'                 => 'required|exists:products,id',
+            'items.*.quantity'           => 'required|integer|min:1',
+            'items.*.selected_variants'  => 'nullable|array',
+            'promo_code'                 => 'nullable|string|max:50',
         ]);
 
         if ($validated['payment_method'] === 'cod' && empty($validated['shipping_address'])) {
@@ -116,6 +124,11 @@ class PublicStoreController extends Controller
         $proofPath = null;
         if ($request->hasFile('payment_proof')) {
             $proofPath = $request->file('payment_proof')->store('payment_proofs', 'public');
+        }
+
+        // BUG-02: Eager-load parentAccount BEFORE the transaction to avoid lazy-loading inside a DB lock
+        if ($user->isSubAccount()) {
+            $user->load('parentAccount');
         }
 
         $order = DB::transaction(function () use ($validated, $user, $proofPath) {
@@ -137,43 +150,125 @@ class PublicStoreController extends Controller
             $subtotal = 0;
 
             foreach ($validated['items'] as $itemData) {
-                // Fetch fresh product info for security
+                // Fetch fresh product info with lock for security
                 $product = $productOwner->products()->lockForUpdate()->findOrFail($itemData['id']);
 
-                if ($product->stock !== null && $product->stock < $itemData['quantity']) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'items' => "Not enough stock for {$product->name}. Only {$product->stock} left."
-                    ]);
+                $selectedVariants = $itemData['selected_variants'] ?? null;
+                $usedPrice = $product->price;
+
+                if ($selectedVariants && is_array($selectedVariants) && count($selectedVariants) > 0) {
+                    // Option B: find the specific variant combination and lock it
+                    $combo = ProductVariantCombination::where('product_id', $product->id)
+                        ->lockForUpdate()
+                        ->get()
+                        ->first(function ($c) use ($selectedVariants) {
+                            return $c->combination == $selectedVariants;
+                        });
+
+                    if (!$combo) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'items' => "Selected variant for {$product->name} is no longer available.",
+                        ]);
+                    }
+
+                    if ($combo->stock !== null && $combo->stock < $itemData['quantity']) {
+                        $label = collect($selectedVariants)->map(fn ($v, $k) => "$k: $v")->implode(', ');
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'items' => "Not enough stock for {$product->name} ({$label}). Only {$combo->stock} left.",
+                        ]);
+                    }
+
+                    $usedPrice = $combo->price;
+
+                    if ($combo->stock !== null) {
+                        $combo->decrement('stock', $itemData['quantity']);
+                        $combo->refresh();
+                        // Feature 3: Low-stock alert per combination
+                        if ($combo->stock <= 5 && $combo->stock >= 0) {
+                            $productOwner->notify(new \App\Notifications\LowStockAlert($product, $combo->stock));
+                        }
+                    }
+                } else {
+                    // No variants — use product-level stock
+                    if ($product->stock !== null && $product->stock < $itemData['quantity']) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'items' => "Not enough stock for {$product->name}. Only {$product->stock} left.",
+                        ]);
+                    }
+
+                    if ($product->stock !== null) {
+                        $product->decrement('stock', $itemData['quantity']);
+                        $product->refresh();
+                        // Feature 3: Notify seller when stock is low
+                        if ($product->stock <= 5 && $product->stock >= 0) {
+                            $productOwner->notify(new \App\Notifications\LowStockAlert($product, $product->stock));
+                        }
+                    }
                 }
-                
-                $lineTotal = $product->price * $itemData['quantity'];
+
+                $lineTotal = $usedPrice * $itemData['quantity'];
                 $subtotal += $lineTotal;
 
                 $order->items()->create([
-                    'product_id'    => $product->id,
-                    'product_name'  => $product->name,
-                    'product_price' => $product->price,
+                    'product_id'        => $product->id,
+                    'product_name'      => $product->name,
+                    'product_price'     => $usedPrice,
                     'is_price_variable' => $product->is_price_variable,
-                    'listing_type'  => $product->listing_type,
-                    'quantity'      => $itemData['quantity'],
-                    'line_total'    => $lineTotal,
+                    'listing_type'      => $product->listing_type,
+                    'quantity'          => $itemData['quantity'],
+                    'line_total'        => $lineTotal,
+                    'selected_variants' => $selectedVariants,
                 ]);
+            }
 
-                if ($product->stock !== null) {
-                    $product->decrement('stock', $itemData['quantity']);
+            $discountAmount = 0;
+            if (!empty($validated['promo_code'])) {
+                $promoCodeStr = strtoupper(trim($validated['promo_code']));
+                // Retrieve the promotion with a lock to safely increment used_count
+                $promotion = \App\Models\Promotion::where('code', $promoCodeStr)->lockForUpdate()->first();
+                if (!$promotion || !$promotion->isValidCoupon()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'promo_code' => 'The entered promo code is invalid, expired, or limit reached.',
+                    ]);
                 }
+
+                $discountValue = (float) $promotion->discount_value;
+                if ($promotion->discount_type === 'percentage') {
+                    $discountAmount = ($subtotal * $discountValue) / 100;
+                } else {
+                    $discountAmount = $discountValue;
+                }
+                $discountAmount = min($discountAmount, $subtotal); // Cap at subtotal
+
+                // Increment usage
+                $promotion->increment('used_count');
             }
 
             $order->update([
-                'subtotal' => $subtotal,
-                'total'    => $subtotal, // Assuming no tax/shipping cost yet
+                'subtotal'        => $subtotal,
+                'discount_amount' => $discountAmount,
+                'total'           => max(0, $subtotal - $discountAmount), // Assuming no tax/shipping cost yet
             ]);
 
             return $order;
         });
 
-        // Here we could trigger a Mail notification to the seller:
-        // Mail::to($user->email)->send(new NewOrderReceived($order));
+        // Feature 1: Notify the seller by email when a new order is placed
+        $order->load(['seller', 'items']);
+        $productOwner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        try {
+            \Illuminate\Support\Facades\Mail::to($productOwner->email)
+                ->queue(new \App\Mail\NewOrderReceived($order));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('New order email failed: ' . $e->getMessage());
+        }
+
+        // Feature 2: Broadcast real-time push notification to seller's dashboard
+        try {
+            broadcast(new \App\Events\OrderPlaced($order));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Order broadcast failed: ' . $e->getMessage());
+        }
 
         return redirect()->route('public.store.confirmation', ['username' => $user->username, 'order_token' => $order->token]);
     }
