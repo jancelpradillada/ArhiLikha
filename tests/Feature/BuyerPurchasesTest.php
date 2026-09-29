@@ -17,8 +17,9 @@ class BuyerPurchasesTest extends TestCase
     public function test_authenticated_buyer_has_orders_linked_to_account()
     {
         $seller = User::factory()->create([
-            'username'   => 'techstore',
-            'nfc_active' => true,
+            'username'     => 'techstore',
+            'nfc_active'   => true,
+            'account_type' => 'business',
         ]);
 
         $buyer = User::factory()->create([

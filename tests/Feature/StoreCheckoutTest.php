@@ -17,8 +17,9 @@ class StoreCheckoutTest extends TestCase
     public function test_can_place_order_and_reduce_stock()
     {
         $seller = User::factory()->create([
-            'username'   => 'sellerjohn',
-            'nfc_active' => true,
+            'username'     => 'sellerjohn',
+            'nfc_active'   => true,
+            'account_type' => 'business',
         ]);
 
         $product = Product::create([
@@ -56,8 +57,9 @@ class StoreCheckoutTest extends TestCase
     public function test_can_place_order_with_variant_and_reduce_variant_stock()
     {
         $seller = User::factory()->create([
-            'username'   => 'sellermary',
-            'nfc_active' => true,
+            'username'     => 'sellermary',
+            'nfc_active'   => true,
+            'account_type' => 'business',
         ]);
 
         $product = Product::create([
@@ -96,8 +98,9 @@ class StoreCheckoutTest extends TestCase
     public function test_cancelling_order_restores_variant_stock()
     {
         $seller = User::factory()->create([
-            'username'   => 'sellerbob',
-            'nfc_active' => true,
+            'username'     => 'sellerbob',
+            'nfc_active'   => true,
+            'account_type' => 'business',
         ]);
 
         $product = Product::create([
@@ -148,8 +151,9 @@ class StoreCheckoutTest extends TestCase
     public function test_checkout_fails_with_invalid_promo_code()
     {
         $seller = User::factory()->create([
-            'username'   => 'sellerpromo',
-            'nfc_active' => true,
+            'username'     => 'sellerpromo',
+            'nfc_active'   => true,
+            'account_type' => 'business',
         ]);
 
         $product = Product::create([
@@ -180,8 +184,9 @@ class StoreCheckoutTest extends TestCase
     public function test_checkout_succeeds_with_valid_promo_code()
     {
         $seller = User::factory()->create([
-            'username'   => 'sellerpromosuccess',
-            'nfc_active' => true,
+            'username'     => 'sellerpromosuccess',
+            'nfc_active'   => true,
+            'account_type' => 'business',
         ]);
 
         $product = Product::create([
@@ -220,5 +225,88 @@ class StoreCheckoutTest extends TestCase
             'discount_amount' => 50,
             'total'           => 350,
         ]);
+    }
+
+    public function test_personal_account_cannot_access_seller_store_dashboard()
+    {
+        $personalUser = User::factory()->create([
+            'account_type' => 'personal',
+        ]);
+
+        $this->actingAs($personalUser);
+
+        $response = $this->get(route('store.index'));
+        $response->assertStatus(403);
+
+        $orderResponse = $this->get(route('dashboard.orders.index'));
+        $orderResponse->assertStatus(403);
+
+        $quoteResponse = $this->get(route('dashboard.quotes.index'));
+        $quoteResponse->assertStatus(403);
+    }
+
+    public function test_personal_account_cannot_have_public_store()
+    {
+        $personalUser = User::factory()->create([
+            'username'     => 'personaluser',
+            'account_type' => 'personal',
+            'nfc_active'   => true,
+        ]);
+
+        $response = $this->get(route('public.store', ['username' => 'personaluser']));
+        $response->assertStatus(404);
+
+        $checkoutResponse = $this->get(route('public.store.checkout', ['username' => 'personaluser']));
+        $checkoutResponse->assertStatus(404);
+    }
+
+    public function test_personal_account_can_purchase_from_business_store_and_view_in_purchases()
+    {
+        $businessSeller = User::factory()->create([
+            'username'     => 'bizstore',
+            'account_type' => 'business',
+            'nfc_active'   => true,
+        ]);
+
+        $product = Product::create([
+            'user_id'           => $businessSeller->id,
+            'name'              => 'Design Package',
+            'price'             => 1500,
+            'stock'             => 5,
+            'listing_type'      => 'product',
+            'is_price_variable' => false,
+        ]);
+
+        $personalBuyer = User::factory()->create([
+            'name'         => 'Personal Buyer',
+            'email'        => 'personalbuyer@example.com',
+            'account_type' => 'personal',
+        ]);
+
+        $this->actingAs($personalBuyer);
+
+        // Place order as personal buyer
+        $response = $this->post(route('public.store.order.place', ['username' => 'bizstore']), [
+            'customer_name'  => $personalBuyer->name,
+            'customer_email' => $personalBuyer->email,
+            'payment_method' => 'online',
+            'items'          => [
+                [
+                    'id'       => $product->id,
+                    'quantity' => 1,
+                ],
+            ],
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('orders', [
+            'seller_user_id' => $businessSeller->id,
+            'buyer_user_id'  => $personalBuyer->id,
+            'total'          => 1500,
+        ]);
+
+        // Personal buyer can view their purchases
+        $purchasesResponse = $this->get(route('purchases.index'));
+        $purchasesResponse->assertStatus(200);
     }
 }
