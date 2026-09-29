@@ -143,14 +143,16 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
     const isDark = theme === 'dark';
     const avatarRef = useRef<HTMLDivElement>(null);
 
+    const isBusinessAccount = profile.account_type === 'business' || !!(profile as any).parent_account;
+
     useEffect(() => {
         if (profile?.username && typeof (router as any).prefetch === 'function') {
-            if (isStoreEnabled) {
+            if (isStoreEnabled && isBusinessAccount) {
                 (router as any).prefetch(`/p/${profile.username}/store`);
             }
             (router as any).prefetch(`/p/${profile.username}/portfolio`);
         }
-    }, [profile?.username, isStoreEnabled]);
+    }, [profile?.username, isStoreEnabled, isBusinessAccount]);
 
     useEffect(() => {
         const handleBeforeInstallPrompt = (e: any) => { e.preventDefault(); setDeferredPrompt(e); };
@@ -211,7 +213,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
         const hash = window.location.hash.replace('#', '');
         const targetTab = tabParam || hash;
 
-        if (targetTab === 'store' && isStoreEnabled) {
+        if (targetTab === 'store' && isStoreEnabled && isBusinessAccount) {
             setActiveTab('store');
             if (window.innerWidth < 1024) {
                 setTimeout(() => {
@@ -305,14 +307,14 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
     const initials = profile.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
     const coverPhoto = (profile as any).parent_account?.cover_photo || pd.cover_photo;
 
-    const products = (profile as any).products || [];
+    const products = isBusinessAccount ? ((profile as any).products || []) : [];
     const allProductItems = products.filter((p: any) => p.listing_type === 'product' || !p.listing_type);
     const allServiceItems = products.filter((p: any) => p.listing_type === 'service');
     
     // Take up to 3 items total for the preview
     const featuredProducts = allProductItems.slice(0, 2);
     const featuredServices = allServiceItems.slice(0, 3 - featuredProducts.length);
-    const hasStore = isStoreEnabled && products.length > 0;
+    const hasStore = isStoreEnabled && isBusinessAccount && products.length > 0;
 
     async function handleSaveToNetwork() {
         if (!isAuthenticated) { setGuestSaveOpen(true); return; }
@@ -1162,7 +1164,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                 </div>
                             )}
 
-                            {isStoreEnabled && activeTab === "store" && (
+                            {isStoreEnabled && isBusinessAccount && activeTab === "store" && (
                                 <div className="space-y-8">
                                     {!hasStore ? (
                                         <div className="text-center py-16 glass rounded-[28px] border border-dashed border-[#2A2A2F]">
@@ -1357,7 +1359,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                         </motion.div>
                     )}
                 </button>
-                {isStoreEnabled && (profile as any).nfc_active && (
+                {isStoreEnabled && isBusinessAccount && (profile as any).nfc_active && (
                     <button className={`dock-item ${activeTab === 'store' ? 'active' : ''}`} onClick={() => handleDockTabChange('store')}>
                         <ShoppingBag className="w-4 h-4 shrink-0" />
                         <span>Store {hasStore && <span className="bg-[#1B1B1F] text-[#C9A227] border border-[#2A2A2F] text-[10px] px-1.5 py-0.5 rounded-full ml-1">{products.length}</span>}</span>

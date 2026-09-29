@@ -60,7 +60,7 @@ class PublicProfileController extends Controller
 
         if ($user->isSubAccount()) {
             $parent = $user->parentAccount()->with(['products', 'subAccounts'])->first();
-            if ($parent) {
+            if ($parent && $parent->isBusiness()) {
                 $user->setRelation('products', $parent->products);
                 $parentHasStore = $parent->products->count() > 0;
                 $parentAccount = [
@@ -71,10 +71,12 @@ class PublicProfileController extends Controller
                     'has_store' => $parentHasStore,
                 ];
             } else {
-                $user->load('products');
+                $user->setRelation('products', collect([]));
             }
-        } else {
+        } elseif ($user->isBusiness()) {
             $user->load('products');
+        } else {
+            $user->setRelation('products', collect([]));
         }
 
         if ($user->isParent()) {

@@ -57,28 +57,28 @@ class DashboardController extends Controller
                 : 0,
         ];
 
-        // Resolve seller IDs (parent owns the products/orders for teams, user owns them otherwise)
-        $owner     = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
-        $sellerIds = $owner->isParent()
-            ? $owner->subAccounts()->pluck('id')->push($owner->id)->toArray()
-            : [$owner->id];
+        // Resolve seller IDs and query store metrics only for business accounts / sub-accounts
+        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        if ($owner->isBusiness()) {
+            $sellerIds = $owner->isParent()
+                ? $owner->subAccounts()->pluck('id')->push($owner->id)->toArray()
+                : [$owner->id];
 
-        // Store Orders (accessible to any user who receives store purchases)
-        $ordersCount  = Order::whereIn('seller_user_id', $sellerIds)->count();
-        $recentOrders = Order::whereIn('seller_user_id', $sellerIds)
-            ->latest()
-            ->take(5)
-            ->get(['id', 'customer_name', 'total', 'payment_status', 'created_at']);
+            // Store Orders (accessible to business users who receive store purchases)
+            $ordersCount  = Order::whereIn('seller_user_id', $sellerIds)->count();
+            $recentOrders = Order::whereIn('seller_user_id', $sellerIds)
+                ->latest()
+                ->take(5)
+                ->get(['id', 'customer_name', 'total', 'payment_status', 'created_at']);
 
-        // Quote Requests (accessible to any user who receives service quotes)
-        $quotesCount  = QuoteRequest::whereIn('seller_user_id', $sellerIds)->count();
-        $recentQuotes = QuoteRequest::whereIn('seller_user_id', $sellerIds)
-            ->with('product:id,name')
-            ->latest()
-            ->take(5)
-            ->get(['id', 'product_id', 'customer_name', 'status', 'created_at']);
+            // Quote Requests (accessible to business users who receive service quotes)
+            $quotesCount  = QuoteRequest::whereIn('seller_user_id', $sellerIds)->count();
+            $recentQuotes = QuoteRequest::whereIn('seller_user_id', $sellerIds)
+                ->with('product:id,name')
+                ->latest()
+                ->take(5)
+                ->get(['id', 'product_id', 'customer_name', 'status', 'created_at']);
 
-        if ($user->isBusiness()) {
             // Leads (exclusive to Business accounts)
             $leadsCount  = Lead::whereIn('business_user_id', $sellerIds)->count();
             $recentLeads = Lead::whereIn('business_user_id', $sellerIds)

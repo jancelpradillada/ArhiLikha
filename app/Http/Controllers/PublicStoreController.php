@@ -23,7 +23,7 @@ class PublicStoreController extends Controller
             abort(404);
         }
 
-        if (!$user->nfc_active) {
+        if (!$user->nfc_active || (!$user->isBusiness() && !$user->isSubAccount())) {
             abort(404, 'Store not found or unavailable.');
         }
 
@@ -66,7 +66,7 @@ class PublicStoreController extends Controller
             abort(404);
         }
 
-        if (!$user->nfc_active) {
+        if (!$user->nfc_active || (!$user->isBusiness() && !$user->isSubAccount())) {
             abort(404, 'Checkout not found or unavailable.');
         }
 
@@ -101,7 +101,7 @@ class PublicStoreController extends Controller
             abort(404);
         }
 
-        if (!$user->nfc_active) {
+        if (!$user->nfc_active || (!$user->isBusiness() && !$user->isSubAccount())) {
             abort(404, 'Store is currently unavailable.');
         }
 

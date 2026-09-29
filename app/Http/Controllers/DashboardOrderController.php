@@ -11,6 +11,10 @@ class DashboardOrderController extends Controller
     public function index(Request $request)
     {
         $user  = $request->user();
+        if ($user->account_type !== 'business' && !$user->isSubAccount()) {
+            abort(403, 'Seller orders management is available for Business accounts only.');
+        }
+
         $query = Order::query();
 
         if ($user->isParent()) {

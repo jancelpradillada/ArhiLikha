@@ -14,7 +14,7 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $user  = $request->user();
-        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        $owner = $this->ensureBusinessOwner($user);
         $products = $owner->products()->latest()->get();
         $reports  = \App\Models\StoreReport::where('seller_user_id', $owner->id)
             ->with(['product:id,name'])
@@ -70,11 +70,9 @@ class ProductController extends Controller
         }
 
         $user  = $request->user();
-        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        $owner = $this->ensureBusinessOwner($user);
 
-        $maxAllowed = (int) ($owner->isBusiness()
-            ? Setting::get('max_products_business', '100')
-            : Setting::get('max_products_personal', '10'));
+        $maxAllowed = (int) Setting::get('max_products_business', '100');
 
         if ($owner->products()->count() >= $maxAllowed) {
             return back()->withErrors([
@@ -113,6 +111,7 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product)
     {
+        $this->ensureBusinessOwner($request->user());
         $this->authorizeProductAccess($request->user(), $product);
 
         $validated = $request->validate([
@@ -202,6 +201,7 @@ class ProductController extends Controller
 
     public function destroy(Request $request, Product $product)
     {
+        $this->ensureBusinessOwner($request->user());
         $this->authorizeProductAccess($request->user(), $product);
 
         if ($product->image_path) {
@@ -216,6 +216,15 @@ class ProductController extends Controller
 
         $product->delete();
         return back()->with('message', 'Listing deleted successfully.');
+    }
+
+    private function ensureBusinessOwner($user)
+    {
+        $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        if (!$owner->isBusiness()) {
+            abort(403, 'Store management is available for Business accounts only.');
+        }
+        return $owner;
     }
 
     private function authorizeProductAccess($user, Product $product)

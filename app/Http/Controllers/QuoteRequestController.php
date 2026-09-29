@@ -43,6 +43,9 @@ class QuoteRequestController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        if ($user->account_type !== 'business' && !$user->isSubAccount()) {
+            abort(403, 'Quotes management is available for Business accounts only.');
+        }
 
         $query = QuoteRequest::with('product:id,name,listing_type')
             ->latest();
