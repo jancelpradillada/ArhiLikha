@@ -1,8 +1,25 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, Link } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
+import Pagination from '@/Components/Pagination';
+import { Briefcase, ExternalLink, Trash2, Palette, User } from 'lucide-react';
 
-export default function AdminPortfolios({ users }: { users: any }) {
-    
+interface UserPortfolioItem {
+    id: number;
+    name: string;
+    username: string;
+    hero_statement?: string;
+    projects_count: number;
+}
+
+interface Props {
+    users: {
+        data: UserPortfolioItem[];
+        links: any[];
+        total?: number;
+    };
+}
+
+export default function AdminPortfolios({ users }: Props) {
     const handleDelete = (userId: number) => {
         if (confirm('Are you sure you want to delete the portfolio data for this user? This cannot be undone.')) {
             router.delete(`/admin/portfolios/${userId}`, { preserveScroll: true });
@@ -12,55 +29,113 @@ export default function AdminPortfolios({ users }: { users: any }) {
     return (
         <DashboardLayout title="Portfolios CRM">
             <Head title="Portfolios CRM — Admin" />
-            
-            <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-                <div style={{ marginBottom: '32px' }}>
-                    <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px' }}>User Portfolios</h2>
-                    <p style={{ color: 'rgba(255,255,255,0.6)', margin: 0 }}>Manage and moderate portfolios created by users on the platform.</p>
+
+            <div className="max-w-6xl mx-auto space-y-6 pb-20">
+                {/* ── HERO BANNER ────────────────────────────────────────── */}
+                <div className="relative overflow-hidden rounded-3xl t-bg-card border t-border p-6 sm:p-8 shadow-xl">
+                    <div className="absolute top-0 right-1/4 w-80 h-80 bg-[#D4AF5A]/8 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-[#7C3AED]/8 rounded-full blur-3xl pointer-events-none" />
+
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2 mb-3">
+                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF5A]/10 border border-[#D4AF5A]/25 text-[#D4AF5A] text-xs font-bold tracking-wider uppercase">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                    <span>Creative Showcase Moderation</span>
+                                </div>
+                                <span className="text-xs font-medium t-text-muted">
+                                    {users.total ?? users.data.length} Portfolios
+                                </span>
+                            </div>
+
+                            <h1 className="text-2xl sm:text-3xl font-black t-text-primary tracking-tight flex items-center gap-3">
+                                <span>User Portfolios CRM</span>
+                                <Briefcase className="w-6 h-6 text-[#D4AF5A]" />
+                            </h1>
+
+                            <p className="t-text-secondary text-sm mt-1 max-w-2xl leading-relaxed">
+                                Manage, review, and moderate digital creative portfolios published by creators on the platform.
+                            </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                            <Link
+                                href="/admin/templates"
+                                className="px-4 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-md shadow-[#D4AF5A]/15 transition-all flex items-center gap-2"
+                            >
+                                <Palette className="w-4 h-4" />
+                                <span>Portfolio Templates</span>
+                            </Link>
+                        </div>
+                    </div>
                 </div>
-                
-                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', overflow: 'hidden' }}>
-                    <div style={{ overflowX: 'auto' }}>
-                        <table className="responsive-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+
+                {/* ── PORTFOLIOS TABLE CARD ─────────────────────────────── */}
+                <div className="rounded-3xl t-bg-card border t-border shadow-xl overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.03)' }}>
-                                    <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase' }}>User</th>
-                                    <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase' }}>Hero Statement</th>
-                                    <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase' }}>Projects</th>
-                                    <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                                <tr className="border-b t-border t-bg-surface">
+                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider t-text-muted">Creator / User</th>
+                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider t-text-muted">Hero Headline</th>
+                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider t-text-muted">Projects</th>
+                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider t-text-muted text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {users.data.map((u: any) => (
-                                    <tr key={u.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                                        <td data-label="User" style={{ padding: '16px' }}>
-                                            <div style={{ fontWeight: 600 }}>{u.name}</div>
-                                            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>@{u.username}</div>
+                            <tbody className="divide-y t-border">
+                                {users.data.map(u => (
+                                    <tr key={u.id} className="hover:t-bg-surface/50 transition-colors">
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-9 h-9 rounded-xl t-bg-surface border t-border flex items-center justify-center shrink-0 text-[#D4AF5A]">
+                                                    <User className="w-4 h-4" />
+                                                </div>
+                                                <div>
+                                                    <div className="font-bold text-sm t-text-primary">{u.name}</div>
+                                                    <div className="text-xs font-mono t-text-muted">@{u.username}</div>
+                                                </div>
+                                            </div>
                                         </td>
-                                        <td data-label="Hero Statement" style={{ padding: '16px', color: 'rgba(255,255,255,0.7)', fontSize: '14px', maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            {u.hero_statement || '-'}
+                                        <td className="px-6 py-4 max-w-sm">
+                                            <p className="text-xs t-text-secondary truncate">
+                                                {u.hero_statement || <span className="t-text-muted italic">No hero statement</span>}
+                                            </p>
                                         </td>
-                                        <td data-label="Projects" style={{ padding: '16px' }}>
-                                            <span style={{ background: 'rgba(124,58,237,0.15)', color: '#a78bfa', padding: '4px 10px', borderRadius: '99px', fontSize: '12px', fontWeight: 700 }}>
-                                                {u.projects_count} projects
+                                        <td className="px-6 py-4">
+                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#D4AF5A]/15 text-[#D4AF5A] border border-[#D4AF5A]/30 font-mono">
+                                                {u.projects_count} {u.projects_count === 1 ? 'project' : 'projects'}
                                             </span>
                                         </td>
-                                        <td data-label="Actions" style={{ padding: '16px', textAlign: 'right' }}>
-                                            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                                                <a href={`/p/${u.username}/portfolio`} target="_blank" rel="noreferrer" style={{ padding: '6px 12px', background: 'rgba(255,255,255,0.08)', color: 'white', borderRadius: '8px', fontSize: '12px', textDecoration: 'none', fontWeight: 600 }}>
-                                                    View
+                                        <td className="px-6 py-4 text-right">
+                                            <div className="inline-flex items-center gap-2 justify-end">
+                                                <a
+                                                    href={`/p/${u.username}/portfolio`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="px-3 py-1.5 rounded-xl t-bg-surface hover:t-bg-subtle border t-border t-text-primary text-xs font-semibold flex items-center gap-1.5 transition-all"
+                                                >
+                                                    <span>View</span>
+                                                    <ExternalLink className="w-3.5 h-3.5 text-[#D4AF5A]" />
                                                 </a>
-                                                <button onClick={() => handleDelete(u.id)} style={{ padding: '6px 12px', background: 'rgba(239,68,68,0.15)', color: '#f87171', border: 'none', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: 600 }}>
-                                                    Delete
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDelete(u.id)}
+                                                    className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <span>Delete</span>
                                                 </button>
                                             </div>
                                         </td>
                                     </tr>
                                 ))}
+
                                 {users.data.length === 0 && (
                                     <tr>
-                                        <td colSpan={4} style={{ padding: '32px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
-                                            No portfolios found.
+                                        <td colSpan={4} className="px-6 py-12 text-center">
+                                            <Briefcase className="w-10 h-10 mx-auto text-zinc-600 mb-3" />
+                                            <p className="text-sm font-semibold t-text-primary">No published portfolios</p>
+                                            <p className="text-xs t-text-muted mt-1">Users have not created any creative showcase portfolios yet.</p>
                                         </td>
                                     </tr>
                                 )}
@@ -68,6 +143,8 @@ export default function AdminPortfolios({ users }: { users: any }) {
                         </table>
                     </div>
                 </div>
+
+                <Pagination links={users.links} />
             </div>
         </DashboardLayout>
     );

@@ -3,13 +3,37 @@ import DashboardLayout from '@/Layouts/DashboardLayout';
 import EmptyState from '@/Components/EmptyState';
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { ShoppingCart, User, Printer } from 'lucide-react';
+import { ShoppingCart, User, Printer, Search } from 'lucide-react';
 
 export default function Orders({ orders }: any) {
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
     const [editableItems, setEditableItems] = useState<any[]>([]);
     const [taxAmount, setTaxAmount] = useState<number>(0);
     const [discountAmount, setDiscountAmount] = useState<number>(0);
+    const [statusFilter, setStatusFilter] = useState<'pending_ongoing' | 'all' | 'completed' | 'cancelled'>('pending_ongoing');
+    const [search, setSearch] = useState('');
+
+    const filteredOrders = (orders || []).filter((order: any) => {
+        const query = search.toLowerCase().trim();
+        const matchesSearch = !query ||
+            (order.customer_name && order.customer_name.toLowerCase().includes(query)) ||
+            (order.customer_email && order.customer_email.toLowerCase().includes(query)) ||
+            (order.customer_phone && order.customer_phone.toLowerCase().includes(query)) ||
+            (order.id && String(order.id).includes(query)) ||
+            (order.invoice_number && order.invoice_number.toLowerCase().includes(query));
+
+        if (!matchesSearch) return false;
+        if (statusFilter === 'pending_ongoing') {
+            return order.order_status !== 'completed' && order.order_status !== 'cancelled';
+        }
+        if (statusFilter === 'completed') return order.order_status === 'completed';
+        if (statusFilter === 'cancelled') return order.order_status === 'cancelled';
+        return true;
+    });
+
+    const countPendingOngoing = (orders || []).filter((o: any) => o.order_status !== 'completed' && o.order_status !== 'cancelled').length;
+    const countCompleted = (orders || []).filter((o: any) => o.order_status === 'completed').length;
+    const countCancelled = (orders || []).filter((o: any) => o.order_status === 'cancelled').length;
 
     const handleSelectOrder = (order: any) => {
         setSelectedOrder(order);
@@ -117,9 +141,99 @@ export default function Orders({ orders }: any) {
 
             <div className="orders-layout-container">
                 <div style={{ flex: 1 }}>
-                    <div style={{ marginBottom: '28px' }}>
-                        <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0' }}>Store Orders</h2>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', margin: 0 }}>Manage customer purchases and bookings.</p>
+                    <div style={{ marginBottom: '20px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                            <div>
+                                <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0' }}>Store Orders</h2>
+                                <p style={{ color: 'rgba(255,255,255,0.5)', margin: 0, fontSize: '14px' }}>Manage customer purchases, update fulfillment, and issue invoices.</p>
+                            </div>
+                            <div style={{ position: 'relative', width: '280px' }}>
+                                <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', width: '15px', height: '15px', color: 'rgba(255,255,255,0.4)' }} />
+                                <input
+                                    type="text"
+                                    placeholder="Search customer, order #..."
+                                    value={search}
+                                    onChange={e => setSearch(e.target.value)}
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 12px 8px 34px',
+                                        background: 'rgba(255,255,255,0.04)',
+                                        border: '1px solid rgba(255,255,255,0.1)',
+                                        borderRadius: '10px',
+                                        color: 'white',
+                                        fontSize: '13px',
+                                        outline: 'none',
+                                    }}
+                                />
+                            </div>
+                        </div>
+                        
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                                onClick={() => setStatusFilter('pending_ongoing')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'pending_ongoing' ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'pending_ongoing' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'pending_ongoing' ? '#fcd34d' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                Pending / Ongoing ({countPendingOngoing})
+                            </button>
+                            <button
+                                onClick={() => setStatusFilter('all')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'all' ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'all' ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'all' ? '#93c5fd' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                All ({orders.length})
+                            </button>
+                            <button
+                                onClick={() => setStatusFilter('completed')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'completed' ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'completed' ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'completed' ? '#34d399' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                Completed ({countCompleted})
+                            </button>
+                            <button
+                                onClick={() => setStatusFilter('cancelled')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'cancelled' ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'cancelled' ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'cancelled' ? '#f87171' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                Cancelled ({countCancelled})
+                            </button>
+                        </div>
                     </div>
 
                     {orders.length === 0 ? (
@@ -128,9 +242,13 @@ export default function Orders({ orders }: any) {
                             title="No store orders yet"
                             description="When customers place orders or request quotes from your digital storefront, order details will appear here."
                         />
+                    ) : filteredOrders.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '48px 20px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '20px', color: 'rgba(255,255,255,0.5)' }}>
+                            No orders match your search or the selected status filter.
+                        </div>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            {orders.map((order: any) => (
+                            {filteredOrders.map((order: any) => (
                                 <div key={order.id} 
                                     onClick={() => handleSelectOrder(order)}
                                     style={{ background: selectedOrder?.id === order.id ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.02)', border: selectedOrder?.id === order.id ? '1px solid rgba(255,255,255,0.2)' : '1px solid rgba(255,255,255,0.07)', borderRadius: '16px', padding: '16px 20px', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>

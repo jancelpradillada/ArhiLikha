@@ -1,10 +1,35 @@
-import { Head, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import { Head, usePage, router, useForm } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { PageProps } from '@/types';
-import { useForm } from '@inertiajs/react';
-import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Package, AlertTriangle, Heart, Circle, Landmark, CreditCard, Rocket } from 'lucide-react';
+import { 
+    Package, 
+    CreditCard, 
+    Building2, 
+    User, 
+    Truck, 
+    Eye, 
+    Edit3, 
+    X, 
+    Check, 
+    Clock, 
+    Upload, 
+    Image as ImageIcon, 
+    ExternalLink, 
+    Lock, 
+    Plus, 
+    Maximize2, 
+    Copy, 
+    Sparkles, 
+    RotateCcw, 
+    ArrowRight, 
+    ArrowLeft, 
+    AlertCircle, 
+    CheckCircle2, 
+    ShieldCheck, 
+    QrCode
+} from 'lucide-react';
 
 interface PaymentAccount {
     id: string;
@@ -14,427 +39,1489 @@ interface PaymentAccount {
     qr_image_url: string | null;
 }
 
+interface ShippingRates {
+    metro_manila: number;
+    provincial: number;
+    free_shipping_threshold: number;
+    currency_symbol?: string;
+}
+
+const METRO_MANILA_KEYWORDS = [
+    'metro manila', 'national capital region', 'ncr', 'bgc', 'bonifacio global city',
+    'caloocan', 'las pinas', 'las piñas', 'makati', 'malabon', 'mandaluyong',
+    'manila', 'marikina', 'muntinlupa', 'navotas', 'paranaque', 'parañaque',
+    'pasay', 'pasig', 'pateros', 'quezon city', 'qc', 'san juan', 'taguig', 'valenzuela'
+];
+
+const PROVINCIAL_KEYWORDS = [
+    'abra', 'agusan', 'aklan', 'albay', 'antique', 'apayao', 'aurora', 'bacolod', 'baguio',
+    'basilan', 'bataan', 'batanes', 'batangas', 'benguet', 'biliran', 'bohol', 'boracay',
+    'bukidnon', 'bulacan', 'cagayan', 'cagayan de oro', 'cdo', 'camarines', 'camiguin',
+    'capiz', 'catanduanes', 'cavite', 'cebu', 'compostela', 'cotabato', 'davao', 'dinagat',
+    'general santos', 'gensan', 'guimaras', 'ifugao', 'ilocos', 'iloilo', 'isabela',
+    'kalinga', 'la union', 'laguna', 'lanao', 'leyte', 'lucena', 'maguindanao', 'marinduque',
+    'masbate', 'mindoro', 'misamis', 'mountain province', 'negros', 'nueva ecija',
+    'nueva vizcaya', 'palawan', 'pampanga', 'pangasinan', 'puerto princesa', 'quezon province',
+    'quirino', 'rizal', 'romblon', 'samar', 'sarangani', 'siquijor', 'sorsogon', 'south cotabato',
+    'sultan kudarat', 'sulu', 'surigao', 'tacloban', 'tarlac', 'tawi-tawi', 'zambales', 'zamboanga'
+];
+
+function detectShippingRegion(address: string): 'metro_manila' | 'provincial' {
+    if (!address || !address.trim()) return 'metro_manila';
+    const clean = ' ' + address.toLowerCase().replace(/[^a-z0-9\s]/gi, ' ') + ' ';
+
+    for (const prov of PROVINCIAL_KEYWORDS) {
+        const regex = new RegExp(`\\b${prov}\\b`, 'i');
+        if (regex.test(clean)) {
+            return 'provincial';
+        }
+    }
+
+    for (const metro of METRO_MANILA_KEYWORDS) {
+        const regex = new RegExp(`\\b${metro}\\b`, 'i');
+        if (regex.test(clean)) {
+            return 'metro_manila';
+        }
+    }
+
+    return 'provincial';
+}
+
 export default function CardOrder({
     designs = [],
     orders = [],
     payment_accounts = [],
+    shipping_rates = {
+        metro_manila: 100,
+        provincial: 180,
+        free_shipping_threshold: 2000,
+        currency_symbol: 'PHP',
+    },
 }: {
     designs?: any[];
     orders?: any[];
     payment_accounts?: PaymentAccount[];
+    shipping_rates?: ShippingRates;
 }) {
     const { auth } = usePage<PageProps>().props;
     const user = auth.user as any;
-    const [step, setStep] = useState(1);
-    const [previewDesign, setPreviewDesign] = useState<any>(null);
 
+    // View Tabs: 'studio' (order new card) vs 'orders' (tracking history)
+    const [activeTab, setActiveTab] = useState<'studio' | 'orders'>(
+        orders.length > 0 && designs.length === 0 ? 'orders' : 'studio'
+    );
+
+    // Stepper State: 1 = Customization & Delivery, 2 = Payment & Verification
+    const [step, setStep] = useState(1);
+
+    // Interactive Card Preview State
+    const [isFlipped, setIsFlipped] = useState(false);
+    const [previewDesignModal, setPreviewDesignModal] = useState<any>(null);
+
+    // Payment & Lightbox State
+    const [expandedQr, setExpandedQr] = useState<{ url: string; label: string; name: string; number: string } | null>(null);
+    const [copiedAccount, setCopiedAccount] = useState(false);
+    const [orderLogoPreview, setOrderLogoPreview] = useState<string | null>(null);
+    const [paymentReceiptPreview, setPaymentReceiptPreview] = useState<string | null>(null);
+
+    // New Order Form
     const { data, setData, post, processing, errors } = useForm({
         nfc_design_id: designs.length > 0 ? designs[0].id : '',
         shipping_name: user?.name || '',
         contact_number: '',
         shipping_address: '',
-        payment_method: payment_accounts.length > 0 ? payment_accounts[0].label : 'gcash',
+        shipping_region: 'metro_manila' as 'metro_manila' | 'provincial',
+        card_name: user?.name || '',
+        custom_logo: null as File | null,
+        payment_method: payment_accounts.length > 0 ? payment_accounts[0].label : 'GCash',
         payment_account_id: payment_accounts.length > 0 ? payment_accounts[0].id : '',
         payment_proof: null as File | null,
     });
 
-    const selectedAccount = payment_accounts.find(a => a.id === data.payment_account_id) ?? null;
+    // Order Detail & Edit Modal State
+    const [selectedDetailOrder, setSelectedDetailOrder] = useState<any>(null);
+    const [isEditing, setIsEditing] = useState(false);
+    const [editSaving, setEditSaving] = useState(false);
+    const [editErrors, setEditErrors] = useState<Record<string, string>>({});
+    const [editForm, setEditForm] = useState({
+        shipping_name: '',
+        contact_number: '',
+        shipping_address: '',
+        shipping_region: 'metro_manila' as 'metro_manila' | 'provincial',
+        card_name: '',
+        payment_proof: null as File | null,
+        custom_logo: null as File | null,
+    });
+    const [paymentProofPreview, setPaymentProofPreview] = useState<string | null>(null);
+    const [customLogoPreview, setCustomLogoPreview] = useState<string | null>(null);
 
-    const submitShipping = (e: React.FormEvent) => {
-        e.preventDefault();
-        setStep(2);
+    // Active Selected Design Object
+    const selectedDesign = designs.find(d => Number(d.id) === Number(data.nfc_design_id)) || designs[0] || null;
+    const cardPrice = selectedDesign ? Number(selectedDesign.price) : 0;
+    const rawShippingFee = data.shipping_region === 'metro_manila'
+        ? Number(shipping_rates?.metro_manila ?? 100)
+        : Number(shipping_rates?.provincial ?? 180);
+    const isFreeShipping = Number(shipping_rates?.free_shipping_threshold ?? 0) > 0 && cardPrice >= Number(shipping_rates?.free_shipping_threshold ?? 0);
+    const shippingFee = isFreeShipping ? 0 : rawShippingFee;
+    const totalAmount = cardPrice + shippingFee;
+    const currency = shipping_rates?.currency_symbol || 'PHP';
+
+    const selectedAccount = payment_accounts.find(a => a.id === data.payment_account_id) ?? payment_accounts[0] ?? null;
+
+    // Clipboard Copy Helper
+    const copyToClipboard = (text: string) => {
+        navigator.clipboard?.writeText(text);
+        setCopiedAccount(true);
+        setTimeout(() => setCopiedAccount(false), 2000);
     };
 
-    const submitOrder = (e: React.FormEvent) => {
+    // Open Existing Order Details
+    const openOrderModal = (order: any) => {
+        setSelectedDetailOrder(order);
+        setIsEditing(false);
+        setEditSaving(false);
+        setEditErrors({});
+        setPaymentProofPreview(null);
+        setCustomLogoPreview(null);
+        setEditForm({
+            shipping_name: order.shipping_name || '',
+            contact_number: order.contact_number || '',
+            shipping_address: order.shipping_address || '',
+            shipping_region: (order.shipping_region || detectShippingRegion(order.shipping_address || '')) as 'metro_manila' | 'provincial',
+            card_name: order.card_name || '',
+            payment_proof: null,
+            custom_logo: null,
+        });
+    };
+
+    // Save Modified Order Details (Pending Status Only)
+    const handleSaveEdit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!data.payment_proof) {
-            alert('Please upload your payment receipt.');
+        if (!selectedDetailOrder) return;
+        setEditSaving(true);
+        setEditErrors({});
+
+        const formData = new FormData();
+        formData.append('shipping_name', editForm.shipping_name);
+        formData.append('contact_number', editForm.contact_number);
+        formData.append('shipping_address', editForm.shipping_address);
+        formData.append('shipping_region', editForm.shipping_region);
+        if (editForm.card_name) formData.append('card_name', editForm.card_name);
+        if (editForm.payment_proof) formData.append('payment_proof', editForm.payment_proof);
+        if (editForm.custom_logo) formData.append('custom_logo', editForm.custom_logo);
+
+        router.post(`/dashboard/card-orders/${selectedDetailOrder.id}/update`, formData, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setEditSaving(false);
+                setIsEditing(false);
+                setSelectedDetailOrder((prev: any) => ({
+                    ...prev,
+                    shipping_name: editForm.shipping_name,
+                    contact_number: editForm.contact_number,
+                    shipping_address: editForm.shipping_address,
+                    shipping_region: editForm.shipping_region,
+                    card_name: editForm.card_name || prev.card_name,
+                    custom_logo_path: customLogoPreview || prev.custom_logo_path,
+                    payment_proof_path: paymentProofPreview || prev.payment_proof_path,
+                }));
+            },
+            onError: (errs) => {
+                setEditSaving(false);
+                setEditErrors(errs);
+            }
+        });
+    };
+
+    // Proceed from Step 1 to Step 2
+    const handleContinueToPayment = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!data.nfc_design_id || !data.shipping_name.trim() || !data.contact_number.trim() || !data.shipping_address.trim()) {
             return;
         }
-        post('/dashboard/card-orders');
+        setStep(2);
+        if (typeof window !== 'undefined') {
+            setTimeout(() => {
+                const wizardEl = document.getElementById('order-wizard-container');
+                if (wizardEl) {
+                    wizardEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }, 80);
+        }
     };
 
-    const selectedDesign = designs.find(d => d.id == data.nfc_design_id);
+    // Submit Final Order
+    const handleSubmitOrder = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!data.payment_proof) {
+            alert('Please upload a screenshot or photo of your payment receipt.');
+            return;
+        }
+        post('/dashboard/card-orders', {
+            forceFormData: true,
+            onSuccess: () => {
+                setStep(1);
+                setOrderLogoPreview(null);
+                setPaymentReceiptPreview(null);
+                setActiveTab('orders');
+            }
+        });
+    };
 
     return (
         <DashboardLayout title="Order NFC Card">
-            <Head title="Order NFC Card — ArhiLikha" />
+            <Head title="Order NFC Smart Card — ArhiLikha" />
 
-            <style>{`
-                @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap');
-                * { font-family: 'Outfit', sans-serif; box-sizing: border-box; }
-                .field-label { display: block; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
-                .field-input { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 14px 18px; color: white; font-size: 14px; outline: none; transition: border-color 0.2s; font-family: inherit; }
-                .field-input:focus { border-color: rgba(124,58,237,0.5); background: rgba(124,58,237,0.05); }
-                .field-input::placeholder { color: rgba(255,255,255,0.25); }
-                .field-error { color: #f87171; font-size: 12px; margin-top: 6px; }
-                .design-card { border: 2px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; cursor: pointer; transition: all 0.2s; }
-                .design-card.selected { border-color: #34d399; box-shadow: 0 0 0 2px #34d399, 0 8px 24px rgba(52,211,153,0.2); transform: translateY(-2px); }
-                .pay-btn { border: 1.5px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 14px 16px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.03); width: 100%; text-align: left; }
-                .pay-btn:hover { border-color: rgba(124,58,237,0.35); background: rgba(124,58,237,0.05); }
-                .pay-btn.selected { border-color: #7c3aed; background: rgba(124,58,237,0.12); box-shadow: 0 0 0 1px rgba(124,58,237,0.3); }
-                .btn-primary { background: linear-gradient(135deg, #7c3aed, #6d28d9); color: white; border: none; padding: 14px 32px; border-radius: 14px; font-weight: 700; font-size: 15px; cursor: pointer; transition: all 0.2s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
-                .btn-primary:hover { filter: brightness(1.15); transform: translateY(-1px); }
-                .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-                .btn-ghost { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.08); padding: 12px 24px; border-radius: 12px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
-                .btn-ghost:hover { color: white; background: rgba(255,255,255,0.1); }
-                .flip-image-inner { position: absolute; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
-                .design-card:hover .has-back-image .flip-image-inner { transform: rotateY(180deg); }
-                .flip-image-front, .flip-image-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; }
-                .flip-image-back { transform: rotateY(180deg); }
-                .flip-hint { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; opacity: 0; transition: opacity 0.3s; z-index: 10; pointer-events: none; }
-                .design-card:hover .flip-hint { opacity: 1; }
-                @keyframes auto-flip {
-                    0%, 30% { transform: rotateY(0deg); }
-                    50%, 80% { transform: rotateY(180deg); }
-                    100% { transform: rotateY(360deg); }
-                }
-                .auto-flipping { animation: auto-flip 6s infinite cubic-bezier(0.4, 0.0, 0.2, 1); }
-                @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
-                .account-details-box { animation: fadeSlideIn 0.25s ease; }
-            `}</style>
+            <div className="max-w-7xl mx-auto space-y-6 pb-16">
 
-            {/* FULL SCREEN PREVIEW MODAL */}
-            <AnimatePresence>
-                {previewDesign && (
-                    <motion.div
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', backdropFilter: 'blur(10px)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
-                        onClick={() => setPreviewDesign(null)}
-                    >
-                        <button
-                            style={{ position: 'absolute', top: '24px', right: '24px', background: 'rgba(255,255,255,0.1)', border: 'none', color: 'white', width: '40px', height: '40px', borderRadius: '50%', fontSize: '20px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                            onClick={() => setPreviewDesign(null)}
-                        >✕</button>
+                {/* ── HERO BANNER & NAVIGATION ───────────────────────────── */}
+                <div className="relative overflow-hidden rounded-3xl t-bg-surface border t-border p-6 sm:p-8 shadow-2xl">
+                    <div className="absolute top-0 right-1/4 w-80 h-80 bg-[#D4AF5A]/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-[#D4AF5A]/5 rounded-full blur-3xl pointer-events-none" />
 
-                        <h3 style={{ color: 'white', fontSize: '24px', fontWeight: 800, marginBottom: '8px', textAlign: 'center' }}>{previewDesign.name}</h3>
-                        <p style={{ color: '#34d399', fontSize: '16px', fontWeight: 700, marginBottom: '40px' }}>PHP {Number(previewDesign.price).toLocaleString()}</p>
+                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        {/* Title & Collection Tag */}
+                        <div>
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 t-text-gold-label text-xs font-bold tracking-wider uppercase mb-3">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                <span>Physical Smart Hardware Vault</span>
+                            </div>
 
-                        <div style={{ position: 'relative', width: '100%', maxWidth: '340px', aspectRatio: '1.586 / 1', perspective: '1200px' }}>
-                            <div className={`flip-image-inner ${previewDesign.back_image_path ? 'auto-flipping' : ''}`} style={{ width: '100%', height: '100%' }}>
-                                <div className="flip-image-front" style={{ borderRadius: '16px', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
-                                    <img src={previewDesign.image_path} alt={previewDesign.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                </div>
-                                <div className="flip-image-back" style={{ borderRadius: '16px', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
-                                    {previewDesign.back_image_path && (
-                                        <img src={previewDesign.back_image_path} alt={`${previewDesign.name} Back`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <h1 className="text-2xl sm:text-3xl font-black t-text-primary tracking-tight flex items-center gap-3">
+                                <span>Order NFC Smart Card</span>
+                                <CreditCard className="w-6 h-6 text-[#D4AF5A]" />
+                            </h1>
+
+                            <p className="t-text-secondary text-sm mt-1 max-w-2xl leading-relaxed">
+                                High-durability contactless physical cards powered by embedded NTAG216 chipsets. One-time acquisition with seamless lifetime profile synchronization.
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-2 mt-4">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl t-bg-subtle border t-border-faint text-xs font-semibold t-text-on-dark-soft">
+                                    {user?.account_type === 'business' ? (
+                                        <>
+                                            <Building2 className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                            <span>Business Executive Collection</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <User className="w-3.5 h-3.5 text-emerald-400" />
+                                            <span>Personal Smart Collection</span>
+                                        </>
                                     )}
-                                </div>
+                                </span>
+
+                                {isFreeShipping && (
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-bold text-emerald-300">
+                                        <Truck className="w-3.5 h-3.5" />
+                                        <span>Free Delivery Qualified</span>
+                                    </span>
+                                )}
                             </div>
                         </div>
 
-                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginTop: '40px', textAlign: 'center' }}>
-                            {previewDesign.back_image_path ? 'Showing front and back of the card' : 'This design only has a front view'}
-                        </p>
+                        {/* Segmented Tab Switcher */}
+                        <div className="flex items-center gap-1.5 p-1.5 rounded-2xl t-bg-overlay border t-border backdrop-blur-md self-start lg:self-center">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('studio')}
+                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                                    activeTab === 'studio'
+                                        ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-lg shadow-[#D4AF5A]/20'
+                                        : 't-text-secondary hover:t-text-primary hover:bg-white/5'
+                                }`}
+                            >
+                                <Sparkles className="w-4 h-4" />
+                                <span>Card Studio &amp; Order</span>
+                            </button>
 
-                        <button
-                            className="btn-primary"
-                            style={{ marginTop: '24px', maxWidth: '300px' }}
-                            onClick={(e) => { e.stopPropagation(); setPreviewDesign(null); }}
-                        >
-                            Select this Design
-                        </button>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            <div style={{ maxWidth: '680px', margin: '0 auto' }}>
-
-                {/* ── PAGE HEADER ──────────────────────────────────────────── */}
-                <div style={{ marginBottom: '32px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '8px' }}>
-                        <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'linear-gradient(135deg, #7c3aed, #db2777)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: "22px" }}>
-                            <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />
-                        </div>
-                        <div>
-                            <h1 style={{ fontSize: "26px", fontWeight: 900, margin: 0 }}>Order NFC Card</h1>
-                            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '13px', margin: 0 }}>
-                                Get your physical smart ID — one-time purchase, lifetime access.
-                            </p>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('orders')}
+                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                                    activeTab === 'orders'
+                                        ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-lg shadow-[#D4AF5A]/20'
+                                        : 't-text-secondary hover:t-text-primary hover:bg-white/5'
+                                }`}
+                            >
+                                <Package className="w-4 h-4" />
+                                <span>Order History &amp; Tracking</span>
+                                {orders.length > 0 && (
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                        activeTab === 'orders' ? 't-bg-canvas t-text-gold-label' : 't-bg-subtle text-white'
+                                    }`}>
+                                        {orders.length}
+                                    </span>
+                                )}
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                {/* ── STEP 1: Design & Shipping ─────────────────────────── */}
-                {step === 1 && (
-                    <form onSubmit={submitShipping} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '24px', padding: '28px' }}>
+                {/* ── TAB 1: CARD STUDIO & ORDERING EXPERIENCE ───────────── */}
+                {activeTab === 'studio' && (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-                        {/* Design Selection */}
-                        <div style={{ marginBottom: '24px' }}>
-                            <label className="field-label">Available Designs</label>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                                {designs.map(design => (
-                                    <div
-                                        key={design.id}
-                                        className={`design-card ${data.nfc_design_id == design.id ? 'selected' : ''}`}
-                                        onClick={() => {
-                                            setData('nfc_design_id', design.id);
-                                            setPreviewDesign(design);
-                                        }}
-                                    >
-                                        <div style={{ position: 'relative', width: '100%', height: '140px', perspective: '1000px' }} className={design.back_image_path ? 'has-back-image' : ''}>
-                                            <div className="flip-image-inner">
-                                                <div className="flip-image-front">
-                                                    {design.back_image_path && <div className="flip-hint">Hover to flip</div>}
-                                                    <img src={design.image_path} alt={design.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                </div>
-                                                <div className="flip-image-back">
-                                                    {design.back_image_path && (
-                                                        <img src={design.back_image_path} alt={`${design.name} Back`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div style={{ padding: '12px', background: 'rgba(0,0,0,0.4)' }}>
-                                            <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>{design.name}</div>
-                                            <div style={{ color: '#34d399', fontSize: '12px', fontWeight: 800 }}>PHP {Number(design.price).toLocaleString()}</div>
-                                        </div>
+                        {/* LEFT COLUMN: INTERACTIVE 3D CARD SHOWCASE (lg:col-span-5) */}
+                        <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-6">
+                            <div className="rounded-3xl t-bg-card border t-border p-6 shadow-2xl relative overflow-hidden">
+                                <div className="flex items-center justify-between gap-4 mb-4">
+                                    <div>
+                                        <span className="text-[11px] font-bold text-[#D4AF5A] uppercase tracking-wider block">
+                                            Interactive Hardware Preview
+                                        </span>
+                                        <h3 className="text-lg font-black t-text-primary">
+                                            {selectedDesign?.name || 'Smart NFC Card'}
+                                        </h3>
                                     </div>
-                                ))}
-                                {designs.length === 0 && (
-                                    <div style={{ gridColumn: '1/-1', color: 'rgba(255,255,255,0.5)', fontSize: '13px', textAlign: 'center', padding: '20px', border: '1px dashed rgba(255,255,255,0.2)', borderRadius: '12px' }}>
-                                        No designs available right now. Please check back later.
-                                    </div>
-                                )}
-                            </div>
-                            {errors.nfc_design_id && <p className="field-error">{errors.nfc_design_id}</p>}
-                        </div>
 
-                        {/* Shipping Info */}
-                        <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '24px' }}>
-                            <label className="field-label">Shipping Details</label>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                <div>
-                                    <input className="field-input" placeholder="Recipient Name" value={data.shipping_name} onChange={e => setData('shipping_name', e.target.value)} required />
-                                    {errors.shipping_name && <p className="field-error">{errors.shipping_name}</p>}
-                                </div>
-                                <div>
-                                    <input className="field-input" placeholder="Contact Number (+63...)" value={data.contact_number} onChange={e => setData('contact_number', e.target.value)} required />
-                                    {errors.contact_number && <p className="field-error">{errors.contact_number}</p>}
-                                </div>
-                                <div>
-                                    <textarea
-                                        className="field-input"
-                                        style={{ resize: 'none', minHeight: '80px' }}
-                                        value={data.shipping_address}
-                                        onChange={e => setData('shipping_address', e.target.value)}
-                                        placeholder="Full Address (House No, Street, Brgy, City, Province, Zip Code)"
-                                        required
-                                    />
-                                    {errors.shipping_address && <p className="field-error">{errors.shipping_address}</p>}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div style={{ marginTop: '24px' }}>
-                            <button className="btn-primary" type="submit" disabled={!data.nfc_design_id}>
-                                Continue to Payment →
-                            </button>
-                        </div>
-                    </form>
-                )}
-
-                {/* ── STEP 2: Payment ──────────────────────────────────────── */}
-                {step === 2 && (
-                    <form onSubmit={submitOrder} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '24px', padding: '28px' }}>
-
-                        {/* Order Summary */}
-                        <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '24px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
-                                <span style={{ color: 'rgba(255,255,255,0.6)' }}>NFC Card ({selectedDesign?.name})</span>
-                                <span>PHP {selectedDesign ? Number(selectedDesign.price).toLocaleString() : '0.00'}</span>
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
-                                <span style={{ color: 'rgba(255,255,255,0.6)' }}>Lifetime System Access</span>
-                                <span style={{ color: '#34d399' }}>INCLUDED</span>
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed rgba(255,255,255,0.1)', fontSize: '18px', fontWeight: 800 }}>
-                                <span>Total Due</span>
-                                <span style={{ color: '#34d399' }}>PHP {selectedDesign ? Number(selectedDesign.price).toLocaleString() : '0.00'}</span>
-                            </div>
-                        </div>
-
-                        {/* Payment Account Selection */}
-                        <div style={{ marginBottom: '24px' }}>
-                            <label className="field-label">Select Payment Account</label>
-
-                            {payment_accounts.length === 0 ? (
-                                <div style={{ padding: '16px', border: '1px dashed rgba(255,255,255,0.15)', borderRadius: '12px', color: 'rgba(255,255,255,0.4)', fontSize: '13px', textAlign: "center" }}>
-                                    <AlertTriangle className="inline-block w-5 h-5 mr-1 align-text-bottom" /> No payment accounts configured. Please contact the administrator.
-                                </div>
-                            ) : (
-                                <div style={{ display: "flex', flexDirection: 'column', gap: '8px" }}>
-                                    {payment_accounts.map(account => (
+                                    {selectedDesign?.back_image_path && (
                                         <button
-                                            key={account.id}
                                             type="button"
-                                            className={`pay-btn ${data.payment_account_id === account.id ? 'selected' : ''}`}
-                                            onClick={() => {
-                                                setData('payment_account_id', account.id);
-                                                setData('payment_method', account.label);
-                                            }}
+                                            onClick={() => setIsFlipped(!isFlipped)}
+                                            className="px-3 py-1.5 rounded-xl t-bg-subtle hover:t-bg-soft border t-border t-text-on-dark-soft hover:t-text-primary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                                         >
-                                            {/* Icon */}
-                                            <div style={{
-                                                width: '38px', height: '38px', borderRadius: '10px', flexShrink: 0,
-                                                background: data.payment_account_id === account.id
-                                                    ? 'rgba(124,58,237,0.2)' : 'rgba(255,255,255,0.06)',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px',
-                                            }}>
-                                                {account.label.toLowerCase().includes("gcash") ? <Heart className="inline-block w-5 h-5 mr-1 align-text-bottom" />
-                                                    : account.label.toLowerCase().includes("maya") ? <Heart className="inline-block w-5 h-5 mr-1 align-text-bottom" />
-                                                    : account.label.toLowerCase().includes("paypal") ? <Circle className="inline-block w-5 h-5 mr-1 align-text-bottom" />
-                                                    : <Landmark className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
-                                            </div>
-                                            <div style={{ flex: 1 }}>
-                                                <div style={{ fontWeight: 700, fontSize: "14px', color: 'white" }}>{account.label}</div>
-                                                <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: '12px', marginTop: '2px' }}>
-                                                    {account.account_name} · {account.account_number}
+                                            <RotateCcw className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                            <span>{isFlipped ? 'Show Front' : 'Flip to Back'}</span>
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* 3D CARD PERSPECTIVE CONTAINER */}
+                                <div className="w-full max-w-[380px] mx-auto py-3 [perspective:1200px]">
+                                    <motion.div
+                                        animate={{ rotateY: isFlipped ? 180 : 0 }}
+                                        transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
+                                        className="relative w-full aspect-[1.586/1] rounded-2xl shadow-2xl [transform-style:preserve-3d] cursor-pointer"
+                                        onClick={() => selectedDesign?.back_image_path && setIsFlipped(!isFlipped)}
+                                    >
+                                        {/* FRONT FACE */}
+                                        <div className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden border t-border-subtle shadow-2xl [backface-visibility:hidden] t-bg-surface flex flex-col justify-between p-5 select-none">
+                                            {selectedDesign?.image_path ? (
+                                                <img 
+                                                    src={selectedDesign.image_path} 
+                                                    alt={selectedDesign.name} 
+                                                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                                                />
+                                            ) : (
+                                                <div className="absolute inset-0 bg-gradient-to-br from-[#1B1B1F] to-[#0D0D0F]" />
+                                            )}
+
+                                            {/* Front Gloss Sheen Overlay */}
+                                            <div className="absolute inset-0 bg-gradient-to-tr from-white/10 via-transparent to-black/30 pointer-events-none" />
+
+                                            {/* Custom Uploaded Logo Preview on Card (if present) */}
+                                            {orderLogoPreview && (
+                                                <div className="relative z-10 self-end">
+                                                    <div className="w-10 h-10 rounded-lg p-1 t-bg-overlay backdrop-blur-md border t-border-subtle shadow-lg">
+                                                        <img 
+                                                            src={orderLogoPreview} 
+                                                            alt="Custom Logo" 
+                                                            className="w-full h-full object-contain"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* BACK FACE */}
+                                        <div className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden border t-border-subtle shadow-2xl [transform:rotateY(180deg)] [backface-visibility:hidden] t-bg-surface flex flex-col justify-between p-5 select-none">
+                                            {selectedDesign?.back_image_path ? (
+                                                <img 
+                                                    src={selectedDesign.back_image_path} 
+                                                    alt={`${selectedDesign.name} Back`} 
+                                                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                                                />
+                                            ) : (
+                                                <div className="absolute inset-0 bg-gradient-to-br from-[#0D0D0F] via-[#151518] to-[#1B1B1F]" />
+                                            )}
+
+                                            {/* Magnetic Stripe simulation */}
+                                            <div className="absolute top-6 left-0 right-0 h-9 bg-black/90 border-y t-border-faint" />
+
+                                            <div className="relative z-10 mt-16 flex items-center justify-between">
+                                                <div className="p-1.5 rounded-lg bg-white/90 shadow-md">
+                                                    <QrCode className="w-8 h-8 text-black" />
+                                                </div>
+                                                <div className="text-right">
+                                                    <div className="text-[9px] uppercase tracking-wider t-text-on-dark-muted font-mono">Serial Protocol</div>
+                                                    <div className="text-xs font-mono font-bold t-text-gold-label">NTAG216-PRO</div>
                                                 </div>
                                             </div>
-                                            {data.payment_account_id === account.id && (
-                                                <span style={{ color: '#7c3aed', fontSize: '18px', flexShrink: 0 }}>✓</span>
-                                            )}
-                                        </button>
-                                    ))}
+
+                                            <div className="relative z-10 text-[9px] t-text-on-dark-muted tracking-wider font-mono">
+                                                ArhiLikha Contactless Ecosystem • Tap to Exchange
+                                            </div>
+                                        </div>
+                                    </motion.div>
                                 </div>
-                            )}
+
+                                <div className="mt-3 flex items-center justify-between text-xs t-text-secondary px-1">
+                                    <span>
+                                        {selectedDesign?.back_image_path 
+                                            ? 'Click card or button to inspect reverse face' 
+                                            : 'Official single-sided hardware design'}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewDesignModal(selectedDesign)}
+                                        className="text-[#D4AF5A] hover:t-text-gold-label font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                                    >
+                                        <Maximize2 className="w-3.5 h-3.5" />
+                                        <span>Full Screen</span>
+                                    </button>
+                                </div>
+
+                                {/* Design Selector Grid */}
+                                <div className="mt-6 pt-5 border-t t-border space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-extrabold t-text-primary uppercase tracking-wider block">
+                                            Available Card Finishes
+                                        </label>
+                                        <span className="text-xs font-bold text-[#D4AF5A] font-mono">
+                                            {currency} {cardPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                        {designs.map((design) => {
+                                            const isSelected = Number(data.nfc_design_id) === Number(design.id);
+                                            return (
+                                                <div
+                                                    key={design.id}
+                                                    onClick={() => {
+                                                        setData('nfc_design_id', design.id);
+                                                        setIsFlipped(false);
+                                                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                                                            setTimeout(() => {
+                                                                const formEl = document.getElementById('card-customization-section');
+                                                                if (formEl) {
+                                                                    formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                                }
+                                                            }, 80);
+                                                        }
+                                                    }}
+                                                    className={`group relative rounded-2xl overflow-hidden border p-2 cursor-pointer transition-all ${
+                                                        isSelected
+                                                            ? 'border-[#D4AF5A] bg-[#D4AF5A]/10 ring-2 ring-[#D4AF5A]/40 shadow-lg shadow-[#D4AF5A]/20 scale-[1.02]'
+                                                            : 't-border bg-white/[0.02] hover:border-[#D4AF5A]/30 hover:bg-white/[0.05]'
+                                                    }`}
+                                                >
+                                                    <div className="aspect-[1.586/1] rounded-xl overflow-hidden t-bg-overlay relative">
+                                                        <img 
+                                                            src={design.image_path} 
+                                                            alt={design.name} 
+                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                        />
+                                                        {isSelected && (
+                                                            <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#D4AF5A] text-[#0D0D0F] flex items-center justify-center shadow-md">
+                                                                <Check className="w-3 h-3 stroke-[3]" />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    <div className="mt-2 text-center">
+                                                        <div className="text-xs font-bold t-text-primary truncate">{design.name}</div>
+                                                        <div className="text-[11px] font-bold text-[#D4AF5A] font-mono">
+                                                            {currency} {Number(design.price).toLocaleString()}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
-                        {/* Selected Account Details Box */}
-                        {selectedAccount && (
-                            <div className="account-details-box" style={{ marginBottom: '24px', background: 'rgba(124,58,237,0.08)', border: '1px solid rgba(124,58,237,0.25)', borderRadius: '16px', padding: '20px' }}>
-                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#a78bfa', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <CreditCard className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Send payment to this account
-                                </div>
+                        {/* RIGHT COLUMN: 2-STEP ORDERING WIZARD (lg:col-span-7) */}
+                        <div id="order-wizard-container" className="lg:col-span-7 space-y-6 scroll-mt-20">
 
-                                <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
-                                    {/* QR Code */}
-                                    {selectedAccount.qr_image_url && (
-                                        <div style={{ flexShrink: 0 }}>
-                                            <img
-                                                src={selectedAccount.qr_image_url}
-                                                alt={`${selectedAccount.label} QR Code`}
-                                                style={{ width: '120px', height: '120px', objectFit: 'contain', background: 'white', borderRadius: '12px', padding: '6px' }}
-                                            />
-                                            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', textAlign: 'center', marginTop: '6px' }}>Scan QR to pay</div>
-                                        </div>
-                                    )}
-
-                                    {/* Account Info */}
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                            <div>
-                                                <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>Account Type</div>
-                                                <div style={{ fontSize: '16px', fontWeight: 800, color: 'white' }}>{selectedAccount.label}</div>
-                                            </div>
-                                            <div>
-                                                <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>Account Name</div>
-                                                <div style={{ fontSize: '15px', fontWeight: 600, color: 'white' }}>{selectedAccount.account_name}</div>
-                                            </div>
-                                            <div>
-                                                <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Account Number</div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                    <span style={{
-                                                        fontSize: '20px', fontWeight: 900, letterSpacing: '0.05em', color: '#34d399',
-                                                        background: 'rgba(52,211,153,0.1)', border: '1px solid rgba(52,211,153,0.2)',
-                                                        borderRadius: '10px', padding: '8px 16px', fontFamily: 'monospace',
-                                                    }}>
-                                                        {selectedAccount.account_number}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => navigator.clipboard?.writeText(selectedAccount.account_number)}
-                                                        style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.6)', borderRadius: '8px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
-                                                    >
-                                                        Copy
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
+                            {/* Stepper Progress Bar */}
+                            <div className="p-4 rounded-2xl t-bg-card border t-border flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs ${
+                                        step === 1 ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/30' : 'bg-emerald-500/20 text-emerald-400'
+                                    }`}>
+                                        {step > 1 ? <Check className="w-4 h-4 stroke-[3]" /> : '1'}
+                                    </div>
+                                    <div>
+                                        <div className="text-xs font-bold t-text-primary">Customization &amp; Delivery</div>
+                                        <div className="text-[11px] t-text-secondary">Personalize engraving and destination</div>
                                     </div>
                                 </div>
 
-                                <div style={{ marginTop: '14px', padding: '10px 14px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '10px', fontSize: '12px', color: '#fcd34d', lineHeight: 1.5 }}>
-                                    <AlertTriangle className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Send exactly <strong>PHP {selectedDesign ? Number(selectedDesign.price).toLocaleString() : '—'}</strong> and take a screenshot of the receipt before uploading below.
+                                <div className="hidden sm:block h-[1px] flex-1 bg-[#2A2A2F] mx-2" />
+
+                                <div className="flex items-center gap-3">
+                                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs ${
+                                        step === 2 ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/30' : 't-bg-soft t-text-on-dark-muted'
+                                    }`}>
+                                        2
+                                    </div>
+                                    <div>
+                                        <div className={`text-xs font-bold ${step === 2 ? 'text-white' : 't-text-on-dark-muted'}`}>
+                                            Payment &amp; Verification
+                                        </div>
+                                        <div className="text-[11px] t-text-on-dark-muted">Secure checkout and receipt</div>
+                                    </div>
                                 </div>
                             </div>
-                        )}
 
-                        {/* Upload Receipt */}
-                        <div style={{ marginBottom: '24px' }}>
-                            <label className="field-label">Upload Payment Receipt</label>
-                            <input
-                                type="file" accept="image/*" required
-                                onChange={e => setData('payment_proof', e.target.files?.[0] || null)}
-                                className="field-input"
-                                style={{ padding: '10px', background: 'rgba(0,0,0,0.2)' }}
-                            />
-                            {errors.payment_proof && <p className="field-error">{errors.payment_proof}</p>}
-                        </div>
+                            {/* ── STEP 1: CUSTOMIZATION & SHIPPING FORM ──────────────── */}
+                            {step === 1 && (
+                                <form id="card-customization-section" onSubmit={handleContinueToPayment} className="rounded-3xl t-bg-card border t-border p-6 sm:p-8 shadow-2xl space-y-6 scroll-mt-20">
+                                    <div className="border-b t-border pb-4">
+                                        <h3 className="text-lg font-extrabold t-text-primary flex items-center gap-2">
+                                            <Edit3 className="w-5 h-5 text-[#D4AF5A]" />
+                                            <span>Card Customization &amp; Engraving</span>
+                                        </h3>
+                                        <p className="text-xs t-text-secondary mt-1">
+                                            Customize the physical laser-engraved details on your smart card.
+                                        </p>
+                                    </div>
 
-                        <div style={{ display: 'flex', gap: '10px' }}>
-                            <button type="button" className="btn-ghost" onClick={() => setStep(1)} style={{ flex: '0 0 auto', padding: '14px 20px' }}>← Back</button>
-                            <button className="btn-primary" type="submit" disabled={processing || payment_accounts.length === 0} style={{ flex: 1 }}>
-                                {processing ? 'Placing Order...' : <>Submit Order <Rocket className="inline-block w-5 h-5 mr-1 align-text-bottom" /></>}
-                            </button>
-                        </div>
-                    </form>
-                )}
+                                    {/* Name to Print on Card */}
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                            Name to Print on Card <span className="t-text-on-dark-muted font-normal">(Renders in real time on preview)</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={data.card_name}
+                                            onChange={e => setData('card_name', e.target.value)}
+                                            placeholder={user?.name || "e.g. Juan dela Cruz / Studio Principal"}
+                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-3 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                        />
+                                        {errors.card_name && <p className="text-xs text-rose-400 mt-1">{errors.card_name}</p>}
+                                    </div>
 
-                {/* ── ORDER HISTORY ─────────────────────────────────────────── */}
-                {orders && orders.length > 0 && (
-                    <div style={{ marginTop: '48px', marginBottom: '48px' }}>
-                        <h2 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '24px', color: 'white' }}>Your Order History</h2>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                            {orders.map(order => (
-                                <div key={order.id} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '16px', padding: '20px', display: 'flex', gap: '20px', alignItems: 'center' }}>
-                                    {order.nfc_design && (
-                                        <div style={{ width: '80px', height: '50px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0 }}>
-                                            <img src={order.nfc_design.image_path} alt={order.nfc_design.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                    {/* Custom Logo Upload */}
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                            Custom Brand Logo or Portrait <span className="t-text-on-dark-muted font-normal">(Optional)</span>
+                                        </label>
+
+                                        {!orderLogoPreview ? (
+                                            <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed t-border hover:border-[#D4AF5A]/50 bg-white/[0.02] hover:bg-[#D4AF5A]/5 transition-all cursor-pointer group">
+                                                <div className="w-10 h-10 rounded-xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20 text-[#D4AF5A] flex items-center justify-center group-hover:scale-110 transition-transform">
+                                                    <Upload className="w-5 h-5" />
+                                                </div>
+                                                <div className="text-xs font-semibold t-text-on-dark-soft text-center">
+                                                    Click to upload custom logo file
+                                                </div>
+                                                <div className="text-[11px] t-text-secondary text-center">
+                                                    PNG, JPG or SVG up to 5MB (High-res transparent PNG recommended)
+                                                </div>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    className="hidden"
+                                                    onChange={e => {
+                                                        const file = e.target.files?.[0] || null;
+                                                        setData('custom_logo', file);
+                                                        setOrderLogoPreview(file ? URL.createObjectURL(file) : null);
+                                                    }}
+                                                />
+                                            </label>
+                                        ) : (
+                                            <div className="flex items-center gap-4 p-4 rounded-2xl t-bg-surface border t-border">
+                                                <div className="w-14 h-14 rounded-xl overflow-hidden bg-black/60 border t-border p-1 shrink-0 flex items-center justify-center">
+                                                    <img src={orderLogoPreview} alt="Selected Logo" className="w-full h-full object-contain" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="text-xs font-bold t-text-primary truncate">Logo attached for production</div>
+                                                    <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold mt-0.5">
+                                                        <CheckCircle2 className="w-3.5 h-3.5" /> Ready for hardware placement
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setData('custom_logo', null);
+                                                        setOrderLogoPreview(null);
+                                                    }}
+                                                    className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold transition-all cursor-pointer"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
+                                        )}
+                                        {errors.custom_logo && <p className="text-xs text-rose-400 mt-1">{errors.custom_logo}</p>}
+                                    </div>
+
+                                    {/* Shipping Recipient Details */}
+                                    <div className="border-t t-border pt-6 space-y-4">
+                                        <h3 className="text-lg font-extrabold t-text-primary flex items-center gap-2">
+                                            <Truck className="w-5 h-5 text-[#D4AF5A]" />
+                                            <span>Delivery &amp; Recipient Details</span>
+                                        </h3>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <div className="space-y-1.5">
+                                                <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                    Recipient Full Name *
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={data.shipping_name}
+                                                    onChange={e => setData('shipping_name', e.target.value)}
+                                                    required
+                                                    placeholder="Full legal recipient name"
+                                                    className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                                />
+                                                {errors.shipping_name && <p className="text-xs text-rose-400 mt-1">{errors.shipping_name}</p>}
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                    Contact Phone Number *
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={data.contact_number}
+                                                    onChange={e => setData('contact_number', e.target.value)}
+                                                    required
+                                                    placeholder="+63 912 345 6789"
+                                                    className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                                />
+                                                {errors.contact_number && <p className="text-xs text-rose-400 mt-1">{errors.contact_number}</p>}
+                                            </div>
                                         </div>
-                                    )}
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'white' }}>
-                                            Order #{order.id.toString().padStart(4, '0')} - {order.nfc_design?.name || 'NFC Card'}
+
+                                        {/* Delivery Address with Intelligent Auto-Detection */}
+                                        <div className="space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                    Delivery Address *
+                                                </label>
+                                                <span className="text-[11px] t-text-gold-label font-semibold">
+                                                    ⚡ Region Auto-Detected
+                                                </span>
+                                            </div>
+
+                                            <textarea
+                                                rows={3}
+                                                value={data.shipping_address}
+                                                onChange={e => {
+                                                    const addr = e.target.value;
+                                                    const detected = detectShippingRegion(addr);
+                                                    setData(prev => ({
+                                                        ...prev,
+                                                        shipping_address: addr,
+                                                        shipping_region: detected
+                                                    }));
+                                                }}
+                                                required
+                                                placeholder="Unit/House No., Street, Barangay, City/Municipality, Province, Postal Code..."
+                                                className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-3 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all resize-none font-medium placeholder:t-text-muted"
+                                            />
+                                            {errors.shipping_address && <p className="text-xs text-rose-400 mt-1">{errors.shipping_address}</p>}
+
+                                            {/* Live Detected Region Status Card */}
+                                            {data.shipping_address.trim().length > 3 ? (
+                                                <div className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                                                    data.shipping_region === 'metro_manila'
+                                                        ? 'bg-[#D4AF5A]/10 border-[#D4AF5A]/30 t-text-gold-label'
+                                                        : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                                                }`}>
+                                                    <div className="flex items-center gap-2.5">
+                                                        {data.shipping_region === 'metro_manila' ? (
+                                                            <Building2 className="w-4 h-4 shrink-0 text-[#D4AF5A]" />
+                                                        ) : (
+                                                            <Truck className="w-4 h-4 shrink-0 text-emerald-400" />
+                                                        )}
+                                                        <div className="text-xs">
+                                                            <span>Auto-detected: </span>
+                                                            <strong className="t-text-primary">
+                                                                {data.shipping_region === 'metro_manila' ? 'Metro Manila Delivery' : 'Outside Metro Manila (Provincial)'}
+                                                            </strong>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="text-xs font-bold font-mono">
+                                                        {isFreeShipping ? (
+                                                            <span className="text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-md">FREE</span>
+                                                        ) : (
+                                                            <span>{currency} {shippingFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="text-[11px] t-text-secondary flex items-center gap-1.5">
+                                                    <span>💡 Enter your city/province to compute official courier shipping rate.</span>
+                                                </div>
+                                            )}
                                         </div>
-                                        <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>
-                                            Ordered on {new Date(order.created_at).toLocaleDateString()} • {order.shipping_name}
+                                    </div>
+
+                                    {/* Submit Step 1 */}
+                                    <div className="pt-4 border-t t-border flex items-center justify-end">
+                                        <button
+                                            type="submit"
+                                            disabled={!data.nfc_design_id || !data.shipping_name.trim() || !data.contact_number.trim() || !data.shipping_address.trim()}
+                                            className="px-6 py-3 rounded-2xl bg-[#D4AF5A] hover:bg-[#F4D58D] disabled:opacity-50 text-[#0D0D0F] font-bold text-sm shadow-xl shadow-[#D4AF5A]/20 transition-all flex items-center gap-2 cursor-pointer"
+                                        >
+                                            <span>Continue to Payment &amp; Summary</span>
+                                            <ArrowRight className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
+
+                            {/* ── STEP 2: PAYMENT & VERIFICATION FORM ────────────────── */}
+                            {step === 2 && (
+                                <form onSubmit={handleSubmitOrder} className="rounded-3xl t-bg-card border t-border p-6 sm:p-8 shadow-2xl space-y-6">
+                                    <div className="border-b t-border pb-4 flex items-center justify-between">
+                                        <div>
+                                            <h3 className="text-lg font-extrabold t-text-primary flex items-center gap-2">
+                                                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                                                <span>Order Summary &amp; Payment</span>
+                                            </h3>
+                                            <p className="text-xs t-text-secondary mt-1">
+                                                Review your itemized invoice, transfer payment, and attach receipt.
+                                            </p>
                                         </div>
-                                        {order.payment_method && (
-                                            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.35)', marginTop: '2px' }}>
-                                                Paid via {order.payment_method}
+                                        <button
+                                            type="button"
+                                            onClick={() => setStep(1)}
+                                            className="text-xs font-bold t-text-secondary hover:t-text-primary flex items-center gap-1 cursor-pointer transition-colors"
+                                        >
+                                            <ArrowLeft className="w-3.5 h-3.5" />
+                                            <span>Edit Shipping</span>
+                                        </button>
+                                    </div>
+
+                                    {/* Financial Breakdown Bento */}
+                                    <div className="p-5 rounded-2xl t-bg-surface border t-border space-y-3">
+                                        <div className="flex items-center justify-between text-xs t-text-on-dark-soft">
+                                            <span>NFC Smart Card ({selectedDesign?.name})</span>
+                                            <span className="font-mono t-text-primary font-semibold">
+                                                {currency} {cardPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-center justify-between text-xs t-text-on-dark-soft">
+                                            <span>
+                                                Courier Delivery ({data.shipping_region === 'metro_manila' ? 'Metro Manila' : 'Provincial'})
+                                            </span>
+                                            <span className="font-mono font-semibold">
+                                                {isFreeShipping ? (
+                                                    <span className="text-emerald-400">FREE</span>
+                                                ) : (
+                                                    <span className="t-text-primary">{currency} {shippingFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                                )}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-center justify-between text-xs t-text-on-dark-soft">
+                                            <span>Cloud Synchronization &amp; Digital Card Vault</span>
+                                            <span className="text-emerald-400 font-semibold">INCLUDED</span>
+                                        </div>
+
+                                        <div className="pt-3 border-t t-border flex items-center justify-between text-base font-extrabold t-text-primary">
+                                            <span>Total Amount Due</span>
+                                            <span className="t-text-gold-label text-lg font-mono">
+                                                {currency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Payment Account Selection */}
+                                    <div className="space-y-3">
+                                        <label className="text-xs font-extrabold t-text-primary uppercase tracking-wider block">
+                                            Select Destination Payment Account
+                                        </label>
+
+                                        {payment_accounts.length === 0 ? (
+                                            <div className="p-4 rounded-2xl border border-dashed border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs">
+                                                No payment accounts currently configured. Please contact the administrator.
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                {payment_accounts.map(acc => {
+                                                    const isAccSelected = data.payment_account_id === acc.id;
+                                                    return (
+                                                        <div
+                                                            key={acc.id}
+                                                            onClick={() => {
+                                                                setData('payment_account_id', acc.id);
+                                                                setData('payment_method', acc.label);
+                                                            }}
+                                                            className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-start gap-3.5 ${
+                                                                isAccSelected
+                                                                    ? 'bg-[#D4AF5A]/15 border-[#D4AF5A] ring-1 ring-[#D4AF5A] shadow-md shadow-[#D4AF5A]/20'
+                                                                    : 't-bg-surface t-border hover:border-[#D4AF5A]/30 hover:bg-white/[0.04]'
+                                                            }`}
+                                                        >
+                                                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
+                                                                isAccSelected ? 'bg-[#D4AF5A] text-[#0D0D0F]' : 't-bg-soft t-text-on-dark-soft'
+                                                            }`}>
+                                                                <CreditCard className="w-4 h-4" />
+                                                            </div>
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="text-xs font-extrabold t-text-primary truncate">{acc.label}</div>
+                                                                <div className="text-[11px] t-text-on-dark-muted truncate mt-0.5">{acc.account_name}</div>
+                                                                <div className="text-xs font-mono font-bold text-[#D4AF5A] mt-1">{acc.account_number}</div>
+                                                            </div>
+                                                            {isAccSelected && (
+                                                                <div className="w-4 h-4 rounded-full bg-[#D4AF5A] text-[#0D0D0F] flex items-center justify-center shrink-0">
+                                                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
                                             </div>
                                         )}
                                     </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <span style={{
-                                            display: 'inline-block',
-                                            padding: '6px 12px',
-                                            borderRadius: '8px',
-                                            fontSize: '12px',
-                                            fontWeight: 700,
-                                            textTransform: 'uppercase',
-                                            background: order.status === 'pending' ? 'rgba(245,158,11,0.1)' :
-                                                        order.status === 'processing' ? 'rgba(59,130,246,0.1)' :
-                                                        order.status === 'shipped' ? 'rgba(139,92,246,0.1)' :
-                                                        order.status === 'delivered' ? 'rgba(16,185,129,0.1)' : 'rgba(255,255,255,0.1)',
-                                            color: order.status === 'pending' ? '#fcd34d' :
-                                                   order.status === 'processing' ? '#93c5fd' :
-                                                   order.status === 'shipped' ? '#c4b5fd' :
-                                                   order.status === 'delivered' ? '#6ee7b7' : 'white',
-                                        }}>
-                                            {order.status || 'pending'}
-                                        </span>
+
+                                    {/* Active Account Details Strip */}
+                                    {selectedAccount && (
+                                        <div className="p-5 rounded-2xl t-bg-surface border border-[#D4AF5A]/30 space-y-4">
+                                            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                                                {/* QR Code Container */}
+                                                {selectedAccount.qr_image_url && (
+                                                    <div className="shrink-0 text-center">
+                                                        <div 
+                                                            onClick={() => setExpandedQr({
+                                                                url: selectedAccount.qr_image_url!,
+                                                                label: selectedAccount.label,
+                                                                name: selectedAccount.account_name,
+                                                                number: selectedAccount.account_number
+                                                            })}
+                                                            className="relative group cursor-pointer rounded-2xl overflow-hidden bg-white p-2 shadow-lg inline-block hover:scale-105 transition-transform"
+                                                        >
+                                                            <img 
+                                                                src={selectedAccount.qr_image_url} 
+                                                                alt={`${selectedAccount.label} QR`}
+                                                                className="w-28 h-28 object-contain"
+                                                            />
+                                                            <div className="absolute inset-0 t-bg-overlay opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-2xl">
+                                                                <Maximize2 className="w-5 h-5 t-text-primary" />
+                                                            </div>
+                                                        </div>
+                                                        <div className="text-[10px] t-text-gold-label font-semibold mt-1">
+                                                            Click to enlarge QR
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Bank / Wallet Instructions */}
+                                                <div className="flex-1 space-y-2 text-center sm:text-left">
+                                                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF5A]">
+                                                        Official Receiving Account
+                                                    </div>
+                                                    <div className="text-base font-black t-text-primary">
+                                                        {selectedAccount.label}
+                                                    </div>
+                                                    <div className="text-xs t-text-on-dark-soft">
+                                                        Account Name: <strong className="t-text-primary">{selectedAccount.account_name}</strong>
+                                                    </div>
+
+                                                    <div className="flex flex-wrap items-center gap-2 pt-1 justify-center sm:justify-start">
+                                                        <span className="font-mono text-[#D4AF5A] font-bold px-3 py-1.5 rounded-xl t-bg-overlay border t-border text-sm">
+                                                            {selectedAccount.account_number}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => copyToClipboard(selectedAccount.account_number)}
+                                                            className="px-3 py-1.5 rounded-xl t-bg-soft hover:t-bg-soft t-text-primary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                                                        >
+                                                            {copiedAccount ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                                            <span>{copiedAccount ? 'Copied!' : 'Copy'}</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2">
+                                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                                <span>
+                                                    Please send exactly <strong className="t-text-primary font-mono">{currency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> to ensure instant automated verification.
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Payment Receipt Upload Dropzone */}
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                            Upload Transfer Receipt / Proof of Payment *
+                                        </label>
+
+                                        {!paymentReceiptPreview ? (
+                                            <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed t-border hover:border-[#D4AF5A]/50 bg-white/[0.02] hover:bg-[#D4AF5A]/5 transition-all cursor-pointer group">
+                                                <div className="w-10 h-10 rounded-xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20 text-[#D4AF5A] flex items-center justify-center group-hover:scale-110 transition-transform">
+                                                    <Upload className="w-5 h-5" />
+                                                </div>
+                                                <div className="text-xs font-semibold t-text-on-dark-soft text-center">
+                                                    Click to upload transfer screenshot or receipt
+                                                </div>
+                                                <div className="text-[11px] t-text-secondary text-center">
+                                                    PNG, JPG, or WEBP up to 5MB
+                                                </div>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    required
+                                                    className="hidden"
+                                                    onChange={e => {
+                                                        const file = e.target.files?.[0] || null;
+                                                        setData('payment_proof', file);
+                                                        setPaymentReceiptPreview(file ? URL.createObjectURL(file) : null);
+                                                    }}
+                                                />
+                                            </label>
+                                        ) : (
+                                            <div className="flex items-center gap-4 p-4 rounded-2xl t-bg-surface border t-border">
+                                                <div className="w-14 h-14 rounded-xl overflow-hidden bg-black/60 border t-border p-1 shrink-0 flex items-center justify-center">
+                                                    <img src={paymentReceiptPreview} alt="Receipt Preview" className="w-full h-full object-cover" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="text-xs font-bold t-text-primary truncate">Payment proof attached</div>
+                                                    <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold mt-0.5">
+                                                        <CheckCircle2 className="w-3.5 h-3.5" /> Screenshot ready for verification
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setData('payment_proof', null);
+                                                        setPaymentReceiptPreview(null);
+                                                    }}
+                                                    className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold transition-all cursor-pointer"
+                                                >
+                                                    Replace
+                                                </button>
+                                            </div>
+                                        )}
+                                        {errors.payment_proof && <p className="text-xs text-rose-400 mt-1">{errors.payment_proof}</p>}
                                     </div>
-                                </div>
-                            ))}
+
+                                    {/* Action Buttons */}
+                                    <div className="pt-4 border-t t-border flex items-center justify-between gap-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => setStep(1)}
+                                            className="px-5 py-2.5 rounded-xl border t-border t-text-secondary hover:t-text-primary hover:t-bg-subtle text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                                        >
+                                            <ArrowLeft className="w-3.5 h-3.5" />
+                                            <span>Back to Details</span>
+                                        </button>
+
+                                        <button
+                                            type="submit"
+                                            disabled={processing || payment_accounts.length === 0 || !data.payment_proof}
+                                            className="px-6 py-3 rounded-2xl bg-[#D4AF5A] hover:bg-[#F4D58D] disabled:opacity-50 text-[#0D0D0F] font-bold text-sm shadow-xl shadow-[#D4AF5A]/20 transition-all flex items-center gap-2 cursor-pointer"
+                                        >
+                                            <Package className="w-4 h-4" />
+                                            <span>{processing ? 'Submitting Order...' : 'Confirm & Place Card Order'}</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
+
                         </div>
                     </div>
                 )}
 
+                {/* ── TAB 2: ORDER HISTORY & TRACKING HUB ────────────────── */}
+                {activeTab === 'orders' && (
+                    <div className="space-y-6">
+                        {orders && orders.length > 0 ? (
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-lg font-black t-text-primary">Your Card Order Ledger</h3>
+                                        <p className="text-xs t-text-secondary mt-0.5">
+                                            Track fulfillment milestones, physical production photos, and shipping telemetry.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setActiveTab('studio');
+                                            setStep(1);
+                                        }}
+                                        className="px-4 py-2 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-[#D4AF5A]/20 cursor-pointer"
+                                    >
+                                        <Plus className="w-4 h-4" />
+                                        <span>Order Another NFC Card</span>
+                                    </button>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4">
+                                    {orders.map(order => {
+                                        const isPending = order.status === 'pending';
+                                        const isShipped = order.status === 'shipped';
+                                        const isDelivered = order.status === 'completed' || order.status === 'delivered';
+
+                                        return (
+                                            <div
+                                                key={order.id}
+                                                onClick={() => openOrderModal(order)}
+                                                className="group rounded-3xl t-bg-card border t-border hover:border-[#D4AF5A]/40 p-5 sm:p-6 shadow-xl hover:shadow-2xl hover:shadow-[#D4AF5A]/10 transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5"
+                                            >
+                                                <div className="flex items-center gap-4 min-w-0">
+                                                    {/* Card Hardware Thumbnail */}
+                                                    <div className="w-20 h-13 rounded-xl overflow-hidden bg-black/60 border t-border shrink-0 relative shadow-md">
+                                                        <img
+                                                            src={order.physical_card_photo_path ? (order.physical_card_photo_path.startsWith('/') || order.physical_card_photo_path.startsWith('http') ? order.physical_card_photo_path : `/storage/${order.physical_card_photo_path}`) : order.nfc_design?.image_path}
+                                                            alt={order.nfc_design?.name || 'NFC Card'}
+                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                        />
+                                                    </div>
+
+                                                    <div className="min-w-0">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="text-sm font-extrabold t-text-primary truncate">
+                                                                Order #{order.id.toString().padStart(4, '0')} — {order.nfc_design?.name || 'NFC Smart Card'}
+                                                            </span>
+                                                            {order.card_name && (
+                                                                <span className="px-2 py-0.5 rounded-md bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 t-text-gold-label text-[10px] font-mono font-bold">
+                                                                    {order.card_name}
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="flex flex-wrap items-center gap-3 text-xs t-text-secondary mt-1.5">
+                                                            <span>Placed on {new Date(order.created_at).toLocaleDateString()}</span>
+                                                            <span>•</span>
+                                                            <span>{order.shipping_name}</span>
+                                                            <span>•</span>
+                                                            <span className="capitalize">{order.shipping_region === 'metro_manila' ? 'Metro Manila' : 'Provincial'}</span>
+                                                        </div>
+
+                                                        {order.custom_logo_path && (
+                                                            <div className="mt-1 text-[11px] text-[#D4AF5A] font-semibold flex items-center gap-1">
+                                                                <ImageIcon className="w-3 h-3" /> Custom Brand Logo Attached
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 shrink-0 pt-3 sm:pt-0 border-t sm:border-0 t-border-faint">
+                                                    <span className={`px-3 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider border ${
+                                                        isPending 
+                                                            ? 'bg-amber-500/15 border-amber-500/30 text-amber-300' 
+                                                            : isShipped 
+                                                            ? 'bg-[#7C3AED]/15 border-[#7C3AED]/30 text-[#C4B5FD]'
+                                                            : isDelivered 
+                                                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                            : 'bg-blue-500/15 border-blue-500/30 text-blue-300'
+                                                    }`}>
+                                                        {order.status || 'Pending'}
+                                                    </span>
+
+                                                    <div className="text-right">
+                                                        <div className="text-xs font-bold t-text-primary font-mono">
+                                                            {currency} {Number(order.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                        </div>
+                                                        <div className="text-[11px] text-[#D4AF5A] font-bold group-hover:t-text-gold-label transition-colors flex items-center gap-1 justify-end mt-0.5">
+                                                            <Eye className="w-3.5 h-3.5" /> View Details →
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="rounded-3xl t-bg-card border border-dashed t-border p-12 text-center space-y-4 shadow-xl">
+                                <div className="w-14 h-14 rounded-2xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20 text-[#D4AF5A] flex items-center justify-center mx-auto">
+                                    <Package className="w-7 h-7" />
+                                </div>
+                                <div className="max-w-md mx-auto">
+                                    <h3 className="text-lg font-black t-text-primary">No Physical Card Orders Yet</h3>
+                                    <p className="text-xs t-text-secondary mt-1 leading-relaxed">
+                                        Acquire your physical contactless smart card ID. Once ordered, tracking telemetry and production status will appear here in real time.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setActiveTab('studio');
+                                        setStep(1);
+                                    }}
+                                    className="px-6 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold shadow-lg shadow-[#D4AF5A]/20 transition-all inline-flex items-center gap-2 cursor-pointer"
+                                >
+                                    <Sparkles className="w-4 h-4" />
+                                    <span>Enter Card Studio</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
             </div>
+
+            {/* ── FULL SCREEN DESIGN INSPECTION MODAL ────────────────────── */}
+            <AnimatePresence>
+                {previewDesignModal && (
+                    <div 
+                        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl"
+                        onClick={() => setPreviewDesignModal(null)}
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            onClick={e => e.stopPropagation()}
+                            className="relative w-full max-w-lg overflow-hidden rounded-3xl t-bg-card border t-border p-6 sm:p-8 shadow-2xl text-center"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => setPreviewDesignModal(null)}
+                                className="absolute top-4 right-4 w-8 h-8 rounded-xl t-bg-subtle hover:t-bg-soft t-text-on-dark-soft hover:t-text-primary flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+
+                            <h3 className="text-xl font-black t-text-primary">{previewDesignModal.name}</h3>
+                            <div className="text-sm font-bold text-[#D4AF5A] font-mono mt-1">
+                                {currency} {Number(previewDesignModal.price).toLocaleString()}
+                            </div>
+
+                            <div className="my-6 aspect-[1.586/1] rounded-2xl overflow-hidden shadow-2xl border t-border t-bg-overlay mx-auto max-w-[360px]">
+                                <img 
+                                    src={previewDesignModal.image_path} 
+                                    alt={previewDesignModal.name} 
+                                    className="w-full h-full object-cover"
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setData('nfc_design_id', previewDesignModal.id);
+                                        setPreviewDesignModal(null);
+                                    }}
+                                    className="px-6 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold shadow-lg shadow-[#D4AF5A]/20 transition-all cursor-pointer"
+                                >
+                                    Select this Design
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewDesignModal(null)}
+                                    className="px-4 py-2.5 rounded-xl border t-border t-text-secondary hover:t-text-primary hover:t-bg-subtle text-xs font-bold transition-all cursor-pointer"
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            {/* ── ORDER DETAILS & EDIT MODAL ─────────────────────────────── */}
+            <AnimatePresence>
+                {selectedDetailOrder && (
+                    <div 
+                        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto"
+                        onClick={() => setSelectedDetailOrder(null)}
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95, y: 15 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: 15 }}
+                            transition={{ duration: 0.2 }}
+                            onClick={e => e.stopPropagation()}
+                            className="relative w-full max-w-xl overflow-hidden rounded-3xl t-bg-card border t-border p-6 sm:p-7 shadow-2xl my-8"
+                        >
+                            {/* Modal Header */}
+                            <div className="flex items-start justify-between gap-4 pb-4 border-b t-border mb-6">
+                                <div>
+                                    <div className="flex items-center gap-3">
+                                        <h3 className="text-lg font-black t-text-primary">
+                                            Order #{selectedDetailOrder.id.toString().padStart(4, '0')}
+                                        </h3>
+                                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
+                                            selectedDetailOrder.status === 'pending'
+                                                ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                                : selectedDetailOrder.status === 'shipped'
+                                                ? 'bg-[#7C3AED]/15 border-[#7C3AED]/30 text-[#C4B5FD]'
+                                                : selectedDetailOrder.status === 'completed' || selectedDetailOrder.status === 'delivered'
+                                                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                : 'bg-blue-500/15 border-blue-500/30 text-blue-300'
+                                        }`}>
+                                            {selectedDetailOrder.status}
+                                        </span>
+                                    </div>
+                                    <div className="text-xs t-text-secondary mt-1">
+                                        Submitted on {new Date(selectedDetailOrder.created_at).toLocaleString()}
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedDetailOrder(null)}
+                                    className="w-8 h-8 rounded-xl t-bg-subtle hover:t-bg-soft t-text-on-dark-soft hover:t-text-primary flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            {/* READ ONLY VIEW */}
+                            {!isEditing ? (
+                                <div className="space-y-5">
+                                    {/* Pending Status Alert with Edit Button */}
+                                    {selectedDetailOrder.status === 'pending' ? (
+                                        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-3">
+                                            <div className="flex items-center gap-2.5">
+                                                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                                                <span className="text-xs text-amber-300">
+                                                    Order is awaiting verification. You can edit delivery details.
+                                                </span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsEditing(true)}
+                                                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                                            >
+                                                <Edit3 className="w-3.5 h-3.5" />
+                                                <span>Edit</span>
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="p-3.5 rounded-2xl t-bg-subtle border t-border flex items-center gap-2.5 text-xs t-text-on-dark-soft">
+                                            <Lock className="w-4 h-4 shrink-0" />
+                                            <span>This order is currently in production or shipped; details are locked.</span>
+                                        </div>
+                                    )}
+
+                                    {/* Physical Card / Design Preview */}
+                                    <div className="p-4 rounded-2xl t-bg-surface border t-border flex items-center gap-4">
+                                        <div className="w-20 h-13 rounded-xl overflow-hidden bg-black/60 border t-border shrink-0">
+                                            <img
+                                                src={selectedDetailOrder.physical_card_photo_path ? (selectedDetailOrder.physical_card_photo_path.startsWith('/') || selectedDetailOrder.physical_card_photo_path.startsWith('http') ? selectedDetailOrder.physical_card_photo_path : `/storage/${selectedDetailOrder.physical_card_photo_path}`) : selectedDetailOrder.nfc_design?.image_path}
+                                                alt="NFC Card"
+                                                className="w-full h-full object-cover"
+                                            />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="text-[11px] font-bold text-[#D4AF5A] uppercase tracking-wider">Card Hardware</div>
+                                            <div className="text-sm font-extrabold t-text-primary truncate">
+                                                {selectedDetailOrder.nfc_design?.name || 'Smart NFC Card'}
+                                            </div>
+                                            {selectedDetailOrder.card_name && (
+                                                <div className="text-xs t-text-on-dark-soft font-mono mt-0.5">
+                                                    Engraved: <strong className="t-text-primary">{selectedDetailOrder.card_name}</strong>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Shipping Details */}
+                                    <div className="p-4 rounded-2xl t-bg-surface border t-border space-y-2 text-xs">
+                                        <div className="text-[11px] font-bold t-text-on-dark-muted uppercase tracking-wider">
+                                            Delivery Recipient &amp; Address
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2 t-text-primary">
+                                            <div>
+                                                <span className="t-text-on-dark-muted block text-[11px]">Recipient</span>
+                                                <span className="font-semibold">{selectedDetailOrder.shipping_name}</span>
+                                            </div>
+                                            <div>
+                                                <span className="t-text-on-dark-muted block text-[11px]">Contact Phone</span>
+                                                <span className="font-semibold">{selectedDetailOrder.contact_number}</span>
+                                            </div>
+                                        </div>
+                                        <div className="pt-2 t-text-on-dark-soft">
+                                            <span className="t-text-on-dark-muted block text-[11px]">Destination</span>
+                                            <div className="mt-0.5 leading-relaxed">{selectedDetailOrder.shipping_address}</div>
+                                        </div>
+                                    </div>
+
+                                    {/* Cost & Verification Attachments */}
+                                    <div className="p-4 rounded-2xl t-bg-surface border t-border space-y-2 text-xs">
+                                        <div className="text-[11px] font-bold t-text-on-dark-muted uppercase tracking-wider">
+                                            Payment &amp; Billing
+                                        </div>
+                                        <div className="flex items-center justify-between t-text-on-dark-soft">
+                                            <span>Payment Method</span>
+                                            <span className="t-text-primary font-semibold">{selectedDetailOrder.payment_method}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between t-text-on-dark-soft">
+                                            <span>Shipping Fee</span>
+                                            <span className="font-mono t-text-primary">
+                                                {currency} {Number(selectedDetailOrder.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </span>
+                                        </div>
+                                        <div className="pt-2 border-t t-border flex items-center justify-between font-bold t-text-primary text-sm">
+                                            <span>Total Paid</span>
+                                            <span className="t-text-gold-label font-mono">
+                                                {currency} {Number(selectedDetailOrder.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </span>
+                                        </div>
+
+                                        {selectedDetailOrder.payment_proof_path && (
+                                            <div className="pt-2">
+                                                <a
+                                                    href={selectedDetailOrder.payment_proof_path.startsWith('/') || selectedDetailOrder.payment_proof_path.startsWith('http') ? selectedDetailOrder.payment_proof_path : `/storage/${selectedDetailOrder.payment_proof_path}`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D4AF5A] hover:t-text-gold-label transition-colors"
+                                                >
+                                                    <ExternalLink className="w-3.5 h-3.5" />
+                                                    <span>View Uploaded Payment Receipt ↗</span>
+                                                </a>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex justify-end pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedDetailOrder(null)}
+                                            className="px-5 py-2 rounded-xl t-bg-subtle hover:t-bg-soft t-text-primary text-xs font-bold transition-all cursor-pointer"
+                                        >
+                                            Close
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                /* EDIT FORM VIEW (PENDING ORDERS ONLY) */
+                                <form onSubmit={handleSaveEdit} className="space-y-4">
+                                    {editErrors.error && (
+                                        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+                                            {editErrors.error}
+                                        </div>
+                                    )}
+
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-semibold t-text-on-dark-soft block">Recipient Full Name</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.shipping_name}
+                                            onChange={e => setEditForm({ ...editForm, shipping_name: e.target.value })}
+                                            required
+                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-semibold t-text-on-dark-soft block">Contact Phone Number</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.contact_number}
+                                            onChange={e => setEditForm({ ...editForm, contact_number: e.target.value })}
+                                            required
+                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-semibold t-text-on-dark-soft block">Engraved Name on Card</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.card_name}
+                                            onChange={e => setEditForm({ ...editForm, card_name: e.target.value })}
+                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-semibold t-text-on-dark-soft block">Delivery Address</label>
+                                        <textarea
+                                            rows={2}
+                                            value={editForm.shipping_address}
+                                            onChange={e => {
+                                                const addr = e.target.value;
+                                                const detected = detectShippingRegion(addr);
+                                                setEditForm({
+                                                    ...editForm,
+                                                    shipping_address: addr,
+                                                    shipping_region: detected
+                                                });
+                                            }}
+                                            required
+                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] resize-none"
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center justify-end gap-3 pt-3 border-t t-border">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsEditing(false)}
+                                            className="px-4 py-2 rounded-xl border t-border t-text-secondary hover:t-text-primary hover:t-bg-subtle text-xs font-bold transition-all cursor-pointer"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={editSaving}
+                                            className="px-5 py-2 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold shadow-lg shadow-[#D4AF5A]/20 transition-all cursor-pointer"
+                                        >
+                                            {editSaving ? 'Saving...' : 'Save Changes'}
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            {/* ── EXPANDED QR LIGHTBOX MODAL ────────────────────────────── */}
+            <AnimatePresence>
+                {expandedQr && (
+                    <div 
+                        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl"
+                        onClick={() => setExpandedQr(null)}
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.9 }}
+                            onClick={e => e.stopPropagation()}
+                            className="relative w-full max-w-sm rounded-3xl t-bg-card border t-border p-6 shadow-2xl text-center"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => setExpandedQr(null)}
+                                className="absolute top-4 right-4 w-8 h-8 rounded-xl t-bg-subtle hover:t-bg-soft t-text-on-dark-soft hover:t-text-primary flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+
+                            <div className="text-xs font-bold text-[#D4AF5A] uppercase tracking-wider">
+                                {expandedQr.label}
+                            </div>
+                            <h3 className="text-lg font-black t-text-primary mt-1">Scan QR Code to Pay</h3>
+                            <div className="text-xs t-text-secondary mt-0.5">{expandedQr.name}</div>
+
+                            <div className="my-5 p-3 rounded-2xl bg-white inline-block shadow-2xl">
+                                <img 
+                                    src={expandedQr.url} 
+                                    alt="QR Code" 
+                                    className="w-56 h-56 object-contain"
+                                />
+                            </div>
+
+                            <div className="p-3 rounded-2xl t-bg-surface border t-border flex items-center justify-between gap-2 text-left">
+                                <div className="min-w-0">
+                                    <div className="text-[10px] t-text-on-dark-muted uppercase font-bold tracking-wider">Account Number</div>
+                                    <div className="text-sm font-mono font-black text-[#D4AF5A] truncate">
+                                        {expandedQr.number}
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => copyToClipboard(expandedQr.number)}
+                                    className="px-3 py-1.5 rounded-xl bg-[#D4AF5A]/20 hover:bg-[#D4AF5A]/30 t-text-gold-label text-xs font-bold transition-all flex items-center gap-1 shrink-0 cursor-pointer"
+                                >
+                                    {copiedAccount ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                    <span>{copiedAccount ? 'Copied' : 'Copy'}</span>
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
         </DashboardLayout>
     );
 }

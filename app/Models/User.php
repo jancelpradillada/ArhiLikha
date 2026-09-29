@@ -30,7 +30,9 @@ class User extends Authenticatable
         'profile_data',
         'payment_details',
         'nfc_active',
+        'is_active',
         'parent_id',
+        'google_id',
         'last_seen_at',
     ];
 
@@ -92,6 +94,7 @@ class User extends Authenticatable
             'profile_data'      => 'array',
             'payment_details'   => 'array',
             'nfc_active'        => 'boolean',
+            'is_active'         => 'boolean',
             'last_seen_at'      => 'datetime',
         ];
     }
@@ -139,8 +142,16 @@ class User extends Authenticatable
         if ($this->username) {
             \Illuminate\Support\Facades\Cache::forget("user_username_{$this->username}");
         }
+        $originalUsername = $this->getOriginal('username');
+        if ($originalUsername && $originalUsername !== $this->username) {
+            \Illuminate\Support\Facades\Cache::forget("user_username_{$originalUsername}");
+        }
         if ($this->parent_id) {
             \Illuminate\Support\Facades\Cache::forget("user_sub_accounts_{$this->parent_id}");
+        }
+        $originalParentId = $this->getOriginal('parent_id');
+        if ($originalParentId && $originalParentId !== $this->parent_id) {
+            \Illuminate\Support\Facades\Cache::forget("user_sub_accounts_{$originalParentId}");
         }
     }
 
@@ -163,6 +174,10 @@ class User extends Authenticatable
      */
     public function hasSystemAccess(): bool
     {
+        if (isset($this->is_active) && !$this->is_active) {
+            return false;
+        }
+
         if ($this->isStaff()) {
             return true;
         }
@@ -173,8 +188,8 @@ class User extends Authenticatable
             return $parent ? $parent->hasSystemAccess() : false;
         }
 
-        // Check if user has an active NFC Card
-        if ($this->nfcCards()->where('status', 'active')->exists()) {
+        // Check if user has an active NFC profile or paired NFC Card
+        if ($this->nfc_active || $this->nfcCards()->where('status', 'active')->exists()) {
             return true;
         }
 
@@ -263,6 +278,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Orders placed by this user as a buyer across stores.
+     */
+    public function purchases(): HasMany
+    {
+        return $this->hasMany(Order::class, 'buyer_user_id');
+    }
+
+    /**
      * NFC cards linked to this user.
      */
     public function nfcCards(): HasMany
@@ -300,5 +323,45 @@ class User extends Authenticatable
     public function isSubAccount(): bool
     {
         return !is_null($this->parent_id);
+    }
+
+    /**
+     * Determine if the account is a personal account.
+     */
+    public function isPersonal(): bool
+    {
+        return $this->account_type === 'personal' || empty($this->account_type);
+    }
+
+    /**
+     * Meeting types defined by this user.
+     */
+    public function meetingTypes(): HasMany
+    {
+        return $this->hasMany(MeetingType::class);
+    }
+
+    /**
+     * Weekly availability rules for meetings.
+     */
+    public function meetingAvailabilityRules(): HasMany
+    {
+        return $this->hasMany(MeetingAvailabilityRule::class);
+    }
+
+    /**
+     * Specific dates or times blocked from meetings.
+     */
+    public function meetingBlockedTimes(): HasMany
+    {
+        return $this->hasMany(MeetingBlockedTime::class);
+    }
+
+    /**
+     * Meeting bookings hosted by this user.
+     */
+    public function meetingBookings(): HasMany
+    {
+        return $this->hasMany(MeetingBooking::class);
     }
 }

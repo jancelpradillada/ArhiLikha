@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductVariantCombination;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -70,6 +71,16 @@ class ProductController extends Controller
 
         $user  = $request->user();
         $owner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+
+        $maxAllowed = (int) ($owner->isBusiness()
+            ? Setting::get('max_products_business', '100')
+            : Setting::get('max_products_personal', '10'));
+
+        if ($owner->products()->count() >= $maxAllowed) {
+            return back()->withErrors([
+                'name' => "You have reached the maximum allowed listings ({$maxAllowed}) for your account tier.",
+            ]);
+        }
 
         $product = $owner->products()->create([
             'name'                  => $validated['name'],

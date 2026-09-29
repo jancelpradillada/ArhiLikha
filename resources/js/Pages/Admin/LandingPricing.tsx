@@ -2,22 +2,11 @@ import { Head, useForm, router } from '@inertiajs/react';
 import { useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { PricingPlan, CompareFeature } from '@/types';
-import { Trash2 } from 'lucide-react';
+import { CreditCard, Plus, Trash2, Edit3, Check, Star, Sparkles, AlertTriangle } from 'lucide-react';
 
-interface Props { plans: PricingPlan[]; }
-
-const card: React.CSSProperties = {
-    background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '16px', padding: '24px', marginBottom: '16px',
-};
-const inp: React.CSSProperties = {
-    width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
-    borderRadius: '10px', padding: '10px 14px', color: 'white', outline: 'none', boxSizing: 'border-box',
-    fontFamily: 'inherit', fontSize: '14px',
-};
-const lbl: React.CSSProperties = {
-    display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.5)', marginBottom: '6px',
-};
+interface Props {
+    plans: PricingPlan[];
+}
 
 const blankCompare: CompareFeature[] = [
     { name: 'NFC-enabled profile', value: true },
@@ -34,65 +23,107 @@ export default function LandingPricing({ plans }: Props) {
     const [deleteId, setDeleteId] = useState<number | null>(null);
 
     const blank = {
-        tier: '', price: '₱', period: '/mo', tagline: '',
-        gradient: 'from-slate-800 to-slate-900',
-        border_class: 'border-slate-700',
+        tier: '',
+        price: '₱',
+        period: '/mo',
+        tagline: '',
+        gradient: 'from-[#1B1B1F] to-[#151518]',
+        border_class: 'border-zinc-700/50',
         badge: '',
         card_features: ['', '', ''],
         compare_features: blankCompare,
         cta_label: 'Get Started',
-        cta_style: 'bg-white/10 hover:bg-white/20 text-white border border-white/20',
-        is_highlighted: false, is_active: true, sort_order: plans.length + 1,
+        cta_style: 'bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold',
+        is_highlighted: false,
+        is_active: true,
+        sort_order: plans.length + 1,
     };
 
     const { data, setData, post, patch, processing, errors, reset, transform } = useForm(blank as any);
 
-    const openAdd = () => { setEditing(null); reset(); setData(blank as any); setShowModal(true); };
+    const openAdd = () => {
+        setEditing(null);
+        reset();
+        setData(blank as any);
+        setShowModal(true);
+    };
 
     const openEdit = (p: PricingPlan) => {
         setEditing(p);
         setData({
-            tier: p.tier, price: p.price, period: p.period, tagline: p.tagline ?? '',
-            gradient: p.gradient, border_class: p.border_class, badge: p.badge ?? '',
+            tier: p.tier,
+            price: p.price,
+            period: p.period,
+            tagline: p.tagline ?? '',
+            gradient: p.gradient,
+            border_class: p.border_class,
+            badge: p.badge ?? '',
             card_features: [...p.card_features, '', '', ''].slice(0, Math.max(p.card_features.length, 3)),
             compare_features: p.compare_features,
-            cta_label: p.cta_label, cta_style: p.cta_style,
-            is_highlighted: p.is_highlighted, is_active: p.is_active, sort_order: p.sort_order,
+            cta_label: p.cta_label,
+            cta_style: p.cta_style,
+            is_highlighted: p.is_highlighted,
+            is_active: p.is_active,
+            sort_order: p.sort_order,
         } as any);
         setShowModal(true);
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        transform((data) => ({
-            ...data,
-            card_features: (data.card_features as string[]).filter(f => f.trim() !== ''),
-            badge: (data.badge as string).trim() || null,
+        transform((d) => ({
+            ...d,
+            card_features: (d.card_features as string[]).filter(f => f.trim() !== ''),
+            badge: (d.badge as string).trim() || null,
         }));
-        
+
         if (editing) {
-            patch(`/admin/landing/pricing/${editing.id}`, { onSuccess: () => { setShowModal(false); setEditing(null); } });
+            patch(`/admin/landing/pricing/${editing.id}`, {
+                onSuccess: () => {
+                    setShowModal(false);
+                    setEditing(null);
+                }
+            });
         } else {
-            post('/admin/landing/pricing', { onSuccess: () => { setShowModal(false); reset(); } });
+            post('/admin/landing/pricing', {
+                onSuccess: () => {
+                    setShowModal(false);
+                    reset();
+                }
+            });
         }
     };
 
     const updateCardFeature = (i: number, v: string) => {
-        const arr = [...(data.card_features as string[])]; arr[i] = v; setData('card_features', arr as any);
+        const arr = [...(data.card_features as string[])];
+        arr[i] = v;
+        setData('card_features', arr as any);
     };
+
     const removeCardFeature = (i: number) => {
-        const arr = [...(data.card_features as string[])]; arr.splice(i, 1); setData('card_features', arr as any);
+        const arr = [...(data.card_features as string[])];
+        arr.splice(i, 1);
+        setData('card_features', arr as any);
     };
-    const addCardFeature = () => setData('card_features', [...(data.card_features as string[]), ''] as any);
+
+    const addCardFeature = () => {
+        setData('card_features', [...(data.card_features as string[]), ''] as any);
+    };
 
     const updateCompare = (i: number, field: 'name' | 'value', v: any) => {
         const arr = [...(data.compare_features as CompareFeature[])];
         arr[i] = { ...arr[i], [field]: field === 'value' ? parseCompareValue(v) : v };
         setData('compare_features', arr as any);
     };
-    const addCompareRow = () => setData('compare_features', [...(data.compare_features as CompareFeature[]), { name: '', value: true }] as any);
+
+    const addCompareRow = () => {
+        setData('compare_features', [...(data.compare_features as CompareFeature[]), { name: '', value: true }] as any);
+    };
+
     const removeCompareRow = (i: number) => {
-        const arr = [...(data.compare_features as CompareFeature[])]; arr.splice(i, 1); setData('compare_features', arr as any);
+        const arr = [...(data.compare_features as CompareFeature[])];
+        arr.splice(i, 1);
+        setData('compare_features', arr as any);
     };
 
     const parseCompareValue = (v: string) => {
@@ -109,128 +140,346 @@ export default function LandingPricing({ plans }: Props) {
 
     return (
         <DashboardLayout title="Pricing Plans">
-            <Head title="Pricing Plans — Admin" />
+            <Head title="Pricing Plans — Super Admin" />
 
-            <div style={{ maxWidth: '960px', margin: '0 auto' }}>
-                {/* Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
-                    <div>
-                        <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 4px' }}>Pricing Plans</h2>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', margin: 0, fontSize: '14px' }}>
-                            Manage the plan cards and comparison table on the public <strong>/pricing</strong> page.
-                        </p>
+            <div className="max-w-5xl mx-auto space-y-6 pb-20">
+                {/* ── HERO BANNER ────────────────────────────────────────── */}
+                <div className="relative overflow-hidden rounded-3xl t-bg-card border t-border p-6 sm:p-8 shadow-xl">
+                    <div className="absolute top-0 right-1/4 w-80 h-80 bg-[#D4AF5A]/8 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-[#7C3AED]/8 rounded-full blur-3xl pointer-events-none" />
+
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2 mb-3">
+                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF5A]/10 border border-[#D4AF5A]/25 text-[#D4AF5A] text-xs font-bold tracking-wider uppercase">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                    <span>Commercial Tier Architecture</span>
+                                </div>
+                                <span className="text-xs font-medium t-text-muted">
+                                    {plans.length} Tiers Configured
+                                </span>
+                            </div>
+
+                            <h1 className="text-2xl sm:text-3xl font-black t-text-primary tracking-tight flex items-center gap-3">
+                                <span>Public Pricing Plans</span>
+                                <CreditCard className="w-6 h-6 text-[#D4AF5A]" />
+                            </h1>
+
+                            <p className="t-text-secondary text-sm mt-1 max-w-2xl leading-relaxed">
+                                Manage commercial tier cards, pricing rates, feature checkmarks, and the matrix displayed on <strong>/pricing</strong>.
+                            </p>
+                        </div>
+
+                        <div className="shrink-0">
+                            <button
+                                type="button"
+                                onClick={openAdd}
+                                className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-md shadow-[#D4AF5A]/15 transition-all flex items-center gap-2 cursor-pointer"
+                            >
+                                <Plus className="w-4 h-4 stroke-[3]" />
+                                <span>Add Plan</span>
+                            </button>
+                        </div>
                     </div>
-                    <button onClick={openAdd} style={{ background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '12px', fontWeight: 700, cursor: 'pointer', fontSize: '14px' }}>
-                        + Add Plan
-                    </button>
                 </div>
 
-                {/* Plan list */}
+                {/* ── PLANS LIST ─────────────────────────────────────────── */}
                 {plans.length === 0 ? (
-                    <div style={{ ...card, textAlign: 'center', padding: '48px', color: 'rgba(255,255,255,0.4)' }}>No plans yet. Click "Add Plan" to create the first one.</div>
+                    <div className="rounded-3xl t-bg-card border t-border p-12 text-center shadow-xl">
+                        <CreditCard className="w-12 h-12 mx-auto text-zinc-600 mb-3" />
+                        <h3 className="text-base font-bold t-text-primary">No pricing plans yet</h3>
+                        <p className="text-xs t-text-muted mt-1 max-w-sm mx-auto">
+                            Click "+ Add Plan" above to create subscription tiers for personal and business users.
+                        </p>
+                    </div>
                 ) : (
-                    plans.map(p => (
-                        <div key={p.id} style={{ ...card, display: 'flex', alignItems: 'flex-start', gap: '20px' }}>
-                            {/* Color swatch */}
-                            <div style={{ width: '56px', height: '56px', borderRadius: '14px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', fontWeight: 900 }} className={`bg-gradient-to-br ${p.gradient}`}>
-                                {p.tier[0]}
-                            </div>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                                    <span style={{ fontWeight: 800, fontSize: '18px' }}>{p.tier}</span>
-                                    <span style={{ fontWeight: 900, fontSize: '20px', color: '#a78bfa' }}>{p.price}<span style={{ fontSize: '13px', fontWeight: 400, color: 'rgba(255,255,255,0.4)' }}>{p.period}</span></span>
-                                    {p.badge && <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 10px', borderRadius: '99px', background: 'linear-gradient(135deg,#7c3aed,#be185d)', color: 'white' }}>{p.badge}</span>}
-                                    <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', background: p.is_active ? 'rgba(5,150,105,0.15)' : 'rgba(239,68,68,0.12)', color: p.is_active ? '#34d399' : '#f87171', border: `1px solid ${p.is_active ? 'rgba(5,150,105,0.3)' : 'rgba(239,68,68,0.2)'}` }}>
-                                        {p.is_active ? 'Active' : 'Hidden'}
+                    <div className="space-y-4">
+                        {plans.map(p => (
+                            <div
+                                key={p.id}
+                                className={`p-6 rounded-3xl t-bg-card border transition-all shadow-md flex flex-col md:flex-row items-start gap-5 ${
+                                    p.is_highlighted ? 'border-[#D4AF5A]/50 ring-1 ring-[#D4AF5A]/30' : 't-border hover:border-zinc-500/30'
+                                }`}
+                            >
+                                {/* Tier Initial Badge */}
+                                <div className="w-14 h-14 rounded-2xl shrink-0 t-bg-surface border t-border flex items-center justify-center text-xl font-black text-[#D4AF5A] shadow-inner">
+                                    {p.tier[0]}
+                                </div>
+
+                                {/* Body */}
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
+                                        <h3 className="font-extrabold text-lg t-text-primary">{p.tier}</h3>
+                                        <span className="font-black text-xl text-[#D4AF5A] font-mono">
+                                            {p.price}
+                                            <span className="text-xs font-normal t-text-muted">{p.period}</span>
+                                        </span>
+                                        {p.badge && (
+                                            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-[#D4AF5A] text-[#0D0D0F] shadow-sm">
+                                                {p.badge}
+                                            </span>
+                                        )}
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                            p.is_active
+                                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                                : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                                        }`}>
+                                            {p.is_active ? 'Active' : 'Hidden'}
+                                        </span>
+                                        {p.is_highlighted && (
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                                <Star className="w-3 h-3 fill-amber-400" />
+                                                <span>Highlighted</span>
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {p.tagline && (
+                                        <p className="text-xs t-text-secondary mb-3 leading-relaxed">
+                                            {p.tagline}
+                                        </p>
+                                    )}
+
+                                    {/* Features preview */}
+                                    <div className="flex gap-1.5 flex-wrap">
+                                        {p.card_features.slice(0, 4).map(f => (
+                                            <span
+                                                key={f}
+                                                className="inline-flex items-center gap-1 text-xs t-bg-surface border t-border rounded-lg px-2.5 py-1 t-text-secondary"
+                                            >
+                                                <Check className="w-3 h-3 text-[#D4AF5A]" />
+                                                <span>{f}</span>
+                                            </span>
+                                        ))}
+                                        {p.card_features.length > 4 && (
+                                            <span className="text-xs t-text-muted self-center ml-1">
+                                                +{p.card_features.length - 4} more
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Controls */}
+                                <div className="flex md:flex-col items-center justify-between md:justify-center gap-2 shrink-0 w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 t-border">
+                                    <span className="text-[11px] font-mono t-text-muted">
+                                        Order #{p.sort_order}
                                     </span>
-                                    {p.is_highlighted && <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', background: 'rgba(245,158,11,0.15)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.25)' }}>★ Highlighted</span>}
-                                </div>
-                                {p.tagline && <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', marginBottom: '8px' }}>{p.tagline}</div>}
-                                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                                    {p.card_features.slice(0, 4).map(f => (
-                                        <span key={f} style={{ fontSize: '11px', background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.2)', borderRadius: '6px', padding: '2px 8px', color: '#c4b5fd' }}>✓ {f}</span>
-                                    ))}
-                                    {p.card_features.length > 4 && <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)' }}>+{p.card_features.length - 4} more</span>}
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => openEdit(p)}
+                                            className="px-3 py-1.5 rounded-xl t-bg-surface hover:t-bg-subtle border t-border t-text-primary text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                            <span>Edit</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setDeleteId(p.id)}
+                                            className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                            <span>Delete</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flexShrink: 0 }}>
-                                <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', textAlign: 'center' }}>#{p.sort_order}</span>
-                                <button onClick={() => openEdit(p)} style={{ padding: '6px 14px', background: 'rgba(139,92,246,0.12)', border: '1px solid rgba(139,92,246,0.3)', color: '#a78bfa', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Edit</button>
-                                <button onClick={() => setDeleteId(p.id)} style={{ padding: '6px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Delete</button>
-                            </div>
-                        </div>
-                    ))
+                        ))}
+                    </div>
                 )}
             </div>
 
-            {/* ── MODAL ──────────────────────────────────────────────────── */}
+            {/* ── MODAL: CREATE / EDIT PRICING PLAN ──────────────────── */}
             {showModal && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 100, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '20px', overflowY: 'auto' }} onClick={() => setShowModal(false)}>
-                    <div style={{ background: '#0d1030', border: '1px solid rgba(139,92,246,0.25)', borderRadius: '20px', padding: '28px', width: '100%', maxWidth: '700px', marginTop: '20px' }} onClick={e => e.stopPropagation()}>
-                        <h3 style={{ fontSize: '20px', fontWeight: 800, margin: '0 0 20px' }}>{editing ? 'Edit Plan' : 'Add Plan'}</h3>
-                        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                            {/* Basic info */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-                                <div><label style={lbl}>Tier Name *</label><input style={inp} value={data.tier} onChange={e => setData('tier', e.target.value)} required /></div>
-                                <div><label style={lbl}>Price *</label><input style={inp} value={data.price} onChange={e => setData('price', e.target.value)} required placeholder="₱149" /></div>
-                                <div><label style={lbl}>Period</label><input style={inp} value={data.period} onChange={e => setData('period', e.target.value)} placeholder="/mo" /></div>
-                            </div>
-                            <div><label style={lbl}>Tagline</label><input style={inp} value={data.tagline} onChange={e => setData('tagline', e.target.value)} /></div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                                <div><label style={lbl}>Badge (e.g. "Most Popular")</label><input style={inp} value={data.badge} onChange={e => setData('badge', e.target.value)} /></div>
-                                <div><label style={lbl}>Sort order</label><input style={inp} type="number" min={1} value={data.sort_order} onChange={e => setData('sort_order', parseInt(e.target.value) as any)} /></div>
+                <div
+                    className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-start justify-center p-4 overflow-y-auto"
+                    onClick={() => setShowModal(false)}
+                >
+                    <div
+                        className="t-bg-card border t-border rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 my-8"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="border-b t-border pb-4 flex items-center justify-between">
+                            <h3 className="text-lg font-bold t-text-primary flex items-center gap-2">
+                                <CreditCard className="w-5 h-5 text-[#D4AF5A]" />
+                                <span>{editing ? `Edit Plan: ${editing.tier}` : 'Create Pricing Tier'}</span>
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowModal(false)}
+                                className="t-text-muted hover:t-text-primary text-sm font-bold p-1 cursor-pointer"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="space-y-5">
+                            {/* Basic Info */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">Tier Name *</label>
+                                    <input
+                                        type="text"
+                                        value={data.tier}
+                                        onChange={e => setData('tier', e.target.value)}
+                                        required
+                                        placeholder="e.g. Pro, Architect"
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary font-bold focus:outline-none"
+                                    />
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">Price String *</label>
+                                    <input
+                                        type="text"
+                                        value={data.price}
+                                        onChange={e => setData('price', e.target.value)}
+                                        required
+                                        placeholder="₱149 or Free"
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary font-mono font-bold focus:outline-none"
+                                    />
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">Billing Period</label>
+                                    <input
+                                        type="text"
+                                        value={data.period}
+                                        onChange={e => setData('period', e.target.value)}
+                                        placeholder="/mo, /yr, or lifetime"
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary font-mono focus:outline-none"
+                                    />
+                                </div>
                             </div>
 
-                            {/* Card features */}
-                            <div>
-                                <label style={lbl}>Card Feature Bullets *</label>
-                                {(data.card_features as string[]).map((f, i) => (
-                                    <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '6px', alignItems: 'center' }}>
-                                        <input
-                                            style={{ ...inp, flex: 1 }}
-                                            value={f}
-                                            onChange={e => updateCardFeature(i, e.target.value)}
-                                            placeholder={`Feature ${i + 1}`}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => removeCardFeature(i)}
-                                            title="Remove bullet"
-                                            style={{ padding: '0', width: '34px', height: '34px', flexShrink: 0, background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.25)', color: '#f87171', borderRadius: '8px', cursor: 'pointer', fontWeight: 700, fontSize: '16px', lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                        >×</button>
-                                    </div>
-                                ))}
-                                <button type="button" onClick={addCardFeature} style={{ fontSize: '12px', color: '#a78bfa', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginTop: '2px' }}>+ Add bullet</button>
+                            <div className="space-y-1">
+                                <label className="text-xs font-semibold t-text-secondary block">Tagline</label>
+                                <input
+                                    type="text"
+                                    value={data.tagline}
+                                    onChange={e => setData('tagline', e.target.value)}
+                                    placeholder="Ideal for professional architects and firms scaling their client base"
+                                    className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none"
+                                />
                             </div>
 
-                            {/* CTA */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px' }}>
-                                <div><label style={lbl}>CTA Label *</label><input style={inp} value={data.cta_label} onChange={e => setData('cta_label', e.target.value)} required /></div>
-                                <div><label style={lbl}>CTA Tailwind classes</label><input style={inp} value={data.cta_style} onChange={e => setData('cta_style', e.target.value)} /></div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">Promotional Badge</label>
+                                    <input
+                                        type="text"
+                                        value={data.badge}
+                                        onChange={e => setData('badge', e.target.value)}
+                                        placeholder="e.g. Most Popular, Best Value"
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none"
+                                    />
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">Sort Order</label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={data.sort_order}
+                                        onChange={e => setData('sort_order', parseInt(e.target.value) as any)}
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary font-mono font-bold focus:outline-none"
+                                    />
+                                </div>
                             </div>
 
-                            {/* Comparison features */}
-                            <div>
-                                <label style={lbl}>Comparison Table Rows</label>
-                                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: '6px', marginBottom: '2px' }}>
-                                        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', fontWeight: 700 }}>FEATURE NAME</span>
-                                        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', fontWeight: 700 }}>VALUE <span style={{ fontWeight: 400, opacity: 0.7 }}>(type freely or pick suggestion)</span></span>
-                                    </div>
-                                    {(data.compare_features as CompareFeature[]).map((cf, i) => (
-                                        <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 180px 34px', gap: '8px', alignItems: 'center' }}>
+                            {/* Card Feature Bullets */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-semibold t-text-secondary block">
+                                    Card Feature Bullets
+                                </label>
+                                <div className="space-y-2">
+                                    {(data.card_features as string[]).map((f, i) => (
+                                        <div key={i} className="flex gap-2 items-center">
                                             <input
-                                                style={{ ...inp, padding: '8px 12px' }}
+                                                type="text"
+                                                value={f}
+                                                onChange={e => updateCardFeature(i, e.target.value)}
+                                                placeholder={`Feature bullet #${i + 1}`}
+                                                className="flex-1 t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => removeCardFeature(i)}
+                                                className="w-9 h-9 shrink-0 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 flex items-center justify-center font-bold text-sm cursor-pointer"
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={addCardFeature}
+                                    className="text-xs text-[#D4AF5A] hover:underline font-bold inline-flex items-center gap-1 cursor-pointer pt-1"
+                                >
+                                    <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                                    <span>Add Feature Bullet</span>
+                                </button>
+                            </div>
+
+                            {/* Call To Action Button Config */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">CTA Button Label *</label>
+                                    <input
+                                        type="text"
+                                        value={data.cta_label}
+                                        onChange={e => setData('cta_label', e.target.value)}
+                                        required
+                                        placeholder="Get Started Now"
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">CTA Button Style Classes</label>
+                                    <input
+                                        type="text"
+                                        value={data.cta_style}
+                                        onChange={e => setData('cta_style', e.target.value)}
+                                        placeholder="bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold"
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary font-mono focus:outline-none text-[11px]"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Comparison Table Rows */}
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-xs font-semibold t-text-secondary block">
+                                        Feature Comparison Rows (Pricing Matrix)
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={addCompareRow}
+                                        className="text-xs text-[#D4AF5A] hover:underline font-bold inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                                        <span>Add Comparison Row</span>
+                                    </button>
+                                </div>
+
+                                <div className="p-3.5 rounded-2xl t-bg-surface border t-border space-y-2">
+                                    {(data.compare_features as CompareFeature[]).map((cf, i) => (
+                                        <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                            <input
+                                                type="text"
                                                 value={cf.name}
                                                 onChange={e => updateCompare(i, 'name', e.target.value)}
                                                 placeholder="Feature name"
+                                                className="sm:col-span-7 t-bg-card border t-border focus:border-[#D4AF5A] rounded-xl px-3 py-1.5 text-xs t-text-primary focus:outline-none"
                                             />
                                             <input
                                                 list={`cval-${i}`}
-                                                style={{ ...inp, padding: '8px 12px' }}
+                                                type="text"
                                                 value={compareValueStr(cf.value)}
                                                 onChange={e => updateCompare(i, 'value', e.target.value)}
-                                                placeholder="true / false / text"
+                                                placeholder="true / false / custom text"
+                                                className="sm:col-span-4 t-bg-card border t-border focus:border-[#D4AF5A] rounded-xl px-3 py-1.5 text-xs t-text-primary font-mono focus:outline-none"
                                             />
                                             <datalist id={`cval-${i}`}>
                                                 <option value="true" />
@@ -244,31 +493,64 @@ export default function LandingPricing({ plans }: Props) {
                                             <button
                                                 type="button"
                                                 onClick={() => removeCompareRow(i)}
-                                                title="Remove row"
-                                                style={{ padding: '0', width: '34px', height: '34px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171', borderRadius: '6px', cursor: 'pointer', fontWeight: 700, fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                            >×</button>
+                                                className="sm:col-span-1 w-full h-8 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 flex items-center justify-center font-bold text-xs cursor-pointer"
+                                            >
+                                                ✕
+                                            </button>
                                         </div>
                                     ))}
-                                    <button type="button" onClick={addCompareRow} style={{ fontSize: '12px', color: '#a78bfa', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', textAlign: 'left' }}>+ Add row</button>
                                 </div>
                             </div>
 
                             {/* Toggles */}
-                            <div style={{ display: 'flex', gap: '20px' }}>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '14px', fontWeight: 600 }}>
-                                    <input type="checkbox" checked={data.is_highlighted as any} onChange={e => setData('is_highlighted', e.target.checked as any)} style={{ width: '18px', height: '18px', accentColor: '#7c3aed' }} />
-                                    Highlighted (Most Popular glow)
-                                </label>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '14px', fontWeight: 600 }}>
-                                    <input type="checkbox" checked={data.is_active as any} onChange={e => setData('is_active', e.target.checked as any)} style={{ width: '18px', height: '18px', accentColor: '#7c3aed' }} />
-                                    Active (visible)
-                                </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                                <div className="p-3.5 rounded-2xl t-bg-surface border t-border flex items-center justify-between">
+                                    <div>
+                                        <div className="text-xs font-bold t-text-primary">Highlighted Plan</div>
+                                        <div className="text-[11px] t-text-muted">Adds Champagne Gold spotlight glow</div>
+                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.is_highlighted as any}
+                                            onChange={e => setData('is_highlighted', e.target.checked as any)}
+                                            className="sr-only peer"
+                                        />
+                                        <div className="w-11 h-6 bg-zinc-700/60 dark:bg-zinc-700/60 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#D4AF5A]" />
+                                    </label>
+                                </div>
+
+                                <div className="p-3.5 rounded-2xl t-bg-surface border t-border flex items-center justify-between">
+                                    <div>
+                                        <div className="text-xs font-bold t-text-primary">Plan Active</div>
+                                        <div className="text-[11px] t-text-muted">Display on the live /pricing portal</div>
+                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.is_active as any}
+                                            onChange={e => setData('is_active', e.target.checked as any)}
+                                            className="sr-only peer"
+                                        />
+                                        <div className="w-11 h-6 bg-zinc-700/60 dark:bg-zinc-700/60 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#D4AF5A]" />
+                                    </label>
+                                </div>
                             </div>
 
-                            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '4px' }}>
-                                <button type="button" onClick={() => setShowModal(false)} style={{ padding: '10px 20px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '10px', cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
-                                <button type="submit" disabled={processing} style={{ padding: '10px 24px', background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer', fontWeight: 700 }}>
-                                    {processing ? 'Saving…' : (editing ? 'Save Changes' : 'Create Plan')}
+                            <div className="pt-4 border-t t-border flex items-center justify-end gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowModal(false)}
+                                    className="px-4 py-2 rounded-xl t-bg-surface hover:t-bg-subtle border t-border t-text-primary text-xs font-semibold cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="px-5 py-2 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-md shadow-[#D4AF5A]/15 cursor-pointer disabled:opacity-50"
+                                >
+                                    {processing ? 'Saving...' : (editing ? 'Save Changes' : 'Create Pricing Tier')}
                                 </button>
                             </div>
                         </form>
@@ -276,16 +558,44 @@ export default function LandingPricing({ plans }: Props) {
                 </div>
             )}
 
-            {/* Delete confirm */}
+            {/* ── MODAL: DELETE CONFIRMATION ──────────────────────────── */}
             {deleteId !== null && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setDeleteId(null)}>
-                    <div style={{ background: '#0d1030', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '16px', padding: '28px', maxWidth: '400px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                        <div style={{ fontSize: '40px', marginBottom: '12px' }}><Trash2 className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
-                        <h3 style={{ fontWeight: 800, marginBottom: '8px' }}>Delete this plan?</h3>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '20px' }}>This will remove it from the public pricing page immediately.</p>
-                        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-                            <button onClick={() => setDeleteId(null)} style={{ padding: '10px 20px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '10px', cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
-                            <button onClick={() => { router.delete(`/admin/landing/pricing/${deleteId}`, { onSuccess: () => setDeleteId(null) }); }} style={{ padding: '10px 20px', background: 'rgba(239,68,68,0.8)', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer', fontWeight: 700 }}>Delete</button>
+                <div
+                    className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                    onClick={() => setDeleteId(null)}
+                >
+                    <div
+                        className="t-bg-card border border-rose-500/30 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl space-y-4"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-400 mx-auto flex items-center justify-center">
+                            <Trash2 className="w-6 h-6" />
+                        </div>
+                        <div>
+                            <h3 className="text-base font-bold t-text-primary">Delete Pricing Plan?</h3>
+                            <p className="text-xs t-text-muted mt-1 leading-relaxed">
+                                This will permanently remove the plan from the live pricing directory and comparison table.
+                            </p>
+                        </div>
+                        <div className="flex items-center justify-center gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setDeleteId(null)}
+                                className="px-4 py-2 rounded-xl t-bg-surface hover:t-bg-subtle border t-border t-text-primary text-xs font-semibold cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    router.delete(`/admin/landing/pricing/${deleteId}`, {
+                                        onSuccess: () => setDeleteId(null)
+                                    });
+                                }}
+                                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md cursor-pointer"
+                            >
+                                Confirm Delete
+                            </button>
                         </div>
                     </div>
                 </div>

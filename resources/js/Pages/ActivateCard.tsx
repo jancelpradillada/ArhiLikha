@@ -30,16 +30,16 @@ export default function ActivateCard({ code, status, card_label, is_auth }: Acti
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
                 * { font-family: 'Outfit', sans-serif; box-sizing: border-box; }
-                body { background: #030712; color: white; margin: 0; }
+                body { background: #080A18; color: white; margin: 0; }
                 .mesh-bg {
-                    background-color: #030712;
+                    background-color: #080A18;
                     background-image:
-                        radial-gradient(ellipse at 25% 30%, rgba(109,40,217,0.2) 0%, transparent 55%),
-                        radial-gradient(ellipse at 75% 70%, rgba(5,150,105,0.12) 0%, transparent 50%);
+                        radial-gradient(ellipse at 25% 30%, rgba(124,58,237,0.2) 0%, transparent 55%),
+                        radial-gradient(ellipse at 75% 70%, rgba(212,175,106,0.12) 0%, transparent 50%);
                     min-height: 100vh;
                     display: flex; align-items: center; justify-content: center; padding: 24px;
                 }
-                .card { background: rgba(255,255,255,0.05); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.1); border-radius: 28px; padding: 48px 40px; max-width: 420px; width: 100%; text-align: center; }
+                .card { background: #12172F; backdrop-filter: blur(24px); border: 1px solid #29283A; border-radius: 28px; padding: 48px 40px; max-width: 420px; width: 100%; text-align: center; }
                 @keyframes pulse-ring {
                     0% { transform: scale(0.9); opacity: 1; }
                     70% { transform: scale(1.6); opacity: 0; }
@@ -55,12 +55,12 @@ export default function ActivateCard({ code, status, card_label, is_auth }: Acti
                     animation: pulse-ring 2s ease-out infinite;
                 }
                 .btn { display: block; width: 100%; padding: 16px; border-radius: 16px; font-size: 16px; font-weight: 700; cursor: pointer; border: none; transition: all 0.2s; }
-                .btn-primary { background: linear-gradient(135deg, #7c3aed, #6d28d9); color: white; }
+                .btn-primary { background: linear-gradient(135deg, #7C3AED, #5B21B6); color: white; border: 1px solid rgba(212,175,106,0.3); }
                 .btn-primary:hover { filter: brightness(1.15); transform: translateY(-2px); }
                 .btn-primary:disabled { opacity: 0.5; transform: none; cursor: not-allowed; }
-                .btn-ghost { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.6); border: 1px solid rgba(255,255,255,0.1); margin-top: 12px; }
-                .btn-ghost:hover { color: white; background: rgba(255,255,255,0.12); }
-                .feature-row { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 12px 16px; margin-bottom: 8px; text-align: left; }
+                .btn-ghost { background: #11152B; color: #B8B4A8; border: 1px solid #29283A; margin-top: 12px; }
+                .btn-ghost:hover { color: white; background: #171D3A; }
+                .feature-row { display: flex; align-items: center; gap: 12px; background: rgba(17,21,43,0.7); border: 1px solid #29283A; border-radius: 12px; padding: 12px 16px; margin-bottom: 8px; text-align: left; }
             `}</style>
 
             <div className="mesh-bg">

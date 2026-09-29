@@ -31,24 +31,36 @@ Route::get('/offers',   [MarketingController::class, 'offers'])->name('offers');
 Route::get('/p/{username}', [\App\Http\Controllers\PublicProfileController::class, 'show'])->name('public.profile');
 Route::get('/p/{username}/portfolio', [\App\Http\Controllers\PublicProfileController::class, 'portfolio'])->name('public.portfolio');
 Route::get('/p/{username}/vcard', [\App\Http\Controllers\VCardController::class, 'download'])->name('public.vcard');
+Route::post('/p/{username}/record-location', [\App\Http\Controllers\PublicProfileController::class, 'recordLocation'])->middleware('throttle:30,1')->name('public.record-location');
+
+// Public Meeting Booking Routes
+Route::get('/meet/{username}', [\App\Http\Controllers\PublicMeetingController::class, 'show'])->name('public.meet.show');
+Route::get('/book/{username}', [\App\Http\Controllers\PublicMeetingController::class, 'show'])->name('public.book.show');
+Route::get('/api/meet/{username}/slots', [\App\Http\Controllers\PublicMeetingController::class, 'getSlots'])->name('public.meet.slots');
+Route::post('/meet/{username}/book', [\App\Http\Controllers\PublicMeetingController::class, 'store'])->middleware('throttle:10,1')->name('public.meet.book');
+Route::get('/meet/booking/{token}', [\App\Http\Controllers\PublicMeetingController::class, 'confirmation'])->name('public.meet.confirmation');
+Route::post('/meet/booking/{token}/cancel', [\App\Http\Controllers\PublicMeetingController::class, 'cancel'])->middleware('throttle:10,1')->name('public.meet.cancel');
+Route::get('/meet/booking/{token}/ical', [\App\Http\Controllers\PublicMeetingController::class, 'downloadIcal'])->name('public.meet.ical');
 
 // Public Store Routes
-Route::get('/p/{username}/store', [\App\Http\Controllers\PublicStoreController::class, 'show'])->name('public.store');
-Route::get('/p/{username}/store/checkout', [\App\Http\Controllers\PublicStoreController::class, 'checkout'])->name('public.store.checkout');
-Route::post('/p/{username}/store/promo/validate', [\App\Http\Controllers\PromoCodeController::class, 'validateCode'])->middleware('throttle:10,1')->name('public.store.promo.validate');
-Route::post('/p/{username}/store/order', [\App\Http\Controllers\PublicStoreController::class, 'placeOrder'])->middleware('throttle:10,1')->name('public.store.order.place');
-Route::get('/p/{username}/store/order/{order_token}', [\App\Http\Controllers\PublicStoreController::class, 'confirmation'])->name('public.store.confirmation');
-Route::get('/p/{username}/store/order/{order_token}/invoice-pdf', [\App\Http\Controllers\PublicStoreController::class, 'downloadInvoicePdf'])->name('public.store.invoice.pdf');
+Route::middleware(['store.enabled'])->group(function () {
+    Route::get('/p/{username}/store', [\App\Http\Controllers\PublicStoreController::class, 'show'])->name('public.store');
+    Route::get('/p/{username}/store/checkout', [\App\Http\Controllers\PublicStoreController::class, 'checkout'])->name('public.store.checkout');
+    Route::post('/p/{username}/store/promo/validate', [\App\Http\Controllers\PromoCodeController::class, 'validateCode'])->middleware('throttle:10,1')->name('public.store.promo.validate');
+    Route::post('/p/{username}/store/order', [\App\Http\Controllers\PublicStoreController::class, 'placeOrder'])->middleware('throttle:10,1')->name('public.store.order.place');
+    Route::get('/p/{username}/store/order/{order_token}', [\App\Http\Controllers\PublicStoreController::class, 'confirmation'])->name('public.store.confirmation');
+    Route::get('/p/{username}/store/order/{order_token}/invoice-pdf', [\App\Http\Controllers\PublicStoreController::class, 'downloadInvoicePdf'])->name('public.store.invoice.pdf');
 
-// Product Reviews (public)
-Route::get('/p/{username}/store/reviews/{productId}', [\App\Http\Controllers\ProductReviewController::class, 'index'])->name('public.store.reviews.index');
-Route::post('/p/{username}/store/reviews/{productId}', [\App\Http\Controllers\ProductReviewController::class, 'store'])->middleware('throttle:5,1')->name('public.store.reviews.store');
+    // Product Reviews (public)
+    Route::get('/p/{username}/store/reviews/{productId}', [\App\Http\Controllers\ProductReviewController::class, 'index'])->name('public.store.reviews.index');
+    Route::post('/p/{username}/store/reviews/{productId}', [\App\Http\Controllers\ProductReviewController::class, 'store'])->middleware('throttle:5,1')->name('public.store.reviews.store');
 
-// Quote Requests (public)
-Route::post('/p/{username}/store/quote/{productId}', [\App\Http\Controllers\QuoteRequestController::class, 'store'])->middleware('throttle:5,1')->name('public.store.quote.store');
+    // Quote Requests (public)
+    Route::post('/p/{username}/store/quote/{productId}', [\App\Http\Controllers\QuoteRequestController::class, 'store'])->middleware('throttle:5,1')->name('public.store.quote.store');
 
-// Store Issue Reporting (public)
-Route::post('/p/{username}/store/report', [\App\Http\Controllers\StoreReportController::class, 'store'])->middleware('throttle:5,1')->name('public.store.report.store');
+    // Store Issue Reporting (public)
+    Route::post('/p/{username}/store/report', [\App\Http\Controllers\StoreReportController::class, 'store'])->middleware('throttle:5,1')->name('public.store.report.store');
+});
 
 // Lead Capture (AJAX/JSON)
 Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:10,1')->name('leads.store');
@@ -71,6 +83,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // ── Onboarding Wizard ────────────────────────────────────────────────
     Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
+    Route::post('/onboarding/account-type', [OnboardingController::class, 'saveAccountType'])->name('onboarding.account-type');
     Route::post('/onboarding/profile', [OnboardingController::class, 'saveProfile'])->name('onboarding.profile');
     Route::post('/onboarding/plan', [OnboardingController::class, 'savePlan'])->name('onboarding.plan');
     Route::post('/onboarding/shipping', [OnboardingController::class, 'saveShipping'])->name('onboarding.shipping');
@@ -85,7 +98,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // My Network / Connections
     Route::get('/dashboard/network', [ConnectionController::class, 'index'])->name('network.index');
-    Route::post('/connections', [ConnectionController::class, 'store'])->name('connections.store');
+    Route::post('/connections', [ConnectionController::class, 'store'])->middleware('throttle:30,1')->name('connections.store');
     Route::delete('/connections/{connectedUserId}', [ConnectionController::class, 'destroy'])->name('connections.destroy');
 
     // Notifications
@@ -102,6 +115,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Team Management (Business Accounts)
     Route::get('/dashboard/team', [\App\Http\Controllers\TeamController::class, 'index'])->name('dashboard.team.index');
     Route::post('/dashboard/team', [\App\Http\Controllers\TeamController::class, 'store'])->name('dashboard.team.store');
+    Route::put('/dashboard/team/{member}', [\App\Http\Controllers\TeamController::class, 'update'])->name('dashboard.team.update');
+    Route::patch('/dashboard/team/{member}/status', [\App\Http\Controllers\TeamController::class, 'toggleStatus'])->name('dashboard.team.toggle-status');
+    Route::post('/dashboard/team/{member}/offboard', [\App\Http\Controllers\TeamController::class, 'offboard'])->name('dashboard.team.offboard');
+    Route::post('/dashboard/team/{member}/assign-card', [\App\Http\Controllers\TeamController::class, 'assignCard'])->name('dashboard.team.assign-card');
     Route::delete('/dashboard/team/{member}', [\App\Http\Controllers\TeamController::class, 'destroy'])->name('dashboard.team.destroy');
 
     // Leads Dashboard
@@ -116,37 +133,56 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Card Orders
     Route::get('/dashboard/card-orders', [\App\Http\Controllers\CardOrderController::class, 'create'])->name('dashboard.card-orders');
     Route::post('/dashboard/card-orders', [\App\Http\Controllers\CardOrderController::class, 'store'])->name('card-orders.store');
+    Route::post('/dashboard/card-orders/{cardOrder}/update', [\App\Http\Controllers\CardOrderController::class, 'update'])->name('card-orders.update');
 
-    // Store (Products)
-    Route::get('/dashboard/store', [\App\Http\Controllers\ProductController::class, 'index'])->name('store.index');
-    Route::post('/dashboard/store', [\App\Http\Controllers\ProductController::class, 'store'])->name('store.store');
-    Route::post('/dashboard/store/{product}', [\App\Http\Controllers\ProductController::class, 'update'])->name('store.update'); // Post for multipart form data
-    Route::delete('/dashboard/store/{product}', [\App\Http\Controllers\ProductController::class, 'destroy'])->name('store.destroy');
+    // Store (Products & Orders & Quotes)
+    Route::middleware(['store.enabled'])->group(function () {
+        Route::get('/dashboard/store', [\App\Http\Controllers\ProductController::class, 'index'])->name('store.index');
+        Route::post('/dashboard/store', [\App\Http\Controllers\ProductController::class, 'store'])->name('store.store');
+        Route::post('/dashboard/store/{product}', [\App\Http\Controllers\ProductController::class, 'update'])->name('store.update'); // Post for multipart form data
+        Route::delete('/dashboard/store/{product}', [\App\Http\Controllers\ProductController::class, 'destroy'])->name('store.destroy');
+
+        // Seller Orders
+        Route::get('/dashboard/orders', [\App\Http\Controllers\DashboardOrderController::class, 'index'])->name('dashboard.orders.index');
+        Route::patch('/dashboard/orders/{order}', [\App\Http\Controllers\DashboardOrderController::class, 'update'])->name('dashboard.orders.update');
+        Route::patch('/dashboard/orders/{order}/items', [\App\Http\Controllers\DashboardOrderController::class, 'updateItems'])->name('dashboard.orders.items.update');
+        Route::post('/dashboard/orders/{order}/invoice', [\App\Http\Controllers\DashboardOrderController::class, 'issueInvoice'])->name('dashboard.orders.invoice.issue');
+
+        // Buyer Purchases (Shopee-style My Purchases)
+        Route::get('/dashboard/purchases', [\App\Http\Controllers\BuyerPurchaseController::class, 'index'])->name('purchases.index');
+        Route::post('/dashboard/purchases/{order}/cancel', [\App\Http\Controllers\BuyerPurchaseController::class, 'cancel'])->name('purchases.cancel');
+
+        // Quote Requests
+        Route::get('/dashboard/quotes', [\App\Http\Controllers\QuoteRequestController::class, 'index'])->name('dashboard.quotes.index');
+        Route::patch('/dashboard/quotes/{quoteRequest}', [\App\Http\Controllers\QuoteRequestController::class, 'update'])->name('dashboard.quotes.update');
+        Route::delete('/dashboard/quotes/{quoteRequest}', [\App\Http\Controllers\QuoteRequestController::class, 'destroy'])->name('dashboard.quotes.destroy');
+        Route::post('/dashboard/quotes/{quoteRequest}/convert', [\App\Http\Controllers\QuoteRequestController::class, 'convertToOrder'])->name('dashboard.quotes.convert');
+
+        // Customer Issue Reports (Seller Management)
+        Route::patch('/dashboard/reports/{report}', [\App\Http\Controllers\StoreReportController::class, 'updateStatus'])->name('dashboard.reports.update');
+    });
 
     // Chat
     Route::get('/dashboard/chat', [\App\Http\Controllers\ChatController::class, 'index'])->name('chat.index');
     Route::get('/api/chat-connections', [\App\Http\Controllers\ChatController::class, 'getConnections'])->name('chat.connections');
     Route::get('/api/chat/{contact}', [\App\Http\Controllers\ChatController::class, 'show'])->name('chat.show');
-    Route::post('/api/chat', [\App\Http\Controllers\ChatController::class, 'store'])->name('chat.store');
+    Route::post('/api/chat', [\App\Http\Controllers\ChatController::class, 'store'])->middleware('throttle:60,1')->name('chat.store');
 
-    // Seller Orders
-    Route::get('/dashboard/orders', [\App\Http\Controllers\DashboardOrderController::class, 'index'])->name('dashboard.orders.index');
-    Route::patch('/dashboard/orders/{order}', [\App\Http\Controllers\DashboardOrderController::class, 'update'])->name('dashboard.orders.update');
-    Route::patch('/dashboard/orders/{order}/items', [\App\Http\Controllers\DashboardOrderController::class, 'updateItems'])->name('dashboard.orders.items.update');
-    Route::post('/dashboard/orders/{order}/invoice', [\App\Http\Controllers\DashboardOrderController::class, 'issueInvoice'])->name('dashboard.orders.invoice.issue');
-
-    // Quote Requests
-    Route::get('/dashboard/quotes', [\App\Http\Controllers\QuoteRequestController::class, 'index'])->name('dashboard.quotes.index');
-    Route::patch('/dashboard/quotes/{quoteRequest}', [\App\Http\Controllers\QuoteRequestController::class, 'update'])->name('dashboard.quotes.update');
-    Route::delete('/dashboard/quotes/{quoteRequest}', [\App\Http\Controllers\QuoteRequestController::class, 'destroy'])->name('dashboard.quotes.destroy');
-    Route::post('/dashboard/quotes/{quoteRequest}/convert', [\App\Http\Controllers\QuoteRequestController::class, 'convertToOrder'])->name('dashboard.quotes.convert');
-
-    // Customer Issue Reports (Seller Management)
-    Route::patch('/dashboard/reports/{report}', [\App\Http\Controllers\StoreReportController::class, 'updateStatus'])->name('dashboard.reports.update');
+    // Meeting Booking Management (Personal Account & Host Hub)
+    Route::get('/dashboard/meetings', [\App\Http\Controllers\MeetingManagementController::class, 'index'])->name('dashboard.meetings.index');
+    Route::post('/dashboard/meetings/types', [\App\Http\Controllers\MeetingManagementController::class, 'storeType'])->name('dashboard.meetings.types.store');
+    Route::patch('/dashboard/meetings/types/{id}', [\App\Http\Controllers\MeetingManagementController::class, 'updateType'])->name('dashboard.meetings.types.update');
+    Route::delete('/dashboard/meetings/types/{id}', [\App\Http\Controllers\MeetingManagementController::class, 'destroyType'])->name('dashboard.meetings.types.destroy');
+    Route::post('/dashboard/meetings/availability', [\App\Http\Controllers\MeetingManagementController::class, 'updateAvailability'])->name('dashboard.meetings.availability.update');
+    Route::post('/dashboard/meetings/blocked', [\App\Http\Controllers\MeetingManagementController::class, 'storeBlockedTime'])->name('dashboard.meetings.blocked.store');
+    Route::delete('/dashboard/meetings/blocked/{id}', [\App\Http\Controllers\MeetingManagementController::class, 'destroyBlockedTime'])->name('dashboard.meetings.blocked.destroy');
+    Route::patch('/dashboard/meetings/bookings/{id}/status', [\App\Http\Controllers\MeetingManagementController::class, 'updateBookingStatus'])->name('dashboard.meetings.bookings.status');
+    Route::post('/dashboard/meetings/google-meet-link', [\App\Http\Controllers\MeetingManagementController::class, 'updateGoogleMeetLink'])->name('dashboard.meetings.google-meet-link');
 
     // Admin Routes
     Route::middleware([\App\Http\Middleware\AdminMiddleware::class])->group(function () {
         Route::get('/admin/dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('admin.dashboard');
+        Route::get('/admin/meetings', [\App\Http\Controllers\Admin\MeetingController::class, 'index'])->name('admin.meetings.index');
 
         Route::get('/admin/portfolios', [\App\Http\Controllers\Admin\PortfolioController::class, 'index'])->name('admin.portfolios.index');
         Route::delete('/admin/portfolios/{user}', [\App\Http\Controllers\Admin\PortfolioController::class, 'destroy'])->name('admin.portfolios.destroy');
@@ -155,15 +191,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/admin/portfolio-templates', [\App\Http\Controllers\Admin\PortfolioController::class, 'templates'])->name('admin.portfolio-templates.index');
         Route::post('/admin/portfolio-templates', [\App\Http\Controllers\Admin\PortfolioController::class, 'storeTemplate'])->name('admin.portfolio-templates.store');
         Route::patch('/admin/portfolio-templates/{template}', [\App\Http\Controllers\Admin\PortfolioController::class, 'updateTemplate'])->name('admin.portfolio-templates.update');
+        Route::post('/admin/portfolio-templates/{template}/toggle-publish', [\App\Http\Controllers\Admin\PortfolioController::class, 'togglePublish'])->name('admin.portfolio-templates.toggle-publish');
         Route::delete('/admin/portfolio-templates/{template}', [\App\Http\Controllers\Admin\PortfolioController::class, 'destroyTemplate'])->name('admin.portfolio-templates.destroy');
 
 
-        Route::get('/admin/stores', [\App\Http\Controllers\Admin\StoreController::class, 'index'])->name('admin.stores.index');
-        Route::delete('/admin/stores/{product}', [\App\Http\Controllers\Admin\StoreController::class, 'destroy'])->name('admin.stores.destroy');
+        // Store Management & Reports (Admin)
+        Route::middleware(['store.enabled'])->group(function () {
+            Route::get('/admin/stores', [\App\Http\Controllers\Admin\StoreController::class, 'index'])->name('admin.stores.index');
+            Route::delete('/admin/stores/{product}', [\App\Http\Controllers\Admin\StoreController::class, 'destroy'])->name('admin.stores.destroy');
 
-        Route::get('/admin/reports', [\App\Http\Controllers\StoreReportController::class, 'index'])->name('admin.reports.index');
-        Route::patch('/admin/reports/{report}', [\App\Http\Controllers\StoreReportController::class, 'updateStatus'])->name('admin.reports.update');
-        Route::post('/admin/reports/{report}/remind', [\App\Http\Controllers\StoreReportController::class, 'remindSeller'])->name('admin.reports.remind');
+            Route::get('/admin/reports', [\App\Http\Controllers\StoreReportController::class, 'index'])->name('admin.reports.index');
+            Route::patch('/admin/reports/{report}', [\App\Http\Controllers\StoreReportController::class, 'updateStatus'])->name('admin.reports.update');
+            Route::post('/admin/reports/{report}/remind', [\App\Http\Controllers\StoreReportController::class, 'remindSeller'])->name('admin.reports.remind');
+        });
 
         Route::get('/admin/settings', [\App\Http\Controllers\Admin\SettingsController::class, 'index'])->name('admin.settings.index');
         Route::patch('/admin/settings', [\App\Http\Controllers\Admin\SettingsController::class, 'update'])->name('admin.settings.update');
@@ -176,6 +216,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/admin/card-orders', [\App\Http\Controllers\Admin\CardOrderController::class, 'index'])->name('admin.card-orders.index');
         Route::post('/admin/card-orders', [\App\Http\Controllers\Admin\CardOrderController::class, 'store'])->name('admin.card-orders.store');
         Route::patch('/admin/card-orders/{cardOrder}', [\App\Http\Controllers\Admin\CardOrderController::class, 'update'])->name('admin.card-orders.update');
+        Route::post('/admin/card-orders/{cardOrder}/photo', [\App\Http\Controllers\Admin\CardOrderController::class, 'uploadPhoto'])->name('admin.card-orders.upload_photo');
+        Route::delete('/admin/card-orders/{cardOrder}/photo', [\App\Http\Controllers\Admin\CardOrderController::class, 'deletePhoto'])->name('admin.card-orders.delete_photo');
 
         Route::get('/admin/nfc-designs', [\App\Http\Controllers\Admin\NfcDesignController::class, 'index'])->name('admin.nfc-designs.index');
         Route::post('/admin/nfc-designs', [\App\Http\Controllers\Admin\NfcDesignController::class, 'store'])->name('admin.nfc-designs.store');

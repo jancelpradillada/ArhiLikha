@@ -1,5 +1,6 @@
 import { Head, router, Link } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
+import Pagination from '@/Components/Pagination';
 import { Package, ShoppingBag, Target, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 
@@ -21,76 +22,97 @@ export default function AdminStores({ products, reports }: { products: any; repo
         <DashboardLayout title="Stores & Products CRM">
             <Head title="Stores & Products CRM — Admin" />
             
-            <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-                <div style={{ marginBottom: '24px' }}>
-                    <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px' }}>Stores & Issue Reports CRM</h2>
-                    <p style={{ color: 'rgba(255,255,255,0.6)', margin: 0 }}>Manage products, services, and customer-filed store reports across the platform.</p>
+            <div className="max-w-6xl mx-auto space-y-6 pb-12">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div className="flex items-center gap-2 mb-1">
+                            <span className="w-1.5 h-5 rounded-full bg-[#D4AF5A]" />
+                            <h2 className="text-2xl font-black t-text-primary tracking-tight">Stores & Products CRM</h2>
+                        </div>
+                        <p className="t-text-muted text-sm m-0">Manage products, services, and customer-filed store reports across the platform.</p>
+                    </div>
                 </div>
 
                 {/* Tab Switcher */}
-                <div style={{ display: 'flex', gap: '12px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '16px', marginBottom: '24px' }}>
+                <div className="flex items-center gap-3 border-b t-border pb-4">
                     <button
                         onClick={() => setActiveTab('listings')}
-                        style={{ background: activeTab === 'listings' ? 'rgba(255,255,255,0.1)' : 'transparent', border: activeTab === 'listings' ? '1px solid rgba(255,255,255,0.2)' : 'none', color: activeTab === 'listings' ? 'white' : 'rgba(255,255,255,0.5)', padding: '10px 20px', borderRadius: '12px', fontWeight: 700, fontSize: '14px', cursor: 'pointer' }}
+                        className={`px-4 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                            activeTab === 'listings'
+                                ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-sm'
+                                : 't-bg-surface border t-border t-text-secondary hover:t-text-primary'
+                        }`}
                     >
                         Store Listings ({products.total || products.data?.length || 0})
                     </button>
                     <Link
                         href="/admin/reports"
-                        style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', padding: '10px 20px', borderRadius: '12px', fontWeight: 700, fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}
+                        className="px-4 py-2 rounded-xl font-bold text-xs bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 transition-all flex items-center gap-2"
                     >
                         <span>🚩</span> Customer Reports Console ({reports?.total || reportsList.length || 0}) <ExternalLink className="w-3.5 h-3.5" />
                     </Link>
                 </div>
                 
                 {activeTab === 'listings' && (
-                    <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', overflow: 'hidden' }}>
-                        <div style={{ overflowX: 'auto' }}>
-                            <table className="responsive-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                    <>
+                    <div className="t-bg-card border t-border rounded-2xl overflow-hidden shadow-sm">
+                        <div className="overflow-x-auto">
+                            <table className="w-full border-collapse text-left">
                                 <thead>
-                                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.03)' }}>
-                                        <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase' }}>Item</th>
-                                        <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase' }}>Type</th>
-                                        <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase' }}>Price (₱)</th>
-                                        <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase' }}>Seller</th>
-                                        <th style={{ padding: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                                    <tr className="border-b t-border t-bg-surface">
+                                        <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Item</th>
+                                        <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Type</th>
+                                        <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Price (₱)</th>
+                                        <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Seller</th>
+                                        <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider text-right">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody className="divide-y t-border">
                                     {products.data.map((p: any) => (
-                                        <tr key={p.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                                            <td data-label="Item" style={{ padding: '16px' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                        <tr key={p.id} className="hover:t-bg-surface/50 transition-colors">
+                                            <td className="p-4">
+                                                <div className="flex items-center gap-3">
                                                     {p.image_path ? (
-                                                        <img src={`/storage/${p.image_path}`} alt={p.name} style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }} />
+                                                        <img src={`/storage/${p.image_path}`} alt={p.name} className="w-10 h-10 rounded-xl object-cover border t-border shrink-0" />
                                                     ) : (
-                                                        <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Package className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
+                                                        <div className="w-10 h-10 rounded-xl t-bg-surface border t-border flex items-center justify-center shrink-0 t-text-muted">
+                                                            <Package className="w-5 h-5" />
+                                                        </div>
                                                     )}
-                                                    <div style={{ fontWeight: 600 }}>{p.name}</div>
+                                                    <div className="font-bold t-text-primary text-sm">{p.name}</div>
                                                 </div>
                                             </td>
-                                            <td data-label="Type" style={{ padding: "16px" }}>
+                                            <td className="p-4">
                                                 {p.listing_type === 'product' ? (
-                                                    <span style={{ background: 'rgba(5,150,105,0.15)', color: '#34d399', padding: '4px 10px', borderRadius: '99px', fontSize: '11px', fontWeight: 700 }}><ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Product</span>
+                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                                        <ShoppingBag className="w-3.5 h-3.5" /> Product
+                                                    </span>
                                                 ) : (
-                                                    <span style={{ background: 'rgba(124,58,237,0.15)', color: '#a78bfa', padding: '4px 10px', borderRadius: '99px', fontSize: '11px', fontWeight: 700 }}><Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Service</span>
+                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30">
+                                                        <Target className="w-3.5 h-3.5" /> Service
+                                                    </span>
                                                 )}
                                             </td>
-                                            <td data-label="Price (₱)" style={{ padding: "16px", fontWeight: 600 }}>
+                                            <td className="p-4 font-mono font-bold text-sm text-[#D4AF5A]">
                                                 {p.is_price_variable ? 'Custom Quote' : `₱${Number(p.price).toLocaleString()}`}
                                             </td>
-                                            <td data-label="Seller" style={{ padding: '16px' }}>
+                                            <td className="p-4">
                                                 {p.user ? (
                                                     <div>
-                                                        <div style={{ fontWeight: 600 }}>{p.user.name}</div>
-                                                        <a href={`/p/${p.user.username}/store`} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: '#a78bfa', textDecoration: 'none' }}>@{p.user.username}</a>
+                                                        <div className="font-bold t-text-primary text-sm">{p.user.name}</div>
+                                                        <a href={`/p/${p.user.username}/store`} target="_blank" rel="noreferrer" className="text-xs text-[#D4AF5A] hover:underline">
+                                                            @{p.user.username}
+                                                        </a>
                                                     </div>
                                                 ) : (
-                                                    <span style={{ color: 'rgba(255,255,255,0.3)' }}>Unknown</span>
+                                                    <span className="text-xs t-text-muted">Unknown</span>
                                                 )}
                                             </td>
-                                            <td data-label="Actions" style={{ padding: '16px', textAlign: 'right' }}>
-                                                <button onClick={() => handleDelete(p.id)} style={{ padding: '6px 12px', background: 'rgba(239,68,68,0.15)', color: '#f87171', border: 'none', borderRadius: '8px', fontSize: '12px', cursor: 'pointer', fontWeight: 600 }}>
+                                            <td className="p-4 text-right">
+                                                <button 
+                                                    onClick={() => handleDelete(p.id)} 
+                                                    className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-xl text-xs font-bold cursor-pointer transition-all"
+                                                >
                                                     Delete
                                                 </button>
                                             </td>
@@ -98,7 +120,7 @@ export default function AdminStores({ products, reports }: { products: any; repo
                                     ))}
                                     {products.data.length === 0 && (
                                         <tr>
-                                            <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+                                            <td colSpan={5} className="p-8 text-center text-sm t-text-muted">
                                                 No listings found.
                                             </td>
                                         </tr>
@@ -107,53 +129,56 @@ export default function AdminStores({ products, reports }: { products: any; repo
                             </table>
                         </div>
                     </div>
+                    <Pagination links={products.links} />
+                    </>
                 )}
 
                 {activeTab === 'reports' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div className="flex flex-col gap-4">
                         {reportsList.map((report: any) => (
-                            <div key={report.id} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
+                            <div key={report.id} className="t-bg-card border t-border rounded-2xl p-5 shadow-sm space-y-3">
+                                <div className="flex justify-between items-start flex-wrap gap-2.5">
                                     <div>
-                                        <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f87171' }}>
+                                        <span className="text-[11px] font-black uppercase tracking-wider text-rose-400">
                                             {report.reason}
                                         </span>
-                                        <h4 style={{ fontSize: '16px', fontWeight: 800, margin: '2px 0 0', color: 'white' }}>
+                                        <h4 className="text-base font-black t-text-primary m-0 mt-0.5">
                                             {report.product ? `Item: ${report.product.name}` : 'General Store Report'}
                                         </h4>
-                                        <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', marginTop: '2px' }}>
-                                            Seller: <strong style={{ color: 'white' }}>{report.seller?.name}</strong> (@{report.seller?.username})
+                                        <div className="text-xs t-text-muted mt-0.5">
+                                            Seller: <strong className="t-text-primary">{report.seller?.name}</strong> (@{report.seller?.username})
                                         </div>
                                     </div>
-                                    <span style={{
-                                        background: report.status === 'resolved' ? 'rgba(16,185,129,0.15)' : report.status === 'reviewed' ? 'rgba(59,130,246,0.15)' : 'rgba(245,158,11,0.15)',
-                                        color: report.status === 'resolved' ? '#10b981' : report.status === 'reviewed' ? '#60a5fa' : '#f59e0b',
-                                        border: `1px solid ${report.status === 'resolved' ? 'rgba(16,185,129,0.3)' : report.status === 'reviewed' ? 'rgba(59,130,246,0.3)' : 'rgba(245,158,11,0.3)'}`,
-                                        padding: '4px 12px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase'
-                                    }}>
+                                    <span className={`px-3 py-1 rounded-full text-[11px] font-extrabold uppercase border ${
+                                        report.status === 'resolved' 
+                                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' 
+                                            : report.status === 'reviewed' 
+                                                ? 'bg-blue-500/15 text-blue-400 border-blue-500/30' 
+                                                : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                    }`}>
                                         {report.status}
                                     </span>
                                 </div>
 
-                                <p style={{ background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px', padding: '14px', fontSize: '13px', color: 'rgba(255,255,255,0.8)', margin: 0, lineHeight: 1.6 }}>
+                                <p className="t-bg-surface border t-border rounded-xl p-3.5 text-xs t-text-secondary m-0 leading-relaxed">
                                     "{report.details}"
                                 </p>
 
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '12px', flexWrap: 'wrap', gap: '10px' }}>
-                                    <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)' }}>
-                                        Reported by <strong style={{ color: 'white' }}>{report.reporter_name}</strong> ({report.reporter_email})
+                                <div className="flex justify-between items-center border-t t-border pt-3 flex-wrap gap-2.5">
+                                    <div className="text-xs t-text-muted">
+                                        Reported by <strong className="t-text-primary">{report.reporter_name}</strong> ({report.reporter_email})
                                     </div>
-                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                    <div className="flex gap-2">
                                         <a
                                             href={`mailto:${report.reporter_email}?subject=ArhiLikha Support: Regarding store report #${report.id}`}
-                                            style={{ background: 'rgba(255,255,255,0.08)', color: 'white', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                            className="px-3 py-1.5 t-bg-surface hover:t-bg-subtle t-text-primary border t-border rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
                                         >
                                             ✉️ Email Reporter
                                         </a>
                                         {report.status !== 'resolved' && (
                                             <button
                                                 onClick={() => handleUpdateReportStatus(report.id, 'resolved')}
-                                                style={{ background: 'linear-gradient(135deg, #10b981, #059669)', color: 'white', border: 'none', padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                                                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold cursor-pointer transition-all shadow-sm"
                                             >
                                                 ✓ Mark Resolved
                                             </button>
@@ -164,7 +189,7 @@ export default function AdminStores({ products, reports }: { products: any; repo
                         ))}
 
                         {reportsList.length === 0 && (
-                            <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)', background: 'rgba(255,255,255,0.02)', borderRadius: '16px' }}>
+                            <div className="p-10 text-center t-text-muted t-bg-card border t-border rounded-2xl">
                                 No customer issue reports submitted yet.
                             </div>
                         )}

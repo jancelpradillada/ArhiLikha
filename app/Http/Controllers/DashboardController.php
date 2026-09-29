@@ -23,9 +23,15 @@ class DashboardController extends Controller
             return redirect()->route('admin.dashboard');
         }
 
-        $leadsCount   = 0;
-        $networkCount = $user->connections()->count();
-        $recentLeads  = [];
+        $leadsCount         = 0;
+        $inboundFollowers   = $user->connectedBy()->count();
+        $outboundFollowing  = $user->connections()->count();
+        $uniqueContactIds   = \App\Models\Connection::where('user_id', $user->id)
+            ->pluck('connected_user_id')
+            ->concat(\App\Models\Connection::where('connected_user_id', $user->id)->pluck('user_id'))
+            ->unique();
+        $networkCount       = $uniqueContactIds->count();
+        $recentLeads        = [];
 
         $ordersCount  = 0;
         $recentOrders = [];
@@ -34,47 +40,83 @@ class DashboardController extends Controller
 
         // Basic Analytics metrics for all users
         $startDate = \Illuminate\Support\Carbon::now()->subDays(29)->startOfDay();
-        $hits      = $user->profileHits()->where('created_at', '>=', $startDate)->get();
-        $views     = $hits->where('action_type', 'view');
-        $downloads = $hits->where('action_type', 'vcard_download');
+        $hitCounts = $user->profileHits()
+            ->where('created_at', '>=', $startDate)
+            ->selectRaw('action_type, COUNT(*) as count')
+            ->groupBy('action_type')
+            ->pluck('count', 'action_type');
+
+        $viewsCount     = (int) $hitCounts->get('view', 0);
+        $downloadsCount = (int) $hitCounts->get('vcard_download', 0);
 
         $metrics = [
-            'total_views'     => $views->count(),
-            'total_downloads' => $downloads->count(),
-            'conversion_rate' => $views->count() > 0
-                ? round(($downloads->count() / $views->count()) * 100, 1)
+            'total_views'     => $viewsCount,
+            'total_downloads' => $downloadsCount,
+            'conversion_rate' => $viewsCount > 0
+                ? round(($downloadsCount / $viewsCount) * 100, 1)
                 : 0,
         ];
 
-        if ($user->isBusiness()) {
-            // Resolve seller IDs (parent owns the products/orders)
-            $owner   = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
-            $userIds = $owner->isParent()
-                ? $owner->subAccounts()->pluck('id')->push($owner->id)->toArray()
-                : [$owner->id];
+        // Resolve seller IDs (parent owns the products/orders for teams, user owns them otherwise)
+        $owner     = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
+        $sellerIds = $owner->isParent()
+            ? $owner->subAccounts()->pluck('id')->push($owner->id)->toArray()
+            : [$owner->id];
 
-            // Leads
-            $leadsCount  = Lead::whereIn('business_user_id', $userIds)->count();
-            $recentLeads = Lead::whereIn('business_user_id', $userIds)
+        // Store Orders (accessible to any user who receives store purchases)
+        $ordersCount  = Order::whereIn('seller_user_id', $sellerIds)->count();
+        $recentOrders = Order::whereIn('seller_user_id', $sellerIds)
+            ->latest()
+            ->take(5)
+            ->get(['id', 'customer_name', 'total', 'payment_status', 'created_at']);
+
+        // Quote Requests (accessible to any user who receives service quotes)
+        $quotesCount  = QuoteRequest::whereIn('seller_user_id', $sellerIds)->count();
+        $recentQuotes = QuoteRequest::whereIn('seller_user_id', $sellerIds)
+            ->with('product:id,name')
+            ->latest()
+            ->take(5)
+            ->get(['id', 'product_id', 'customer_name', 'status', 'created_at']);
+
+        if ($user->isBusiness()) {
+            // Leads (exclusive to Business accounts)
+            $leadsCount  = Lead::whereIn('business_user_id', $sellerIds)->count();
+            $recentLeads = Lead::whereIn('business_user_id', $sellerIds)
                 ->with('businessUser:id,name')
                 ->latest()
                 ->take(5)
                 ->get();
+        }
 
-            // Store Orders
-            $ordersCount  = Order::whereIn('seller_user_id', $userIds)->count();
-            $recentOrders = Order::whereIn('seller_user_id', $userIds)
-                ->latest()
-                ->take(5)
-                ->get(['id', 'customer_name', 'total', 'payment_status', 'created_at']);
+        // Recent Inbound Connections (people who saved/connected with this user)
+        $recentConnections = \App\Models\Connection::where('connected_user_id', $user->id)
+            ->with(['user' => function ($q) {
+                $q->select('id', 'name', 'username', 'account_type', 'profile_data');
+            }])
+            ->latest('created_at')
+            ->take(5)
+            ->get()
+            ->map(function ($conn) {
+                $u  = $conn->user;
+                $pd = $u?->profile_data ?? [];
+                return [
+                    'id'           => $conn->id,
+                    'name'         => $u?->name ?? 'User',
+                    'username'     => $u?->username ?? '',
+                    'avatar'       => $pd['avatar'] ?? null,
+                    'account_type' => $u?->account_type ?? 'personal',
+                    'created_at'   => $conn->created_at?->diffForHumans(),
+                ];
+            });
 
-            // Quote Requests
-            $quotesCount  = QuoteRequest::whereIn('seller_user_id', $userIds)->count();
-            $recentQuotes = QuoteRequest::whereIn('seller_user_id', $userIds)
-                ->with('product:id,name')
-                ->latest()
-                ->take(5)
-                ->get(['id', 'product_id', 'customer_name', 'status', 'created_at']);
+        // Team management overview (for business parent accounts)
+        $teamStats = null;
+        if ($user->isBusiness() && $user->isParent()) {
+            $teamStats = [
+                'total_members'    => $user->subAccounts()->count(),
+                'active_members'   => $user->subAccounts()->where('is_active', true)->count(),
+                'unassigned_cards' => \App\Models\NfcCard::where('business_id', $user->id)->whereNull('user_id')->count(),
+            ];
         }
 
         $latestOrder = \App\Models\CardOrder::where('user_id', $user->id)->latest()->first();
@@ -83,19 +125,27 @@ class DashboardController extends Controller
             'stats' => [
                 'leads_count'          => $leadsCount,
                 'network_count'        => $networkCount,
+                'followers_count'      => $inboundFollowers,
+                'following_count'      => $outboundFollowing,
+                'total_views'          => $metrics['total_views'],
+                'total_downloads'      => $metrics['total_downloads'],
+                'conversion_rate'      => $metrics['conversion_rate'],
                 'nfc_active'           => $user->nfc_active,
                 'has_system_access'    => $user->hasSystemAccess(),
                 'account_type'         => $user->account_type,
                 'orders_count'         => $ordersCount,
                 'quotes_count'         => $quotesCount,
             ],
-            'profile_data'      => $user->profile_data ?? [],
-            'payment_details'   => $user->payment_details ?? [],
-            'latest_order'      => $latestOrder,
-            'recent_leads'      => $recentLeads,
-            'recent_orders'     => $recentOrders,
-            'recent_quotes'     => $recentQuotes,
-            'analytics_metrics' => $metrics,
+            'profile_data'        => $user->profile_data ?? [],
+            'payment_details'     => $user->payment_details ?? [],
+            'public_url'          => url('/p/' . $user->username),
+            'latest_order'        => $latestOrder,
+            'recent_leads'        => $recentLeads,
+            'recent_orders'       => $recentOrders,
+            'recent_quotes'       => $recentQuotes,
+            'recent_connections'  => $recentConnections,
+            'team_stats'          => $teamStats,
+            'analytics_metrics'   => $metrics,
         ]);
     }
 }

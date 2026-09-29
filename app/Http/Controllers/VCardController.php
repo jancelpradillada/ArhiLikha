@@ -32,30 +32,32 @@ class VCardController extends Controller
             $lastName  = $parts[1];
         }
 
+        $escape = fn($val) => str_replace(["\r\n", "\r", "\n"], '\n', trim((string)$val));
+
         $vcard = "BEGIN:VCARD\r\n";
         $vcard .= "VERSION:3.0\r\n";
-        $vcard .= "N:{$lastName};{$firstName};;;\r\n";
-        $vcard .= "FN:{$user->name}\r\n";
+        $vcard .= "N:{$escape($lastName)};{$escape($firstName)};;;\r\n";
+        $vcard .= "FN:{$escape($user->name)}\r\n";
 
         if (!empty($data['tagline'])) {
-            $vcard .= "TITLE:{$data['tagline']}\r\n";
+            $vcard .= "TITLE:{$escape($data['tagline'])}\r\n";
         }
         
-        $email = $data['email'] ?? $user->email;
+        $email = $escape($data['email'] ?? $user->email);
         $vcard .= "EMAIL;TYPE=INTERNET:{$email}\r\n";
 
         if (!empty($data['phone'])) {
-            $vcard .= "TEL;TYPE=CELL:{$data['phone']}\r\n";
+            $vcard .= "TEL;TYPE=CELL:{$escape($data['phone'])}\r\n";
         }
         if (!empty($data['company'])) {
-            $vcard .= "ORG:{$data['company']}\r\n";
+            $vcard .= "ORG:{$escape($data['company'])}\r\n";
         }
         if (!empty($data['address'])) {
-            $vcard .= "ADR;TYPE=WORK:;;{$data['address']};;;;\r\n";
+            $vcard .= "ADR;TYPE=WORK:;;{$escape($data['address'])};;;;\r\n";
         }
 
         if (!empty($data['website'])) {
-            $vcard .= "URL:{$data['website']}\r\n";
+            $vcard .= "URL:{$escape($data['website'])}\r\n";
         }
 
         $vcard .= "END:VCARD\r\n";

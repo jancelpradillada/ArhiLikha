@@ -20,4 +20,9 @@ class CardOrder extends Model
     {
         return $this->belongsTo(NfcDesign::class);
     }
+
+    public function business()
+    {
+        return $this->belongsTo(User::class, 'business_id');
+    }
 }

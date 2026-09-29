@@ -49,6 +49,21 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user,
             ],
             'unread_messages_count' => $unreadMessagesCount,
+            'flash' => [
+                'success'             => fn () => $request->session()->get('success'),
+                'error'               => fn () => $request->session()->get('error'),
+                'message'             => fn () => $request->session()->get('message'),
+                'status'              => fn () => $request->session()->get('status'),
+                'onboarding_complete' => fn () => $request->session()->get('onboarding_complete'),
+                'activation_success'  => fn () => $request->session()->get('activation_success'),
+            ],
+            'platform_settings' => [
+                'platform_name'    => fn () => \App\Models\Setting::get('platform_name', 'ArhiLikha'),
+                'platform_tagline' => fn () => \App\Models\Setting::get('platform_tagline', 'Smart NFC Digital Identity & Portfolios'),
+                'currency_symbol'  => fn () => \App\Models\Setting::get('currency_symbol', '₱'),
+                'support_email'    => fn () => \App\Models\Setting::get('support_email', 'support@arhilikhaph.com'),
+                'store_enabled'    => fn () => \App\Models\Setting::get('store_enabled', 'true') === 'true',
+            ],
         ];
     }
 }

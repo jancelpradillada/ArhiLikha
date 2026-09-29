@@ -12,6 +12,7 @@ class NfcCard extends Model
     protected $fillable = [
         'activation_code',
         'user_id',
+        'business_id',
         'status',
         'card_label',
         'activated_at',
@@ -24,6 +25,11 @@ class NfcCard extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function business()
+    {
+        return $this->belongsTo(User::class, 'business_id');
     }
 
     /**

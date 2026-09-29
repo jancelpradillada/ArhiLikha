@@ -12,6 +12,7 @@ class Order extends Model
 
     protected $fillable = [
         'seller_user_id',
+        'buyer_user_id',
         'token',
         'customer_name',
         'customer_email',
@@ -49,6 +50,11 @@ class Order extends Model
     public function seller()
     {
         return $this->belongsTo(User::class, 'seller_user_id');
+    }
+
+    public function buyer()
+    {
+        return $this->belongsTo(User::class, 'buyer_user_id');
     }
 
     public function items()

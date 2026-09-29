@@ -62,6 +62,13 @@ class CardActivationController extends Controller
 
             $user = $request->user();
 
+            // If the card is assigned to a specific business pool, only members or the owner can activate it
+            if ($card->business_id && $user->id !== $card->business_id && $user->parent_id !== $card->business_id) {
+                return back()->withErrors([
+                    'code' => 'This card belongs to an organization inventory. Please log in with your assigned team account to activate.',
+                ]);
+            }
+
             $card->update([
                 'user_id'      => $user->id,
                 'status'       => 'active',

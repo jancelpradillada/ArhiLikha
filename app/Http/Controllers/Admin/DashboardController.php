@@ -51,9 +51,10 @@ class DashboardController extends Controller
         $leadsTotal       = Lead::count();
         $connectionsTotal = Connection::count();
         $portfoliosCount  = Portfolio::count();
-        $productsCount    = Product::count();
-        $pendingReports   = StoreReport::where('status', 'pending')->count();
-        $totalReports     = StoreReport::count();
+        $isStoreEnabled   = \App\Models\Setting::get('store_enabled', 'true') !== 'false';
+        $productsCount    = $isStoreEnabled ? Product::count() : 0;
+        $pendingReports   = $isStoreEnabled ? StoreReport::where('status', 'pending')->count() : 0;
+        $totalReports     = $isStoreEnabled ? StoreReport::count() : 0;
 
         // ── Recent Activity ────────────────────────────────────────────────────
         $recentOrders = CardOrder::with('user')
@@ -86,29 +87,36 @@ class DashboardController extends Controller
                 'created_at'   => $u->created_at->diffForHumans(),
             ]);
 
+        // ── Commercial & Health Metrics ─────────────────────────────────────
+        $aov                = $ordersPaid > 0 ? round($cardOrderRevenue / $ordersPaid, 2) : 0;
+        $nfcPenetrationRate = $totalUsers > 0 ? round(($nfcActiveUsers / $totalUsers) * 100, 1) : 0;
+        $conversionRate     = $profileViews > 0 ? round(($vcardDownloads / $profileViews) * 100, 1) : 0;
+
         return Inertia::render('Admin/Dashboard', [
             'stats' => [
-                'total_users'       => $totalUsers,
-                'personal_users'    => $personalUsers,
-                'business_users'    => $businessUsers,
-                'new_users_30d'     => $newUsers30d,
-                'nfc_active'        => $nfcActiveUsers,
-                'orders_total'      => $ordersTotal,
-                'orders_paid'       => $ordersPaid,
-                'orders_pending'    => $ordersPending,
-                'orders_processing' => $ordersProcessing,
-                'orders_shipped'    => $ordersShipped,
-                'orders_completed'  => $ordersCompleted,
-                'new_orders_30d'    => $newOrders30d,
-                'profile_views'     => $profileViews,
-                'profile_views_30d' => $profileViews30d,
-                'vcard_downloads'   => $vcardDownloads,
-                'leads'             => $leadsTotal,
-                'connections'       => $connectionsTotal,
-                'portfolios'        => $portfoliosCount,
-                'products'          => $productsCount,
-                'pending_reports'   => $pendingReports,
-                'total_reports'     => $totalReports,
+                'total_users'          => $totalUsers,
+                'personal_users'       => $personalUsers,
+                'business_users'       => $businessUsers,
+                'new_users_30d'        => $newUsers30d,
+                'nfc_active'           => $nfcActiveUsers,
+                'nfc_penetration_rate' => $nfcPenetrationRate,
+                'orders_total'         => $ordersTotal,
+                'orders_paid'          => $ordersPaid,
+                'orders_pending'       => $ordersPending,
+                'orders_processing'    => $ordersProcessing,
+                'orders_shipped'       => $ordersShipped,
+                'orders_completed'     => $ordersCompleted,
+                'new_orders_30d'       => $newOrders30d,
+                'profile_views'        => $profileViews,
+                'profile_views_30d'    => $profileViews30d,
+                'vcard_downloads'      => $vcardDownloads,
+                'conversion_rate'      => $conversionRate,
+                'leads'                => $leadsTotal,
+                'connections'          => $connectionsTotal,
+                'portfolios'           => $portfoliosCount,
+                'products'             => $productsCount,
+                'pending_reports'      => $pendingReports,
+                'total_reports'        => $totalReports,
                 // legacy key kept for any old reference
                 'active_subscriptions' => $ordersPaid,
                 'total_products'       => $productsCount,
@@ -117,6 +125,7 @@ class DashboardController extends Controller
                 'card_order_revenue'    => $cardOrderRevenue,
                 'card_order_revenue_30d'=> $cardOrderRevenue30d,
                 'total_revenue'         => $cardOrderRevenue,
+                'aov'                   => $aov,
                 // legacy key
                 'subscription_revenue'  => 0,
             ],

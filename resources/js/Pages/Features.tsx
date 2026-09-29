@@ -38,31 +38,30 @@ export default function Features({ features }: FeaturesProps) {
 
             {/* ── PAGE HERO ─────────────────────────────────────────────── */}
             <section className="relative pt-28 sm:pt-40 pb-20 sm:pb-24 px-6 overflow-hidden">
-                <div className="absolute top-1/3 left-1/4 w-96 h-96 bg-violet-600/15 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute bottom-0 right-1/4 w-72 h-72 bg-pink-600/10 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-b from-[#7C3AED]/20 to-transparent rounded-full blur-[100px] pointer-events-none" />
 
                 <div className="max-w-4xl mx-auto text-center relative">
-                    <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-2 text-xs sm:text-sm text-violet-300 mb-6 sm:mb-8 fade-up">
-                        <span className="w-2 h-2 rounded-full bg-violet-400 animate-pulse" />
+                    <div className="inline-flex items-center gap-2 bg-[#151518] border border-[#2A2A2F] rounded-full px-4 py-2 text-xs sm:text-sm text-[#D4AF5A] mb-6 sm:mb-8 fade-up shadow-lg">
+                        <span className="w-2 h-2 rounded-full bg-[#34D399] animate-pulse" />
                         Everything you need to stand out
                     </div>
-                    <h1 className="text-4xl sm:text-5xl lg:text-7xl font-black leading-tight sm:leading-none mb-6 fade-up stagger-1">
+                    <h1 className="text-4xl sm:text-5xl lg:text-7xl font-black leading-tight sm:leading-none mb-6 fade-up stagger-1 text-[#F8F7F2]">
                         Features built for<br />
                         <span className="gradient-text">modern professionals</span>
                     </h1>
-                    <p className="text-base sm:text-xl text-white/55 leading-relaxed max-w-2xl mx-auto mb-8 sm:mb-10 fade-up stagger-2">
+                    <p className="text-base sm:text-xl text-[#B5B1A8] leading-relaxed max-w-2xl mx-auto mb-8 sm:mb-10 fade-up stagger-2">
                         Every feature in ArhiLikha is intentionally designed to make your first impression unforgettable — and every follow-up interaction count.
                     </p>
                     <div className="flex flex-wrap justify-center gap-4 fade-up stagger-3">
                         <Link
                             href={getCardLink}
-                            className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white px-8 py-4 rounded-2xl font-bold text-lg transition-all shadow-2xl shadow-violet-500/30 hover:shadow-violet-500/50 hover:-translate-y-1"
+                            className="bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] px-8 py-4 rounded-xl font-bold text-lg transition-all shadow-[0_8px_25px_rgba(212,175,90,0.20)] hover:shadow-[0_12px_30px_rgba(212,175,90,0.30)] hover:-translate-y-1 text-center cursor-pointer"
                         >
                             Get Your Card →
                         </Link>
                         <Link
                             href="/pricing"
-                            className="glass hover:glass-strong text-white px-8 py-4 rounded-2xl font-semibold text-lg transition-all hover:-translate-y-1"
+                            className="bg-transparent border border-[#3A3A40] hover:border-[rgba(212,175,90,0.50)] text-[#F8F7F2] hover:text-[#F4D58D] px-8 py-4 rounded-xl font-semibold text-lg transition-all hover:-translate-y-1 text-center"
                         >
                             View Pricing
                         </Link>
@@ -78,12 +77,11 @@ export default function Features({ features }: FeaturesProps) {
                             {features.map((f, i) => (
                                 <div
                                     key={f.id}
-                                    className={`glass rounded-3xl p-8 card-hover stagger-${Math.min(i + 1, 6)} fade-up flex flex-col`}
-                                    style={{ boxShadow: '0 0 0 1px rgba(255,255,255,0.06), inset 0 1px 0 rgba(255,255,255,0.08)' }}
+                                    className={`bg-[#1B1B1F] border border-[#2A2A2F] rounded-3xl p-8 card-hover stagger-${Math.min(i + 1, 6)} fade-up flex flex-col`}
                                 >
                                     {/* Icon */}
                                     <div
-                                        className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${f.gradient} flex items-center justify-center text-3xl mb-6 shadow-xl`}
+                                        className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${f.gradient || 'from-[#7C3AED]/20 to-[#5B21B6]/20 border border-[rgba(124,58,237,0.30)]'} flex items-center justify-center text-3xl mb-6 shadow-xl`}
                                         style={f.glow_color ? { boxShadow: `0 8px 24px ${f.glow_color}` } : {}}
                                     >
                                         {f.icon}
@@ -91,14 +89,14 @@ export default function Features({ features }: FeaturesProps) {
 
                                     {/* Title + tagline */}
                                     <div className="mb-3">
-                                        <h2 className="font-black text-xl mb-1">{f.title}</h2>
+                                        <h2 className="font-black text-xl mb-1 text-[#F8F7F2]">{f.title}</h2>
                                         {f.tagline && (
-                                            <div className="text-xs font-semibold text-violet-400 uppercase tracking-widest">{f.tagline}</div>
+                                            <div className="text-xs font-semibold text-[#F4D58D] uppercase tracking-widest">{f.tagline}</div>
                                         )}
                                     </div>
 
                                     {/* Description */}
-                                    <p className="text-white/55 text-sm leading-relaxed mb-6 flex-1">{f.description}</p>
+                                    <p className="text-[#B5B1A8] text-sm leading-relaxed mb-6 flex-1">{f.description}</p>
 
                                     {/* Perks */}
                                     {f.perks && f.perks.length > 0 && (
@@ -121,34 +119,34 @@ export default function Features({ features }: FeaturesProps) {
             {/* ── VS PAPER CARDS ────────────────────────────────────────── */}
             <section className="py-16 px-6">
                 <div className="max-w-3xl mx-auto">
-                    <div className="glass rounded-3xl p-8 md:p-12">
+                    <div className="bg-[#101329] border border-[#282B43] rounded-3xl p-8 md:p-12 shadow-2xl">
                         <div className="text-center mb-10">
-                            <h2 className="text-3xl font-black mb-3">
+                            <h2 className="text-3xl font-black mb-3 text-[#F8F7F2]">
                                 ArhiLikha vs <span className="gradient-text">Paper Cards</span>
                             </h2>
-                            <p className="text-white/50">Why professionals are making the switch.</p>
+                            <p className="text-[#A5A8BA]">Why professionals are making the switch.</p>
                         </div>
                         <div className="grid md:grid-cols-2 gap-6">
                             {/* Paper card column */}
-                            <div className="rounded-2xl p-6" style={{ background: 'rgba(239,68,68,0.06)', border: "1px solid rgba(239,68,68,0.15)" }}>
-                                <div className="text-2xl mb-3"><File className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
+                            <div className="rounded-2xl p-6 bg-[#080A18] border border-red-500/20">
+                                <div className="text-2xl mb-3"><File className="inline-block w-5 h-5 mr-1 align-text-bottom text-red-400" /></div>
                                 <div className="font-bold text-lg mb-4 text-red-300">Paper Business Card</div>
-                                <ul className="space-y-3 text-sm text-white/60">
-                                    {["Gets lost or forgotten', 'Info becomes outdated', 'No analytics or tracking', 'Zero lead capture', 'One-time use only', 'Environmentally wasteful"].map(item => (
+                                <ul className="space-y-3 text-sm text-[#A5A8BA]">
+                                    {['Gets lost or forgotten', 'Info becomes outdated', 'No analytics or tracking', 'Zero lead capture', 'One-time use only', 'Environmentally wasteful'].map(item => (
                                         <li key={item} className="flex items-center gap-2">
-                                            <span className="text-red-400/80">✕</span> {item}
+                                            <span className="text-red-400 font-bold">✕</span> {item}
                                         </li>
                                     ))}
                                 </ul>
                             </div>
                             {/* ArhiLikha column */}
-                            <div className="rounded-2xl p-6" style={{ background: 'rgba(139,92,246,0.08)', border: "1px solid rgba(139,92,246,0.2)" }}>
-                                <div className="text-2xl mb-3"><Heart className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
-                                <div className="font-bold text-lg mb-4 text-violet-300">ArhiLikha NFC Card</div>
-                                <ul className="space-y-3 text-sm text-white/80">
-                                    {["Always on your person', 'Update anytime, instantly', 'Full analytics dashboard', 'Built-in lead capture', 'Unlimited uses forever', 'One card, zero waste"].map(item => (
+                            <div className="rounded-2xl p-6 bg-[#12172F] border border-[#7C3AED]/40 hover:border-[#D4AF6A]/50 transition-all shadow-lg shadow-[#7C3AED]/10">
+                                <div className="text-2xl mb-3"><Heart className="inline-block w-5 h-5 mr-1 align-text-bottom text-[#D4AF6A]" /></div>
+                                <div className="font-bold text-lg mb-4 text-[#F8F7F2]">ArhiLikha NFC Card</div>
+                                <ul className="space-y-3 text-sm text-[#F8F7F2]">
+                                    {['Always on your person', 'Update anytime, instantly', 'Full analytics dashboard', 'Built-in lead capture', 'Unlimited uses forever', 'One card, zero waste'].map(item => (
                                         <li key={item} className="flex items-center gap-2">
-                                            <span className="text-emerald-400">✓</span> {item}
+                                            <span className="text-[#10B981] font-bold">✓</span> {item}
                                         </li>
                                     ))}
                                 </ul>
@@ -189,27 +187,27 @@ export default function Features({ features }: FeaturesProps) {
             <section className="py-20 px-6">
                 <div className="max-w-4xl mx-auto">
                     <div
-                        className="relative rounded-3xl overflow-hidden p-14 text-center"
-                        style={{ background: 'linear-gradient(135deg, #4c1d95, #7c3aed, #be185d)' }}
+                        className="relative rounded-3xl overflow-hidden p-14 text-center border border-[#7C3AED]/40 shadow-2xl"
+                        style={{ background: 'linear-gradient(135deg, #101329 0%, #12172F 50%, #211A45 100%)' }}
                     >
-                        <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 30% 50%, white 0%, transparent 60%)' }} />
+                        <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 30% 50%, #7C3AED 0%, transparent 60%)' }} />
                         <div className="relative">
-                            <h2 className="text-4xl lg:text-5xl font-black mb-4">
+                            <h2 className="text-4xl lg:text-5xl font-black mb-4 text-[#F8F7F2]">
                                 Ready to upgrade your<br />networking game?
                             </h2>
-                            <p className="text-white/70 text-lg mb-8">
+                            <p className="text-[#A5A8BA] text-lg mb-8">
                                 Join 2,800+ professionals who've left paper cards behind forever.
                             </p>
                             <div className="flex flex-wrap justify-center gap-4">
                                 <Link
                                     href={getCardLink}
-                                    className="inline-block bg-white text-violet-700 px-10 py-4 rounded-2xl font-black text-lg hover:bg-violet-50 transition-all hover:-translate-y-1 shadow-2xl"
+                                    className="inline-block bg-gradient-to-r from-[#7C3AED] to-[#9333EA] hover:from-[#6D28D9] hover:to-[#7E22CE] text-white px-10 py-4 rounded-2xl font-bold text-lg transition-all hover:-translate-y-1 shadow-2xl shadow-[#7C3AED]/40"
                                 >
                                     Get Started Free →
                                 </Link>
                                 <Link
                                     href="/pricing"
-                                    className="inline-block glass text-white px-8 py-4 rounded-2xl font-semibold text-lg hover:-translate-y-1 transition-all"
+                                    className="inline-block bg-[#101329] border border-[#282B43] hover:border-[#D4AF6A] text-[#F8F7F2] hover:bg-[#171D3A] px-8 py-4 rounded-2xl font-semibold text-lg hover:-translate-y-1 transition-all"
                                 >
                                     View Pricing
                                 </Link>

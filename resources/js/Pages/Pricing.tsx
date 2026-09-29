@@ -62,8 +62,11 @@ const sanitizeHtml = (htmlStr: string) => {
     return htmlStr
         .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
         .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-        .replace(/on\w+="[^"]*"/gi, '')
-        .replace(/on\w+='[^']*'/gi, '');
+        .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
+        .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '')
+        .replace(/\bon\w+(\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+))/gi, '')
+        .replace(/javascript:/gi, '')
+        .replace(/data:(?!image\/(png|jpe?g|webp|gif))/gi, '');
 };
 
 export default function Pricing({ plans, pageContent = {} }: PricingProps) {
@@ -107,29 +110,29 @@ export default function Pricing({ plans, pageContent = {} }: PricingProps) {
                                     key={p.id}
                                     className={`relative rounded-3xl p-9 bg-gradient-to-br ${p.gradient} border ${p.border_class} card-hover flex flex-col`}
                                     style={p.is_highlighted
-                                        ? { boxShadow: '0 0 60px rgba(139,92,246,0.25), 0 25px 50px rgba(0,0,0,0.4)' }
+                                        ? { boxShadow: '0 0 50px rgba(212,175,106,0.2), 0 25px 50px rgba(0,0,0,0.4)', borderColor: '#D4AF6A' }
                                         : {}
                                     }
                                 >
                                     {p.badge && (
-                                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-violet-500 to-pink-500 text-white text-xs font-bold px-5 py-1.5 rounded-full shadow-lg">
+                                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] text-[#0D0D0F] text-xs font-extrabold px-5 py-1.5 rounded-full shadow-lg border border-[#F4D58D]/60 tracking-wide">
                                             {p.badge}
                                         </div>
                                     )}
 
-                                    <div className="mb-2 text-white/55 text-sm font-semibold tracking-widest uppercase">{p.tier}</div>
+                                    <div className="mb-2 text-[#B5B1A8] text-sm font-semibold tracking-widest uppercase">{p.tier}</div>
 
                                     <div className="flex items-end gap-2 mb-2">
-                                        <span className="text-6xl font-black">{p.price}</span>
-                                        {p.period && <span className="mb-3 text-xs font-bold px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{p.period.trim()}</span>}
+                                        <span className="text-6xl font-black text-[#F8F7F2]">{p.price}</span>
+                                        {p.period && <span className="mb-3 text-xs font-bold px-2 py-1 rounded-full bg-[#34D399]/20 text-[#34D399] border border-[#34D399]/30">{p.period.trim()}</span>}
                                     </div>
 
-                                    {p.tagline && <div className="text-white/50 text-sm mb-8">{p.tagline}</div>}
+                                    {p.tagline && <div className="text-[#B5B1A8] text-sm mb-8">{p.tagline}</div>}
 
                                     <ul className="space-y-3 mb-10 flex-1">
                                         {(p.card_features ?? []).map((f: string) => (
-                                            <li key={f} className="text-sm text-white/85 flex items-start gap-2.5">
-                                                <span className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 text-xs flex-shrink-0 mt-0.5">✓</span>
+                                            <li key={f} className="text-sm text-[#F8F7F2] flex items-start gap-2.5">
+                                                <span className="w-5 h-5 rounded-full bg-[#34D399]/20 flex items-center justify-center text-[#34D399] text-xs flex-shrink-0 mt-0.5">✓</span>
                                                 {f}
                                             </li>
                                         ))}
@@ -137,7 +140,7 @@ export default function Pricing({ plans, pageContent = {} }: PricingProps) {
 
                                     <Link
                                         href={getCardLink}
-                                        className={`block text-center py-4 rounded-xl font-semibold transition-all text-base ${p.cta_style}`}
+                                        className={`block text-center py-4 rounded-xl font-bold transition-all text-base ${p.cta_style || 'bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] shadow-[0_8px_25px_rgba(212,175,90,0.20)]'}`}
                                     >
                                         {p.cta_label} →
                                     </Link>
@@ -153,21 +156,21 @@ export default function Pricing({ plans, pageContent = {} }: PricingProps) {
                 <section className="py-20 px-6">
                     <div className="max-w-4xl mx-auto">
                         <div className="text-center mb-12">
-                            <h2 className="text-3xl font-black mb-3">
+                            <h2 className="text-3xl font-black mb-3 text-[#F8F7F2]">
                                 Full <span className="gradient-text">feature comparison</span>
                             </h2>
-                            <p className="text-white/50">See exactly what"s included in each plan.</p>
+                            <p className="text-[#B5B1A8]">See exactly what's included in each plan.</p>
                         </div>
 
-                        <div className="glass rounded-3xl overflow-hidden">
+                        <div className="bg-[#1B1B1F] border border-[#2A2A2F] rounded-3xl overflow-hidden">
                             <table className="w-full">
                                 <thead>
-                                    <tr style={{ background: 'rgba(255,255,255,0.04)' }}>
-                                        <th className="text-left px-6 py-4 text-white/60 text-sm font-semibold">Feature</th>
+                                    <tr style={{ background: '#151518' }}>
+                                        <th className="text-left px-6 py-4 text-[#B5B1A8] text-sm font-semibold">Feature</th>
                                         {plans.map(p => (
-                                            <th key={p.id} className="text-center px-6 py-4 text-white/80 text-sm font-bold">
+                                            <th key={p.id} className="text-center px-6 py-4 text-[#F8F7F2] text-sm font-bold">
                                                 {p.tier}<br />
-                                                <span className="text-violet-300 font-black">{p.price}</span>
+                                                <span className="text-[#F4D58D] font-black">{p.price}</span>
                                             </th>
                                         ))}
                                     </tr>
@@ -176,10 +179,10 @@ export default function Pricing({ plans, pageContent = {} }: PricingProps) {
                                     {compareRows.map((row, i) => (
                                         <tr
                                             key={row.name}
-                                            className="compare-row border-t border-white/5 transition-colors"
+                                            className="compare-row border-t border-[#2A2A2F] transition-colors"
                                             style={i % 2 !== 0 ? { background: 'rgba(255,255,255,0.015)' } : {}}
                                         >
-                                            <td className="px-6 py-4 text-sm text-white/70">{row.name}</td>
+                                            <td className="px-6 py-4 text-sm text-[#B5B1A8]">{row.name}</td>
                                             {row.values.map((val, pi) => (
                                                 <td key={pi} className="px-6 py-4 text-center">
                                                     <CellValue val={val} />
@@ -198,23 +201,23 @@ export default function Pricing({ plans, pageContent = {} }: PricingProps) {
             <section className="py-16 px-6">
                 <div className="max-w-3xl mx-auto">
                     <div className="text-center mb-12">
-                        <h2 className="text-3xl font-black mb-3">
+                        <h2 className="text-3xl font-black mb-3 text-[#F8F7F2]">
                             Frequently asked <span className="gradient-text">questions</span>
                         </h2>
                     </div>
                     <div className="space-y-3">
                         {displayFaqs.map((faq: any, i: number) => (
-                            <div key={i} className="glass rounded-2xl overflow-hidden">
+                            <div key={i} className="bg-[#1B1B1F] border border-[#2A2A2F] rounded-2xl overflow-hidden">
                                 <button
                                     id={`faq-${i}`}
-                                    className="w-full text-left px-6 py-5 flex items-center justify-between gap-4 hover:bg-white/5 transition-colors"
+                                    className="w-full text-left px-6 py-5 flex items-center justify-between gap-4 hover:bg-white/5 transition-colors cursor-pointer"
                                     onClick={() => setOpenFaq(openFaq === i ? null : i)}
                                 >
-                                    <span className="font-semibold text-white/90">{faq.q}</span>
-                                    <span className={`text-violet-400 text-lg transition-transform flex-shrink-0 ${openFaq === i ? 'rotate-45' : ''}`}>+</span>
+                                    <span className="font-semibold text-[#F8F7F2]">{faq.q}</span>
+                                    <span className={`text-[#D4AF5A] text-lg transition-transform flex-shrink-0 ${openFaq === i ? 'rotate-45' : ''}`}>+</span>
                                 </button>
                                 {openFaq === i && (
-                                    <div className="px-6 pb-5 text-white/55 text-sm leading-relaxed border-t border-white/5">
+                                    <div className="px-6 pb-5 text-[#B5B1A8] text-sm leading-relaxed border-t border-[#2A2A2F]">
                                         <div className="pt-4">{faq.a}</div>
                                     </div>
                                 )}

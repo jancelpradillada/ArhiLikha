@@ -6,6 +6,8 @@ export interface User {
     email_verified_at?: string;
     system_role: 'user' | 'staff' | 'admin';
     account_type: 'personal' | 'business';
+    parent_id?: number | null;
+    profile_data?: ProfileData;
     nfc_active: boolean;
 }
 
@@ -14,6 +16,13 @@ export type PageProps<
 > = T & {
     auth: {
         user: User;
+    };
+    platform_settings?: {
+        platform_name?: string;
+        platform_tagline?: string;
+        currency_symbol?: string;
+        support_email?: string;
+        store_enabled?: boolean;
     };
 };
 
@@ -67,6 +76,7 @@ export interface ProfileData {
     cover_photo?: string;
     job_title?: string;
     department?: string;
+    industry?: string;
     tagline?: string;
     bio?: string;
     location?: string;
@@ -78,9 +88,11 @@ export interface ProfileData {
         url: string;
     }[];
     calendly_url?: string;
+    google_meet_link?: string;
     seo_private?: boolean;
     address?: string;
     business_hours?: string;
+    physical_card_photo?: string;
 }
 
 export interface PaymentMethod {
@@ -101,6 +113,9 @@ export interface PublicProfile {
     payment_details: PaymentMethod[];
     has_system_access: boolean;
     is_connected: boolean;
+    follows_you?: boolean;
+    is_mutual?: boolean;
+    followers_count?: number;
     nfc_active: boolean;
     products?: any[];
     team_members?: { name: string; username: string; avatar: string | null }[];

@@ -156,6 +156,6 @@ class QuoteRequestController extends Controller
 
         $quoteRequest->update(['status' => 'closed']);
 
-        return redirect()->route('dashboard.orders.index')->with('success', 'Quote converted to order successfully. You can now issue an invoice.');
+        return redirect()->route('dashboard.orders.index')->with('success', "Quote converted to Order #{$order->id} (₱" . number_format($order->total, 2) . ") successfully! You can now review it and issue an invoice.");
     }
 }

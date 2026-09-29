@@ -2,7 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, CheckCircle, Lock, Mail, Star, FileText, Clipboard, Package, Ruler } from 'lucide-react';
+import { Clock, CheckCircle, Lock, Mail, Star, FileText, Clipboard, Package, Ruler, Search } from 'lucide-react';
 
 interface QuoteRequest {
     id: number;
@@ -196,8 +196,32 @@ function QuoteDetailModal({ quote, onClose }: { quote: QuoteRequest; onClose: ()
 
 export default function Quotes({ quotes }: QuotesProps) {
     const [selected, setSelected] = useState<QuoteRequest | null>(null);
+    const [statusFilter, setStatusFilter] = useState<'pending_ongoing' | 'all' | 'pending' | 'responded' | 'closed'>('pending_ongoing');
+    const [search, setSearch] = useState('');
 
     const formatDate = (d: string) => new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+
+    const filteredQuotes = (quotes.data || []).filter((q) => {
+        const query = search.toLowerCase().trim();
+        const matchesSearch = !query ||
+            (q.customer_name && q.customer_name.toLowerCase().includes(query)) ||
+            (q.customer_email && q.customer_email.toLowerCase().includes(query)) ||
+            (q.customer_phone && q.customer_phone.toLowerCase().includes(query)) ||
+            (q.requirements && q.requirements.toLowerCase().includes(query)) ||
+            (q.product?.name && q.product.name.toLowerCase().includes(query));
+
+        if (!matchesSearch) return false;
+        if (statusFilter === 'pending_ongoing') return q.status === 'pending' || q.status === 'responded';
+        if (statusFilter === 'pending') return q.status === 'pending';
+        if (statusFilter === 'responded') return q.status === 'responded';
+        if (statusFilter === 'closed') return q.status === 'closed';
+        return true;
+    });
+
+    const countPendingOngoing = (quotes.data || []).filter((q) => q.status === 'pending' || q.status === 'responded').length;
+    const countPending = (quotes.data || []).filter((q) => q.status === 'pending').length;
+    const countResponded = (quotes.data || []).filter((q) => q.status === 'responded').length;
+    const countClosed = (quotes.data || []).filter((q) => q.status === 'closed').length;
 
     return (
         <DashboardLayout title="Quote Requests">
@@ -209,14 +233,118 @@ export default function Quotes({ quotes }: QuotesProps) {
 
             <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '16px 12px' }}>
                 {/* Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
                     <div>
                         <h1 style={{ fontSize: '28px', fontWeight: 800, margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <FileText className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Quote Requests
                         </h1>
-                        <p style={{ margin: 0, color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>
+                        <p style={{ margin: '0 0 16px 0', color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>
                             {quotes.total} total request{quotes.total !== 1 ? 's' : ''} from customers
                         </p>
+
+                        {/* Filter Tabs */}
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                                onClick={() => setStatusFilter('pending_ongoing')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'pending_ongoing' ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'pending_ongoing' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'pending_ongoing' ? '#fcd34d' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                Pending / Ongoing ({countPendingOngoing})
+                            </button>
+                            <button
+                                onClick={() => setStatusFilter('all')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'all' ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'all' ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'all' ? '#93c5fd' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                All ({quotes.data.length})
+                            </button>
+                            <button
+                                onClick={() => setStatusFilter('pending')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'pending' ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'pending' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'pending' ? '#fbbf24' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                Pending ({countPending})
+                            </button>
+                            <button
+                                onClick={() => setStatusFilter('responded')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'responded' ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'responded' ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'responded' ? '#34d399' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                Responded ({countResponded})
+                            </button>
+                            <button
+                                onClick={() => setStatusFilter('closed')}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    border: statusFilter === 'closed' ? '1px solid #64748b' : '1px solid rgba(255,255,255,0.1)',
+                                    background: statusFilter === 'closed' ? 'rgba(100,116,139,0.15)' : 'rgba(255,255,255,0.03)',
+                                    color: statusFilter === 'closed' ? '#94a3b8' : 'rgba(255,255,255,0.6)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                Closed ({countClosed})
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style={{ position: 'relative', width: '280px' }}>
+                        <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', width: '15px', height: '15px', color: 'rgba(255,255,255,0.4)' }} />
+                        <input
+                            type="text"
+                            placeholder="Search customer, product..."
+                            value={search}
+                            onChange={e => setSearch(e.target.value)}
+                            style={{
+                                width: '100%',
+                                padding: '8px 12px 8px 34px',
+                                background: 'rgba(255,255,255,0.04)',
+                                border: '1px solid rgba(255,255,255,0.1)',
+                                borderRadius: '10px',
+                                color: 'white',
+                                fontSize: '13px',
+                                outline: 'none',
+                            }}
+                        />
                     </div>
                 </div>
 
@@ -228,9 +356,13 @@ export default function Quotes({ quotes }: QuotesProps) {
                             When customers request a quote for your variable-priced items, they'll appear here.
                         </p>
                     </div>
+                ) : filteredQuotes.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '48px 20px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '24px', color: 'rgba(255,255,255,0.5)' }}>
+                        No quote requests match your search or the selected status filter.
+                    </div>
                 ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {quotes.data.map(q => {
+                        {filteredQuotes.map(q => {
                             const colors = STATUS_COLORS[q.status];
                             return (
                                 <motion.div key={q.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}

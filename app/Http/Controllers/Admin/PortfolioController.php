@@ -81,6 +81,8 @@ class PortfolioController extends Controller
             ? Str::slug($validated['slug'])
             : Str::slug($validated['name']);
 
+        $validated['is_published'] = $request->has('is_published') ? (bool) $request->input('is_published') : true;
+
         PortfolioTemplate::create($validated);
 
         return redirect()->back()->with('success', 'Template created successfully.');
@@ -109,6 +111,16 @@ class PortfolioController extends Controller
         $template->update($validated);
 
         return redirect()->back()->with('success', 'Template updated successfully.');
+    }
+
+    public function togglePublish(PortfolioTemplate $template)
+    {
+        $template->update(['is_published' => !$template->is_published]);
+
+        return redirect()->back()->with('success', $template->is_published
+            ? "'{$template->name}' is now published and available to users."
+            : "'{$template->name}' was unpublished and moved to drafts."
+        );
     }
 
     public function destroyTemplate(PortfolioTemplate $template)

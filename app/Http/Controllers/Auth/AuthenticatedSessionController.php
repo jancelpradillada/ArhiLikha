@@ -33,6 +33,33 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        if ($pendingCode = session('pending_activation_code')) {
+            return redirect()->route('card.activate.show', ['code' => $pendingCode]);
+        }
+
+        $user = Auth::user();
+
+        // Auto-connect if logging in via a card scan connection invite
+        $connectId = $request->query('connect') ?? $request->input('connect') ?? session('pending_connection_user_id');
+        if ($connectId && $user) {
+            $targetUser = \App\Models\User::find((int) $connectId);
+            if ($targetUser && $targetUser->id !== $user->id) {
+                $conn = \App\Models\Connection::firstOrCreate([
+                    'user_id'           => $user->id,
+                    'connected_user_id' => $targetUser->id,
+                ]);
+                if ($conn->wasRecentlyCreated) {
+                    $targetUser->notify(new \App\Notifications\NewConnectionNotification($user));
+                }
+            }
+            session()->forget('pending_connection_user_id');
+        }
+
+        $redirectUrl = $request->query('redirect') ?? $request->input('redirect');
+        if ($redirectUrl && str_starts_with($redirectUrl, '/')) {
+            return redirect($redirectUrl)->with('success', 'Profile saved to your network!');
+        }
+
         return redirect()->intended(route('dashboard', absolute: false));
     }
 

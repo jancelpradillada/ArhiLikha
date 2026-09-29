@@ -7,18 +7,17 @@ export default function Guest({ children }: PropsWithChildren) {
         <MarketingLayout>
             <div className="min-h-screen flex flex-col items-center pt-32 pb-12 px-6 relative z-10">
                 <div 
-                    className="w-full max-w-md p-8 md:p-10 glass-strong rounded-3xl relative overflow-hidden fade-up" 
+                    className="w-full max-w-md p-8 md:p-10 bg-[#1B1B1F] border border-[#303036] rounded-3xl relative overflow-hidden fade-up shadow-[0_20px_50px_rgba(0,0,0,0.5)]" 
                     style={{ 
-                        boxShadow: '0 0 0 1px rgba(255,255,255,0.06), inset 0 1px 0 rgba(255,255,255,0.08)',
                         animationDelay: '0.1s'
                     }}
                 >
-                    {/* Glowing effect inside card */}
-                    <div className="absolute top-0 right-0 w-48 h-48 bg-violet-600/20 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
-                    <div className="absolute bottom-0 left-0 w-48 h-48 bg-pink-600/15 rounded-full blur-3xl pointer-events-none -ml-16 -mb-16" />
+                    {/* Subtle ambient lighting */}
+                    <div className="absolute top-0 right-0 w-48 h-48 bg-[#7C3AED]/10 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
+                    <div className="absolute bottom-0 left-0 w-48 h-48 bg-[#D4AF5A]/8 rounded-full blur-3xl pointer-events-none -ml-16 -mb-16" />
                     
                     <div className="flex flex-col items-center mb-8 relative z-10">
-                        <Link href="/" className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-700 text-white font-black text-2xl pulse-glow shadow-xl mb-4 hover:scale-105 transition-transform">
+                        <Link href="/" className="flex items-center justify-center w-14 h-14 rounded-2xl bg-[#151518] border border-[rgba(212,175,90,0.35)] text-[#D4AF5A] font-black text-2xl shadow-[0_8px_20px_rgba(0,0,0,0.4)] mb-4 hover:scale-105 hover:border-[#D4AF5A] transition-all">
                             A
                         </Link>
                     </div>

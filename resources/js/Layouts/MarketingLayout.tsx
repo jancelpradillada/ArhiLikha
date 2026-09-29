@@ -32,28 +32,28 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                 * { font-family: 'Outfit', sans-serif; }
 
                 .gradient-text {
-                    background: linear-gradient(135deg, #a78bfa, #ec4899, #f59e0b);
+                    background: linear-gradient(90deg, #D4AF5A 0%, #F4D58D 40%, #9B6DFF 100%);
                     -webkit-background-clip: text;
                     -webkit-text-fill-color: transparent;
                     background-clip: text;
                 }
                 .glass {
-                    background: rgba(255,255,255,0.04);
-                    backdrop-filter: blur(16px);
-                    border: 1px solid rgba(255,255,255,0.08);
+                    background: #1B1B1F;
+                    border: 1px solid #2A2A2F;
+                    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
                 }
                 .glass-strong {
-                    background: rgba(255,255,255,0.07);
-                    backdrop-filter: blur(24px);
-                    border: 1px solid rgba(255,255,255,0.12);
+                    background: #222226;
+                    border: 1px solid #34343A;
+                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
                 }
                 @keyframes float {
                     0%, 100% { transform: translateY(0px); }
                     50%       { transform: translateY(-18px); }
                 }
                 @keyframes pulse-glow {
-                    0%, 100% { box-shadow: 0 0 40px rgba(139,92,246,0.3); }
-                    50%      { box-shadow: 0 0 80px rgba(139,92,246,0.6), 0 0 120px rgba(236,72,153,0.2); }
+                    0%, 100% { box-shadow: 0 0 25px rgba(212,175,90,0.15); }
+                    50%      { box-shadow: 0 0 45px rgba(212,175,90,0.25), 0 0 60px rgba(124,58,237,0.10); }
                 }
                 .float      { animation: float 6s ease-in-out infinite; }
                 .pulse-glow { animation: pulse-glow 3s ease-in-out infinite; }
@@ -72,42 +72,48 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                 .stagger-5 { animation-delay: 0.5s; }
                 .stagger-6 { animation-delay: 0.6s; }
 
-                .card-hover { transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
-                .card-hover:hover { transform: translateY(-8px) scale(1.02); }
+                .card-hover { transition: all 180ms ease; }
+                .card-hover:hover {
+                    transform: translateY(-2px);
+                    border-color: rgba(212, 175, 90, 0.35);
+                    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.30);
+                }
 
                 .nfc-card {
-                    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4c1d95 100%);
-                    border-radius: 16px;
+                    background: linear-gradient(135deg, #151518 0%, #1B1B1F 100%);
+                    border: 1px solid #303036;
+                    border-radius: 18px;
                     padding: 28px;
                     position: relative;
                     overflow: hidden;
-                    box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
                 }
                 .nfc-card::before {
                     content: '';
                     position: absolute;
                     top: -50%; right: -30%;
                     width: 200px; height: 200px;
-                    background: radial-gradient(circle, rgba(167,139,250,0.2) 0%, transparent 70%);
+                    background: radial-gradient(circle, rgba(212, 175, 90, 0.10) 0%, transparent 70%);
                     border-radius: 50%;
                 }
                 .mesh-bg {
-                    background-color: #030712;
+                    background-color: #0D0D0F;
                     background-image:
-                        radial-gradient(ellipse at 20% 50%, rgba(109,40,217,0.15) 0%, transparent 50%),
-                        radial-gradient(ellipse at 80% 20%, rgba(219,39,119,0.10) 0%, transparent 50%),
-                        radial-gradient(ellipse at 50% 80%, rgba(245,158,11,0.08) 0%, transparent 50%);
+                        radial-gradient(circle at 80% 0%, rgba(212, 175, 90, 0.04), transparent 40%),
+                        radial-gradient(circle at top center, rgba(124, 58, 237, 0.05), transparent 45%);
                 }
-                .compare-row:hover td { background: rgba(139,92,246,0.06); }
+                .compare-row:hover td { background: rgba(212,175,90,0.05); }
             `}</style>
 
             {/* ── NAV ──────────────────────────────────────────────────── */}
-            <nav className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled ? 'glass-strong shadow-2xl' : 'bg-transparent'}`}>
+            <nav className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled ? 'bg-[#0D0D0F]/95 backdrop-blur-xl border-b border-[#27272B] shadow-2xl' : 'bg-transparent'}`}>
                 <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
                     {/* Logo */}
-                    <Link href="/" className="flex items-center gap-2">
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center font-black text-sm pulse-glow">A</div>
-                        <span className="font-bold text-xl tracking-tight">ArhiLikha</span>
+                    <Link href="/" className="flex items-center gap-2.5 group">
+                        <div className="w-9 h-9 rounded-xl bg-[#151518] border border-[#27272B] group-hover:border-[rgba(212,175,90,0.45)] flex items-center justify-center font-black text-[#D4AF5A] text-sm shadow-md transition-all">
+                            <span className="text-[#D4AF5A] group-hover:text-[#F4D58D] transition-colors">A</span>
+                        </div>
+                        <span className="font-extrabold text-xl tracking-tight text-[#F8F7F2]">ArhiLikha</span>
                     </Link>
 
                     {/* Desktop links */}
@@ -118,8 +124,8 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                                 href={link.href}
                                 className={`transition-all ${
                                     activePage === link.key
-                                        ? 'text-white font-semibold relative after:absolute after:-bottom-1 after:left-0 after:w-full after:h-0.5 after:bg-gradient-to-r after:from-violet-400 after:to-pink-400 after:rounded-full'
-                                        : 'text-white/60 hover:text-white'
+                                        ? 'text-[#F8F7F2] font-semibold relative after:absolute after:-bottom-1.5 after:left-0 after:w-full after:h-0.5 after:bg-gradient-to-r after:from-[#D4AF5A] after:to-[#F4D58D] after:rounded-full'
+                                        : 'text-[#B5B1A8] hover:text-[#F4D58D]'
                                 }`}
                             >
                                 {link.label}
@@ -132,18 +138,18 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                         {auth.user ? (
                             <Link
                                 href={route('dashboard')}
-                                className="text-sm bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white px-5 py-2.5 rounded-xl font-semibold transition-all shadow-lg shadow-violet-500/25"
+                                className="text-sm bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] px-5 py-2.5 rounded-xl font-bold transition-all shadow-[0_8px_25px_rgba(212,175,90,0.20)] hover:shadow-[0_12px_30px_rgba(212,175,90,0.30)] cursor-pointer"
                             >
                                 Dashboard →
                             </Link>
                         ) : (
                         <>
-                            <Link href={route('login')} className="text-sm text-white/70 hover:text-white transition-colors px-4 py-2">
+                            <Link href={route('login')} className="text-sm text-[#B5B1A8] hover:text-[#F4D58D] transition-colors px-4 py-2 font-medium">
                                 Sign in
                             </Link>
                             <Link
                                 href={route('register')}
-                                className="text-sm bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white px-5 py-2.5 rounded-xl font-semibold transition-all shadow-lg shadow-violet-500/25"
+                                className="text-sm bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] px-5 py-2.5 rounded-xl font-bold transition-all shadow-[0_8px_25px_rgba(212,175,90,0.20)] hover:shadow-[0_12px_30px_rgba(212,175,90,0.30)] cursor-pointer"
                             >
                                 Get Started →
                             </Link>
@@ -176,20 +182,20 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                                 {link.label}
                             </Link>
                         ))}
-                        <hr className="border-white/10" />
+                        <hr className="border-[#2A2A2F]" />
                         {auth.user ? (
                             <Link
                                 href={route('dashboard')}
-                                className="bg-gradient-to-r from-violet-600 to-purple-600 text-white px-4 py-2.5 rounded-xl font-semibold text-center"
+                                className="bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] px-4 py-2.5 rounded-xl font-bold text-center"
                             >
                                 Dashboard →
                             </Link>
                         ) : (
                         <>
-                            <Link href={route('login')} className="text-white/70 hover:text-white">Sign in</Link>
+                            <Link href={route('login')} className="text-[#B5B1A8] hover:text-[#F4D58D] text-center">Sign in</Link>
                             <Link
                                 href={route('register')}
-                                className="bg-gradient-to-r from-violet-600 to-purple-600 text-white px-4 py-2.5 rounded-xl font-semibold text-center"
+                                className="bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] px-4 py-2.5 rounded-xl font-bold text-center"
                             >
                                 Get Started →
                             </Link>
@@ -203,19 +209,19 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
             {children}
 
             {/* ── FOOTER ───────────────────────────────────────────────── */}
-            <footer className="border-t border-white/5 py-12 px-6">
+            <footer className="border-t border-[#2A2A2F] py-12 px-6 bg-[#0D0D0F]">
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
                     <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center font-black text-xs">A</div>
-                        <span className="font-bold">ArhiLikha</span>
+                        <div className="w-8 h-8 rounded-lg bg-[#151518] border border-[rgba(212,175,90,0.35)] flex items-center justify-center font-black text-xs text-[#D4AF5A]">A</div>
+                        <span className="font-bold text-[#F8F7F2]">ArhiLikha</span>
                     </div>
-                    <div className="flex gap-8 text-sm text-white/40">
-                        <a href="#" className="hover:text-white transition-colors">Privacy</a>
-                        <a href="#" className="hover:text-white transition-colors">Terms</a>
-                        <a href="#" className="hover:text-white transition-colors">Support</a>
+                    <div className="flex gap-8 text-sm text-[#77746D]">
+                        <a href="#" className="hover:text-[#F8F7F2] transition-colors">Privacy</a>
+                        <a href="#" className="hover:text-[#F8F7F2] transition-colors">Terms</a>
+                        <a href="#" className="hover:text-[#F8F7F2] transition-colors">Support</a>
                     </div>
-                    <div className="text-sm text-white/30">
-                        <Star className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {new Date().getFullYear()} ArhiLikha. All rights reserved.
+                    <div className="text-sm text-[#77746D]">
+                        <Star className="inline-block w-4 h-4 mr-1 align-text-bottom text-[#D4AF5A]" /> {new Date().getFullYear()} ArhiLikha. All rights reserved.
                     </div>
                 </div>
             </footer>

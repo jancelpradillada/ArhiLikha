@@ -17,10 +17,44 @@ class UserController extends Controller
      */
     public function index(Request $request): Response
     {
-        $users = User::latest()->paginate(50);
+        $query = User::latest();
+
+        if ($request->filled('search')) {
+            $search = '%' . trim($request->input('search')) . '%';
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', $search)
+                  ->orWhere('email', 'like', $search)
+                  ->orWhere('username', 'like', $search);
+            });
+        }
+
+        if ($request->filled('account_type') && in_array($request->input('account_type'), ['personal', 'business'])) {
+            $query->where('account_type', $request->input('account_type'));
+        }
+
+        if ($request->filled('nfc_active')) {
+            $nfcVal = $request->input('nfc_active');
+            if ($nfcVal === '1' || $nfcVal === 'true') {
+                $query->where('nfc_active', true);
+            } elseif ($nfcVal === '0' || $nfcVal === 'false') {
+                $query->where('nfc_active', false);
+            }
+        }
+
+        $users = $query->paginate(25)->withQueryString();
+
+        $stats = [
+            'total'      => User::count(),
+            'business'   => User::where('account_type', 'business')->count(),
+            'personal'   => User::where('account_type', 'personal')->count(),
+            'nfc_active' => User::where('nfc_active', true)->count(),
+            'online'     => User::where('last_seen_at', '>=', now()->subMinutes(3))->count(),
+        ];
 
         return Inertia::render('Admin/Users', [
-            'users' => $users,
+            'users'   => $users,
+            'stats'   => $stats,
+            'filters' => $request->only(['search', 'account_type', 'nfc_active']),
         ]);
     }
 
@@ -58,13 +92,15 @@ class UserController extends Controller
         ]);
 
         $user = User::create([
-            'name' => $validated['name'],
-            'username' => $validated['username'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
+            'name'         => $validated['name'],
+            'username'     => $validated['username'],
+            'email'        => $validated['email'],
+            'password'     => Hash::make($validated['password']),
             'account_type' => $validated['account_type'],
-            'nfc_active' => $validated['nfc_active'] ?? false,
+            'nfc_active'   => $validated['nfc_active'] ?? false,
         ]);
+
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         return redirect()->back()->with('message', 'User created successfully.');
     }

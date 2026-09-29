@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -11,27 +12,46 @@ class PublicProfileController extends Controller
     /**
      * Display a user's public profile page.
      */
-    public function show(string $username): Response
+    public function show(string $username): mixed
     {
         $user = User::findCachedByUsername($username);
         if (!$user) {
             abort(404);
         }
 
+        if (isset($user->is_active) && !$user->is_active) {
+            if ($user->isSubAccount()) {
+                $parent = $user->parentAccount()->first();
+                if ($parent) {
+                    return redirect()->route('public.profile', ['username' => $parent->username]);
+                }
+            }
+            abort(404, 'This profile is currently inactive.');
+        }
+
         /** @var \App\Models\User|null $authUser */
         $authUser    = auth()->user();
         $isConnected = $authUser ? $authUser->hasConnected($user->id) : false;
+        $followsYou  = ($authUser && $authUser->id !== $user->id) ? $user->hasConnected($authUser->id) : false;
 
         // Log the view if it's not the owner viewing their own profile
+        $hitId = null;
         if (!$authUser || $authUser->id !== $user->id) {
             $ip = request()->ip();
 
-            // Record profile hit immediately without blocking geolocation lookup
-            $user->profileHits()->create([
+            // Check if Cloudflare or reverse proxy provides city/country headers as an initial fallback
+            $cfCity = request()->header('CF-IPCity');
+            $cfCountry = request()->header('CF-IPCountry');
+            $initialLocation = ($cfCity && $cfCountry) ? "{$cfCity}, {$cfCountry}" : ($cfCountry ?: null);
+
+            // Record profile hit immediately
+            $hit = $user->profileHits()->create([
                 'visitor_ip'  => hash('sha256', $ip),
-                'location'    => null,
+                'location'    => $initialLocation,
                 'action_type' => 'view',
             ]);
+            $hitId = $hit->id;
+            session(['last_profile_hit_id_' . $user->id => $hit->id]);
         }
 
         // Load products & team details for the Store / Profile tab
@@ -58,7 +78,7 @@ class PublicProfileController extends Controller
         }
 
         if ($user->isParent()) {
-            $teamMembers = $user->subAccounts()->get()->map(function ($sub) {
+            $teamMembers = $user->subAccounts()->where('is_active', true)->get()->map(function ($sub) {
                 return [
                     'name' => $sub->name,
                     'username' => $sub->username,
@@ -78,10 +98,14 @@ class PublicProfileController extends Controller
                 'payment_details' => $user->payment_details ?? [],
                 'has_system_access' => $user->hasSystemAccess(),
                 'is_connected'    => $isConnected,
+                'follows_you'     => $followsYou,
+                'is_mutual'       => $isConnected && $followsYou,
+                'followers_count' => $user->connectedBy()->count(),
                 'products'        => $user->products,
                 'team_members'    => $teamMembers,
                 'parent_account'  => $parentAccount,
                 'nfc_active'      => $user->nfc_active,
+                'can_share_location' => (!$authUser || $authUser->id !== $user->id),
             ],
         ]);
     }
@@ -89,27 +113,46 @@ class PublicProfileController extends Controller
     /**
      * Display a user's public portfolio.
      */
-    public function portfolio(string $username): Response
+    public function portfolio(string $username): mixed
     {
         $user = User::findCachedByUsername($username);
         if (!$user) {
             abort(404);
         }
 
-        // Check if NFC card is active
-        if (!$user->nfc_active) {
-            abort(404, 'Portfolio not found or unavailable.');
+        if (isset($user->is_active) && !$user->is_active) {
+            if ($user->isSubAccount()) {
+                $parent = $user->parentAccount()->first();
+                if ($parent) {
+                    return redirect()->route('public.portfolio', ['username' => $parent->username]);
+                }
+            }
+            abort(404, 'This portfolio is currently inactive.');
         }
 
-        // Portfolio requires system access
-        if (!$user->hasSystemAccess()) {
+        /** @var \App\Models\User|null $authUser */
+        $authUser = auth()->user();
+
+        // Log the portfolio view if it's not the owner viewing their own portfolio
+        if (!$authUser || $authUser->id !== $user->id) {
+            $ip = request()->ip();
+            $user->profileHits()->create([
+                'visitor_ip'  => hash('sha256', $ip),
+                'location'    => null,
+                'action_type' => 'view',
+            ]);
+        }
+
+        // Portfolio requires an active card or active system access
+        if (!$user->nfc_active && !$user->hasSystemAccess()) {
             return Inertia::render('Portfolio/Show', [
                 'profile' => [
-                    'id'            => $user->id,
-                    'name'          => $user->name,
-                    'username'      => $user->username,
-                    'avatar'        => $user->profile_data['avatar'] ?? null,
-                    'tagline'       => $user->profile_data['tagline'] ?? null,
+                    'id'                => $user->id,
+                    'name'              => $user->name,
+                    'username'          => $user->username,
+                    'avatar'            => $user->profile_data['avatar'] ?? null,
+                    'tagline'           => $user->profile_data['tagline'] ?? null,
+                    'account_type'      => $user->account_type,
                     'has_system_access' => false,
                 ],
                 'portfolio' => null,
@@ -125,9 +168,13 @@ class PublicProfileController extends Controller
             'department' => $user->profile_data['department'] ?? null,
             'tagline'    => $user->profile_data['tagline'] ?? null,
             'bio'        => $user->profile_data['bio'] ?? null,
-            'email'      => $user->profile_data['email'] ?? $user->email,
-            'phone'      => $user->profile_data['phone'] ?? null,
-            'socials'    => $user->profile_data['socials'] ?? [],
+            'email'        => $user->profile_data['email'] ?? $user->email,
+            'phone'        => $user->profile_data['phone'] ?? null,
+            'calendly_url' => !empty($user->profile_data['calendly_url'])
+                ? $user->profile_data['calendly_url']
+                : (!empty($user->profile_data['google_meet_link']) ? url("/meet/{$user->username}") : null),
+            'google_meet_link' => $user->profile_data['google_meet_link'] ?? null,
+            'socials'      => $user->profile_data['socials'] ?? [],
         ];
 
         $business       = null;
@@ -144,6 +191,7 @@ class PublicProfileController extends Controller
                     'username'       => $parent->username,
                     'avatar'         => $parent->profile_data['avatar'] ?? null,
                     'cover_photo'    => $parent->profile_data['cover_photo'] ?? null,
+                    'industry'       => $parent->profile_data['industry'] ?? null,
                     'tagline'        => $parent->profile_data['tagline'] ?? null,
                     'bio'            => $parent->profile_data['bio'] ?? null,
                     'address'        => $parent->profile_data['address'] ?? null,
@@ -151,10 +199,13 @@ class PublicProfileController extends Controller
                     'email'          => $parent->profile_data['email'] ?? $parent->email,
                     'phone'          => $parent->profile_data['phone'] ?? null,
                     'website'        => $parent->profile_data['website'] ?? null,
-                    'calendly_url'   => $parent->profile_data['calendly_url'] ?? null,
+                    'calendly_url'   => !empty($parent->profile_data['calendly_url'])
+                        ? $parent->profile_data['calendly_url']
+                        : (!empty($parent->profile_data['google_meet_link']) ? url("/meet/{$parent->username}") : null),
+                    'google_meet_link' => $parent->profile_data['google_meet_link'] ?? null,
                 ];
 
-                $teamMembers = $parent->subAccounts()->where('id', '!=', $user->id)->get()->map(function ($sub) {
+                $teamMembers = $parent->subAccounts()->where('id', '!=', $user->id)->where('is_active', true)->get()->map(function ($sub) {
                     return [
                         'id'         => $sub->id,
                         'name'       => $sub->name,
@@ -174,6 +225,7 @@ class PublicProfileController extends Controller
                 'username'       => $user->username,
                 'avatar'         => $user->profile_data['avatar'] ?? null,
                 'cover_photo'    => $user->profile_data['cover_photo'] ?? null,
+                'industry'       => $user->profile_data['industry'] ?? null,
                 'tagline'        => $user->profile_data['tagline'] ?? null,
                 'bio'            => $user->profile_data['bio'] ?? null,
                 'address'        => $user->profile_data['address'] ?? null,
@@ -181,14 +233,17 @@ class PublicProfileController extends Controller
                 'email'          => $user->profile_data['email'] ?? $user->email,
                 'phone'          => $user->profile_data['phone'] ?? null,
                 'website'        => $user->profile_data['website'] ?? null,
-                'calendly_url'   => $user->profile_data['calendly_url'] ?? null,
+                'calendly_url'   => !empty($user->profile_data['calendly_url'])
+                    ? $user->profile_data['calendly_url']
+                    : (!empty($user->profile_data['google_meet_link']) ? url("/meet/{$user->username}") : null),
+                'google_meet_link' => $user->profile_data['google_meet_link'] ?? null,
             ];
 
             if (empty($representative['job_title'])) {
                 $representative['job_title'] = 'Business Owner / Founder';
             }
 
-            $teamMembers = $user->subAccounts()->get()->map(function ($sub) {
+            $teamMembers = $user->subAccounts()->where('is_active', true)->get()->map(function ($sub) {
                 return [
                     'id'         => $sub->id,
                     'name'       => $sub->name,
@@ -205,14 +260,15 @@ class PublicProfileController extends Controller
 
         return Inertia::render('Portfolio/Show', [
             'profile' => [
-                'id'            => $user->id,
-                'name'          => $user->name,
-                'username'      => $user->username,
-                'avatar'        => $user->profile_data['avatar'] ?? null,
-                'tagline'       => $user->profile_data['tagline'] ?? null,
+                'id'                => $user->id,
+                'name'              => $user->name,
+                'username'          => $user->username,
+                'avatar'            => $user->profile_data['avatar'] ?? null,
+                'tagline'           => $user->profile_data['tagline'] ?? null,
                 'has_system_access' => true,
-                'is_business'   => $user->isBusiness(),
-                'is_sub_account'=> $user->isSubAccount(),
+                'is_business'       => $user->isBusiness(),
+                'is_main_business'  => $user->isParent(),
+                'is_sub_account'    => $user->isSubAccount(),
             ],
             'representative'   => $representative,
             'business'         => $business,
@@ -220,5 +276,52 @@ class PublicProfileController extends Controller
             'portfolio'        => $portfolio,
             'parent_portfolio' => $parentPortfolio,
         ]);
+    }
+
+    /**
+     * Record visitor geolocation shared from device GPS or client reverse-geocoding.
+     */
+    public function recordLocation(Request $request, string $username)
+    {
+        $user = User::where('username', $username)->firstOrFail();
+
+        $location  = $request->input('location');
+        $latitude  = $request->input('latitude');
+        $longitude = $request->input('longitude');
+
+        if (!$location && $latitude && $longitude) {
+            $location = 'Lat: ' . round((float) $latitude, 2) . ', Lng: ' . round((float) $longitude, 2);
+        }
+
+        if (!$location) {
+            return response()->json(['success' => false, 'message' => 'No location provided.'], 422);
+        }
+
+        $location = mb_substr(trim($location), 0, 100);
+
+        // Find the matching hit for this session
+        $hitId = session('last_profile_hit_id_' . $user->id);
+        $hit   = $hitId ? $user->profileHits()->find($hitId) : null;
+
+        if (!$hit) {
+            $ipHash = hash('sha256', $request->ip());
+            $hit    = $user->profileHits()
+                ->where('visitor_ip', $ipHash)
+                ->where('created_at', '>=', now()->subMinutes(30))
+                ->latest()
+                ->first();
+        }
+
+        if ($hit) {
+            $hit->update(['location' => $location]);
+        } else {
+            $user->profileHits()->create([
+                'visitor_ip'  => hash('sha256', $request->ip()),
+                'location'    => $location,
+                'action_type' => 'view',
+            ]);
+        }
+
+        return response()->json(['success' => true, 'location' => $location]);
     }
 }

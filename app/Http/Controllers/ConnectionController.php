@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Connection;
 use App\Models\User;
+use App\Notifications\NewConnectionNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,10 +39,18 @@ class ConnectionController extends Controller
             'connected_user_id' => $connectedUserId,
         ]);
 
+        // Send in-app notification to the card owner if newly connected
+        if ($connection->wasRecentlyCreated) {
+            $targetUser = User::find($connectedUserId);
+            if ($targetUser) {
+                $targetUser->notify(new NewConnectionNotification($request->user()));
+            }
+        }
+
         return response()->json([
-            'success'   => true,
+            'success'         => true,
             'already_existed' => ! $connection->wasRecentlyCreated,
-            'message'   => $connection->wasRecentlyCreated
+            'message'         => $connection->wasRecentlyCreated
                 ? 'Profile saved to your network!'
                 : 'Already in your network.',
         ], $connection->wasRecentlyCreated ? 201 : 200);
@@ -64,36 +73,90 @@ class ConnectionController extends Controller
 
     /**
      * Display the authenticated user's network (My Network dashboard tab).
+     * Provides both Outbound Following and Inbound Followers.
      */
     public function index(Request $request): Response
     {
-        $connections = Connection::with([
+        $authUser = $request->user();
+
+        // 1. Profiles I have saved (Outbound / Following)
+        $followingConns = Connection::with([
             'connectedUser' => function ($q) {
                 $q->select('id', 'name', 'username', 'account_type', 'profile_data', 'nfc_active');
             },
         ])
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $authUser->id)
             ->latest('created_at')
-            ->get()
-            ->map(function ($conn) {
-                $u  = $conn->connectedUser;
-                $pd = $u->profile_data ?? [];
+            ->get();
 
-                return [
-                    'id'           => $u->id,
-                    'name'         => $u->name,
-                    'username'     => $u->username,
-                    'account_type' => $u->account_type,
-                    'tagline'      => $pd['tagline'] ?? null,
-                    'avatar'       => $pd['avatar'] ?? null,
-                    'location'     => $pd['location'] ?? null,
-                    'saved_at'     => $conn->created_at?->diffForHumans(),
-                    'nfc_active'   => $u->nfc_active,
-                ];
-            });
+        $followingUserIds = $followingConns->pluck('connected_user_id')->toArray();
 
+        $following = $followingConns->map(function ($conn) use ($authUser) {
+            $u  = $conn->connectedUser;
+            if (!$u) return null;
+            $pd = $u->profile_data ?? [];
+
+            $isMutual = Connection::where('user_id', $u->id)
+                ->where('connected_user_id', $authUser->id)
+                ->exists();
+
+            return [
+                'id'           => $u->id,
+                'name'         => $u->name,
+                'username'     => $u->username,
+                'account_type' => $u->account_type,
+                'tagline'      => $pd['tagline'] ?? null,
+                'avatar'       => $pd['avatar'] ?? null,
+                'location'     => $pd['location'] ?? null,
+                'saved_at'     => $conn->created_at?->diffForHumans(),
+                'nfc_active'   => $u->nfc_active,
+                'is_mutual'    => $isMutual,
+                'direction'    => 'following',
+            ];
+        })->filter()->values();
+
+        // 2. People who saved my card (Inbound / Followers)
+        $followersConns = Connection::with([
+            'user' => function ($q) {
+                $q->select('id', 'name', 'username', 'account_type', 'profile_data', 'nfc_active');
+            },
+        ])
+            ->where('connected_user_id', $authUser->id)
+            ->latest('created_at')
+            ->get();
+
+        $followers = $followersConns->map(function ($conn) use ($followingUserIds) {
+            $u  = $conn->user;
+            if (!$u) return null;
+            $pd = $u->profile_data ?? [];
+
+            $isMutual = in_array($u->id, $followingUserIds);
+
+            return [
+                'id'           => $u->id,
+                'name'         => $u->name,
+                'username'     => $u->username,
+                'account_type' => $u->account_type,
+                'tagline'      => $pd['tagline'] ?? null,
+                'avatar'       => $pd['avatar'] ?? null,
+                'location'     => $pd['location'] ?? null,
+                'saved_at'     => $conn->created_at?->diffForHumans(),
+                'nfc_active'   => $u->nfc_active,
+                'is_mutual'    => $isMutual,
+                'direction'    => 'follower',
+            ];
+        })->filter()->values();
+
+        $mutualCount = $followers->where('is_mutual', true)->count();
+
+        // Backward compatibility: maintain `connections` as the following list
         return Inertia::render('Dashboard/Network', [
-            'connections' => $connections,
+            'connections'      => $following,
+            'following'        => $following,
+            'followers'        => $followers,
+            'total_following'  => $following->count(),
+            'total_followers'  => $followers->count(),
+            'mutual_count'     => $mutualCount,
         ]);
     }
 }

@@ -11,7 +11,7 @@ class CardOrderController extends Controller
 {
     public function index()
     {
-        $orders = CardOrder::with(['user', 'nfcDesign'])->latest()->paginate(15);
+        $orders = CardOrder::with(['user.parentAccount', 'business', 'nfcDesign'])->latest()->paginate(15);
         $users = \App\Models\User::orderBy('name')->get(['id', 'name', 'email', 'system_role']);
         $designs = \App\Models\NfcDesign::orderBy('name')->get(['id', 'name', 'price']);
 
@@ -56,6 +56,8 @@ class CardOrderController extends Controller
             'nfc_design_id' => 'nullable|exists:nfc_designs,id',
             'shipping_name' => 'required|string|max:255',
             'shipping_address' => 'required|string',
+            'shipping_region' => 'nullable|in:metro_manila,provincial',
+            'shipping_fee' => 'nullable|numeric|min:0',
             'contact_number' => 'required|string|max:255',
             'status' => 'required|in:pending,processing,shipped,completed,cancelled',
             'payment_status' => 'required|in:pending,paid,failed',
@@ -68,6 +70,8 @@ class CardOrderController extends Controller
             'nfc_design_id' => $validated['nfc_design_id'],
             'shipping_name' => $validated['shipping_name'],
             'shipping_address' => $validated['shipping_address'],
+            'shipping_region' => $validated['shipping_region'] ?? 'metro_manila',
+            'shipping_fee' => $validated['shipping_fee'] ?? 0,
             'contact_number' => $validated['contact_number'],
             'status' => $validated['status'],
             'payment_status' => $validated['payment_status'],
@@ -86,5 +90,53 @@ class CardOrderController extends Controller
         }
 
         return back()->with('success', 'Manual order created successfully.');
+    }
+
+    /**
+     * Upload photo of the printed physical card.
+     */
+    public function uploadPhoto(Request $request, CardOrder $cardOrder)
+    {
+        $request->validate([
+            'card_photo' => 'required|image|mimes:jpeg,png,jpg,webp|max:10240',
+        ]);
+
+        if ($cardOrder->physical_card_photo_path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($cardOrder->physical_card_photo_path);
+        }
+
+        $path = $request->file('card_photo')->store('physical_cards', 'public');
+        $cardOrder->physical_card_photo_path = $path;
+        $cardOrder->save();
+
+        if ($cardOrder->user) {
+            $profileData = $cardOrder->user->profile_data ?? [];
+            $profileData['physical_card_photo'] = '/storage/' . $path;
+            $cardOrder->user->profile_data = $profileData;
+            $cardOrder->user->save();
+        }
+
+        return back()->with('success', 'Physical card photo uploaded successfully.');
+    }
+
+    /**
+     * Delete photo of the printed physical card.
+     */
+    public function deletePhoto(CardOrder $cardOrder)
+    {
+        if ($cardOrder->physical_card_photo_path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($cardOrder->physical_card_photo_path);
+            $cardOrder->physical_card_photo_path = null;
+            $cardOrder->save();
+
+            if ($cardOrder->user) {
+                $profileData = $cardOrder->user->profile_data ?? [];
+                unset($profileData['physical_card_photo']);
+                $cardOrder->user->profile_data = $profileData;
+                $cardOrder->user->save();
+            }
+        }
+
+        return back()->with('success', 'Physical card photo removed.');
     }
 }

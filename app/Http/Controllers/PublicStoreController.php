@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\ProductVariantCombination;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -77,6 +78,8 @@ class PublicStoreController extends Controller
             }
         }
 
+        $allowCod = Setting::get('allow_cod', 'true') !== 'false';
+
         return Inertia::render('Store/Checkout', [
             'profile' => [
                 'id'              => $user->id,
@@ -84,6 +87,7 @@ class PublicStoreController extends Controller
                 'username'        => $user->username,
                 'payment_details' => $paymentDetails,
             ],
+            'allow_cod' => $allowCod,
         ]);
     }
 
@@ -117,8 +121,14 @@ class PublicStoreController extends Controller
             'promo_code'                 => 'nullable|string|max:50',
         ]);
 
-        if ($validated['payment_method'] === 'cod' && empty($validated['shipping_address'])) {
-            return back()->withErrors(['shipping_address' => 'Shipping address is required for Cash on Delivery.']);
+        $allowCod = Setting::get('allow_cod', 'true') !== 'false';
+        if ($validated['payment_method'] === 'cod') {
+            if (!$allowCod) {
+                return back()->withErrors(['payment_method' => 'Cash on Delivery is currently disabled by platform settings.']);
+            }
+            if (empty($validated['shipping_address'])) {
+                return back()->withErrors(['shipping_address' => 'Shipping address is required for Cash on Delivery.']);
+            }
         }
 
         $proofPath = null;
@@ -131,11 +141,12 @@ class PublicStoreController extends Controller
             $user->load('parentAccount');
         }
 
-        $order = DB::transaction(function () use ($validated, $user, $proofPath) {
+        $order = DB::transaction(function () use ($validated, $user, $proofPath, $request) {
             $productOwner = $user->isSubAccount() ? ($user->parentAccount ?? $user) : $user;
 
             $order = Order::create([
                 'seller_user_id'     => $productOwner->id,
+                'buyer_user_id'      => $request->user()?->id,
                 'customer_name'      => $validated['customer_name'],
                 'customer_email'     => $validated['customer_email'],
                 'customer_phone'     => $validated['customer_phone'] ?? null,

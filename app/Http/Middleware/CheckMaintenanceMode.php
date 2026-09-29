@@ -21,7 +21,7 @@ class CheckMaintenanceMode
         $maintenanceMode = false;
         try {
             if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
-                $maintenanceMode = Setting::where('key', 'maintenance_mode')->value('value') === 'true';
+                $maintenanceMode = Setting::get('maintenance_mode') === 'true';
             }
         } catch (\Exception $e) {
             // Ignore during setup/testing
@@ -38,8 +38,12 @@ class CheckMaintenanceMode
                 return $next($request);
             }
 
+            $message = Setting::get('maintenance_message');
+
             // Return the inertia maintenance view for everything else
-            return Inertia::render('Maintenance')->toResponse($request);
+            return Inertia::render('Maintenance', [
+                'message' => $message,
+            ])->toResponse($request);
         }
 
         return $next($request);

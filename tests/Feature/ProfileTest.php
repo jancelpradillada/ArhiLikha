@@ -63,6 +63,22 @@ class ProfileTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
+    public function test_username_cannot_be_changed_once_set(): void
+    {
+        $user = User::factory()->create(['username' => 'originaluser']);
+
+        $response = $this
+            ->actingAs($user)
+            ->patch('/profile', [
+                'name' => 'Updated Name',
+                'username' => 'differentuser',
+                'email' => $user->email,
+            ]);
+
+        $response->assertSessionHasErrors('username');
+        $this->assertSame('originaluser', $user->fresh()->username);
+    }
+
     public function test_user_can_delete_their_account(): void
     {
         $user = User::factory()->create();

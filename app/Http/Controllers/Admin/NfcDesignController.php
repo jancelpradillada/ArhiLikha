@@ -21,11 +21,12 @@ class NfcDesignController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
-            'image' => 'required|image|max:2048',
-            'back_image' => 'nullable|image|max:2048',
-            'is_active' => 'boolean'
+            'name'         => 'required|string|max:255',
+            'price'        => 'required|numeric|min:0',
+            'account_type' => 'required|in:personal,business',
+            'image'        => 'required|image|max:2048',
+            'back_image'   => 'nullable|image|max:2048',
+            'is_active'    => 'boolean'
         ]);
 
         $path = $request->file('image')->store('nfc_designs', 'public');
@@ -35,11 +36,12 @@ class NfcDesignController extends Controller
         }
 
         NfcDesign::create([
-            'name' => $validated['name'],
-            'price' => $validated['price'],
-            'image_path' => '/storage/' . $path,
+            'name'            => $validated['name'],
+            'price'           => $validated['price'],
+            'account_type'    => $validated['account_type'],
+            'image_path'      => '/storage/' . $path,
             'back_image_path' => $backPath ? '/storage/' . $backPath : null,
-            'is_active' => $request->boolean('is_active', true)
+            'is_active'       => $request->boolean('is_active', true)
         ]);
 
         return back()->with('success', 'NFC Design added successfully.');
@@ -48,11 +50,12 @@ class NfcDesignController extends Controller
     public function update(Request $request, NfcDesign $nfcDesign)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
-            'image' => 'nullable|image|max:2048',
-            'back_image' => 'nullable|image|max:2048',
-            'is_active' => 'boolean'
+            'name'         => 'required|string|max:255',
+            'price'        => 'required|numeric|min:0',
+            'account_type' => 'required|in:personal,business',
+            'image'        => 'nullable|image|max:2048',
+            'back_image'   => 'nullable|image|max:2048',
+            'is_active'    => 'boolean'
         ]);
 
         if ($request->hasFile('image')) {
@@ -66,9 +69,10 @@ class NfcDesignController extends Controller
             $nfcDesign->back_image_path = '/storage/' . $backPath;
         }
 
-        $nfcDesign->name = $validated['name'];
-        $nfcDesign->price = $validated['price'];
-        $nfcDesign->is_active = $request->boolean('is_active', true);
+        $nfcDesign->name         = $validated['name'];
+        $nfcDesign->price        = $validated['price'];
+        $nfcDesign->account_type = $validated['account_type'];
+        $nfcDesign->is_active    = $request->boolean('is_active', true);
         $nfcDesign->save();
 
         return back()->with('success', 'NFC Design updated successfully.');

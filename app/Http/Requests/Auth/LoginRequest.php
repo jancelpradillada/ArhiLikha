@@ -58,6 +58,16 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+        if ($user && isset($user->is_active) && !$user->is_active) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'login' => 'This account has been deactivated by your organization administrator.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

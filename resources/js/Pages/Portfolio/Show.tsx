@@ -1,8 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { Portfolio, LayoutConfig } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useMemo } from 'react';
-import { Hammer, Target, Eye, Trophy, MapPin, Clock, Building, Mail, Phone, User, Handshake, FolderOpen, ShoppingBag } from 'lucide-react';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import { Hammer, Target, Eye, Trophy, MapPin, Clock, Building, Mail, Phone, User, Handshake, FolderOpen, ShoppingBag, Sparkles, FileText, ExternalLink, Calendar, TrendingUp, Quote, LayoutGrid, Rows3, ChevronDown } from 'lucide-react';
+import PublicCardPromoModal from '@/Components/PublicCardPromoModal';
+import NfcTapBadge from '@/Components/NfcTapBadge';
 
 interface RepresentativeInfo {
     id: number;
@@ -15,6 +17,7 @@ interface RepresentativeInfo {
     bio?: string;
     email?: string;
     phone?: string;
+    calendly_url?: string;
     socials?: { platform: string; url: string }[];
 }
 
@@ -25,6 +28,7 @@ interface BusinessInfo {
     avatar?: string;
     cover_photo?: string;
     tagline?: string;
+    industry?: string;
     bio?: string;
     address?: string;
     business_hours?: string;
@@ -52,6 +56,7 @@ interface PortfolioShowProps {
         tagline?: string;
         has_system_access: boolean;
         is_business?: boolean;
+        is_main_business?: boolean;
         is_sub_account?: boolean;
     };
     representative?: RepresentativeInfo | null;
@@ -62,11 +67,83 @@ interface PortfolioShowProps {
 }
 
 export default function PortfolioShow({ profile, representative, business, team_members, portfolio, parent_portfolio }: PortfolioShowProps) {
+    const actualPortfolio = parent_portfolio || portfolio;
+    const initialViewMode = (actualPortfolio?.custom_data?.layout_type as 'signature' | 'editorial' | 'grid') || 'grid';
+
     const [selectedProject, setSelectedProject] = useState<any | null>(null);
     const [selectedImage, setSelectedImage]     = useState<string | null>(null);
     const [activeTag, setActiveTag]             = useState<string | null>(null);
+    const [promoOpen, setPromoOpen]             = useState(false);
+    const [portfolioTab, setPortfolioTab]       = useState<'works' | 'about' | 'experience'>('works');
+    const [viewMode, setViewMode]               = useState<'signature' | 'editorial' | 'grid'>(initialViewMode);
+    const dataSectionRef                        = useRef<HTMLDivElement>(null);
 
-    const isBusinessAccount = !!business || profile.is_business || profile.is_sub_account;
+    const scrollToData = (smooth = true) => {
+        if (dataSectionRef.current) {
+            const offset = 80;
+            const bodyRect = document.body.getBoundingClientRect().top;
+            const elementRect = dataSectionRef.current.getBoundingClientRect().top;
+            const elementPosition = elementRect - bodyRect;
+            const offsetPosition = elementPosition - offset;
+
+            window.scrollTo({
+                top: Math.max(0, offsetPosition),
+                behavior: smooth ? 'smooth' : 'auto'
+            });
+        }
+    };
+
+    const handleTabSwitch = (tab: 'works' | 'about' | 'experience') => {
+        setPortfolioTab(tab);
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setTimeout(() => scrollToData(true), 60);
+        }
+    };
+
+    const handleViewModeSwitch = (mode: 'signature' | 'editorial' | 'grid') => {
+        setViewMode(mode);
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setTimeout(() => scrollToData(true), 60);
+        }
+    };
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tabParam = urlParams.get('tab') as 'works' | 'about' | 'experience' | null;
+            const hasHash = window.location.hash;
+
+            if (tabParam && ['works', 'about', 'experience'].includes(tabParam)) {
+                setPortfolioTab(tabParam);
+                if (window.innerWidth < 1024) {
+                    setTimeout(() => scrollToData(true), 400);
+                }
+            } else if (hasHash) {
+                const cleanHash = hasHash.toLowerCase().replace('#', '');
+                if (['projects', 'works', 'portfolio'].includes(cleanHash)) {
+                    setPortfolioTab('works');
+                    if (window.innerWidth < 1024) setTimeout(() => scrollToData(true), 400);
+                } else if (cleanHash === 'about') {
+                    setPortfolioTab('about');
+                    if (window.innerWidth < 1024) setTimeout(() => scrollToData(true), 400);
+                } else if (cleanHash === 'experience') {
+                    setPortfolioTab('experience');
+                    if (window.innerWidth < 1024) setTimeout(() => scrollToData(true), 400);
+                }
+            }
+        }
+    }, []);
+
+    const availabilityMap: Record<string, { label: string; dotColor: string; bg: string; border: string }> = {
+        available_freelance: { label: 'Available for Projects & Freelance', dotColor: '#10b981', bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.3)' },
+        available_fulltime: { label: 'Open to Full-Time Roles', dotColor: '#10b981', bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.3)' },
+        open_advisory: { label: 'Open for Consulting & Advisory', dotColor: '#3b82f6', bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.3)' },
+        booked: { label: 'Booked / Limited Availability', dotColor: '#f59e0b', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.3)' },
+    };
+
+    const isMainBusiness    = !!profile.is_main_business || (!!profile.is_business && !profile.is_sub_account);
+    const isTeamMember      = !!profile.is_sub_account && !!business;
+    const isBusinessAccount = isMainBusiness || isTeamMember;
 
     const actualRepresentative = representative || {
         id: profile.id,
@@ -75,34 +152,62 @@ export default function PortfolioShow({ profile, representative, business, team_
         avatar: profile.avatar,
         tagline: profile.tagline,
         email: profile.email,
+        job_title: undefined,
+        department: undefined,
+        bio: undefined,
+        phone: undefined,
     };
 
     const repInitials = actualRepresentative.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+    const businessName = business ? business.name : profile.name;
+    const businessInitials = businessName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
     // ── Ghost Mode / Unsubscribed check ─────────────────────────────────────
-    const actualPortfolio = parent_portfolio || portfolio;
-
-    if (!profile.has_system_access || !actualPortfolio || !actualPortfolio.template) {
+    if (!profile.has_system_access || !actualPortfolio) {
         return (
             <>
                 <Head title={`${profile.name}'s Portfolio — ArhiLikha`} />
-                <style>{`@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap'); *{font-family:'Outfit',sans-serif;} body{background:#030712;color:white;}`}</style>
-                <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center', background: 'radial-gradient(ellipse at 50% 30%, rgba(109,40,217,0.15) 0%, #030712 60%)' }}>
-                    <div style={{ fontSize: '64px', marginBottom: '20px' }}><Hammer className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
-                    <h1 style={{ fontSize: '28px', fontWeight: 900, marginBottom: '12px' }}>Portfolio Under Construction</h1>
-                    <p style={{ color: 'rgba(255,255,255,0.5)', maxWidth: '320px', marginBottom: '28px', lineHeight: 1.6 }}>
-                        {profile.name} is still working on their digital portfolio. Check back soon!
-                    </p>
-                    <Link href={`/p/${profile.username}`} style={{ background: 'rgba(255,255,255,0.08)', color: 'white', padding: '12px 24px', borderRadius: '14px', textDecoration: 'none', fontSize: '14px', fontWeight: 700, border: '1px solid rgba(255,255,255,0.1)' }}>
-                        ← Back to Profile
-                    </Link>
+                <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[#0D0D0F] relative overflow-hidden">
+                    <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-[#C9A227]/12 blur-3xl pointer-events-none" />
+                    <div className="relative z-10 max-w-md w-full bg-[#1B1B1F]/90 backdrop-blur-2xl border border-[#2A2A2F] rounded-3xl p-8 md:p-10 shadow-2xl">
+                        <div className="w-16 h-16 rounded-2xl bg-[#C9A227]/15 border border-[#C9A227]/25 flex items-center justify-center text-[#C9A227] mx-auto mb-5 shadow-inner">
+                            <Hammer className="w-8 h-8" />
+                        </div>
+                        <h1 className="text-2xl font-black text-white mb-3 tracking-tight">Portfolio Under Construction</h1>
+                        <p className="text-white/60 text-xs md:text-sm leading-relaxed mb-6">
+                            {profile.name} is currently curating their signature projects and case studies. Check back soon or visit their digital profile!
+                        </p>
+                        <Link 
+                            href={`/p/${profile.username}`} 
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C9A227] hover:bg-[#B88E18] text-[#FFFFFF] font-bold text-xs transition-all shadow-lg shadow-[#C9A227]/25"
+                        >
+                            <span>← Back to Profile Card</span>
+                        </Link>
+                    </div>
                 </div>
             </>
         );
     }
 
-    const baseData = actualPortfolio.custom_data || {};
-    const data     = baseData;
+    const parentData = parent_portfolio?.custom_data || {};
+    const ownData    = portfolio?.custom_data || {};
+
+    const data = isTeamMember
+        ? {
+            ...parentData,
+            availability_status: ownData.availability_status || parentData.availability_status,
+            cta_text: ownData.cta_text || `Inquire With ${actualRepresentative.name.split(' ')[0]}`,
+            cta_link: ownData.cta_link || actualRepresentative.calendly_url || `mailto:${actualRepresentative.email || business?.email || profile.email}`,
+            projects: (ownData.projects && ownData.projects.length > 0) ? ownData.projects : (parentData.projects || []),
+            highlights: (parentData.highlights && parentData.highlights.length > 0) ? parentData.highlights : (ownData.highlights || []),
+            about_us: parentData.about_us || ownData.about_us,
+            company_mission: parentData.company_mission || ownData.company_mission,
+            company_vision: parentData.company_vision || ownData.company_vision,
+            skills: (parentData.skills && parentData.skills.length > 0) ? parentData.skills : (ownData.skills || []),
+            experiences: (parentData.experiences && parentData.experiences.length > 0) ? parentData.experiences : (ownData.experiences || []),
+            certifications: (parentData.certifications && parentData.certifications.length > 0) ? parentData.certifications : (ownData.certifications || []),
+        }
+        : (portfolio?.custom_data || parent_portfolio?.custom_data || {});
 
     const aboutUs        = data.about_us || '';
     const companyMission = data.company_mission || '';
@@ -124,29 +229,35 @@ export default function PortfolioShow({ profile, representative, business, team_
     const education      = data.education || [];
     const certs          = data.certifications || [];
 
-    // ── Resolve layout_config ────────────────────────────────────────────────
+    // ── Resolve layout_config & theme alignment ──────────────────────────────
     const defaultLc: LayoutConfig = {
-        accent_color: '#7c3aed',
+        accent_color: '#C9A227',
         bg_style: 'dark',
         font_family: 'Outfit',
         hero_layout: 'centered',
         projects_layout: 'grid',
         show_sections: ['hero', 'projects', 'skills', 'timeline', 'certs'],
     };
-    const lc: LayoutConfig = Object.assign({}, defaultLc, actualPortfolio.template?.layout_config ?? {});
+    const lc: LayoutConfig = Object.assign({}, defaultLc, actualPortfolio?.template?.layout_config ?? {});
 
-    const accentColor  = lc.accent_color;
-    const isDark       = lc.bg_style !== 'light';
-    const bgColor      = lc.bg_style === 'light'
-        ? '#f9fafb'
+    const isDark = lc.bg_style !== 'light';
+    const rawAccent = lc.accent_color;
+    const isViolet = rawAccent && ['#8b5cf6', '#7c3aed', '#6d28d9', '#a855f7', '#9333ea'].includes(rawAccent.toLowerCase());
+    const accentColor = isViolet || !rawAccent ? (isDark ? '#C9A227' : '#B88E18') : rawAccent;
+    const bgColor = lc.bg_style === 'light'
+        ? '#F8F7F2'
         : lc.bg_style === 'gradient'
-            ? `linear-gradient(135deg, #030712 60%, ${accentColor}22)`
-            : '#030712';
-    const textColor    = isDark ? 'white' : '#111';
-    const mutedColor   = isDark ? 'rgba(255,255,255,0.4)' : '#666';
-    const fontFamily   = lc.font_family || 'Outfit';
-    const projLayout   = lc.projects_layout || 'grid';
+            ? `radial-gradient(ellipse at 50% 0%, rgba(201,162,39,0.12) 0%, #0D0D0F 75%)`
+            : '#0D0D0F';
+    const textColor = isDark ? '#ffffff' : '#1B1B1F';
+    const mutedColor = isDark ? 'rgba(255,255,255,0.6)' : '#4B5563';
+    const fontFamily = lc.font_family || 'Outfit';
+    const projLayout = lc.projects_layout || 'grid';
     const showSections = lc.show_sections || ['hero','projects','skills','timeline','certs'];
+
+    const templateSlug = actualPortfolio?.template?.slug || 'creative-masonry';
+    const templateStyle = (actualPortfolio?.template?.layout_config as any)?.style ||
+        (templateSlug.includes('corporate') ? 'corporate' : (templateSlug.includes('minimalist') ? 'minimalist' : 'masonry'));
 
     const showSkills   = showSections.includes('skills');
     const showTimeline = showSections.includes('timeline');
@@ -171,16 +282,48 @@ export default function PortfolioShow({ profile, representative, business, team_
         allTags.length > 1 ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', marginBottom: '40px' }}>
                 <button
-                    onClick={() => setActiveTag(null)}
-                    style={{ padding: '7px 18px', borderRadius: '99px', fontWeight: 700, fontSize: '12px', border: '1px solid', transition: 'all 0.2s', cursor: 'pointer', background: !activeTag ? (isDark ? '#7c3aed' : '#111') : 'transparent', color: !activeTag ? 'white' : (isDark ? 'rgba(255,255,255,0.4)' : '#888'), borderColor: !activeTag ? (isDark ? '#7c3aed' : '#111') : (isDark ? 'rgba(255,255,255,0.15)' : '#e5e7eb') }}
+                    onClick={() => {
+                        setActiveTag(null);
+                        if (typeof window !== 'undefined' && window.innerWidth < 1024) setTimeout(() => scrollToData(true), 60);
+                    }}
+                    style={{
+                        padding: '8px 20px',
+                        borderRadius: '99px',
+                        fontWeight: 700,
+                        fontSize: '12px',
+                        letterSpacing: '0.02em',
+                        border: '1px solid',
+                        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                        cursor: 'pointer',
+                        background: !activeTag ? (isDark ? accentColor : '#0f172a') : (isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)'),
+                        color: !activeTag ? '#ffffff' : (isDark ? 'rgba(255,255,255,0.6)' : '#64748b'),
+                        borderColor: !activeTag ? (isDark ? accentColor : '#0f172a') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'),
+                        boxShadow: !activeTag ? `0 4px 16px ${accentColor}33` : 'none'
+                    }}
                 >
                     All Works
                 </button>
                 {allTags.map(tag => (
                     <button
                         key={tag}
-                        onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-                        style={{ padding: '7px 18px', borderRadius: '99px', fontWeight: 700, fontSize: '12px', border: '1px solid', transition: 'all 0.2s', cursor: 'pointer', background: activeTag === tag ? (isDark ? '#7c3aed' : '#111') : 'transparent', color: activeTag === tag ? 'white' : (isDark ? 'rgba(255,255,255,0.4)' : '#888'), borderColor: activeTag === tag ? (isDark ? '#7c3aed' : '#111') : (isDark ? 'rgba(255,255,255,0.15)' : '#e5e7eb') }}
+                        onClick={() => {
+                            setActiveTag(activeTag === tag ? null : tag);
+                            if (typeof window !== 'undefined' && window.innerWidth < 1024) setTimeout(() => scrollToData(true), 60);
+                        }}
+                        style={{
+                            padding: '8px 20px',
+                            borderRadius: '99px',
+                            fontWeight: 700,
+                            fontSize: '12px',
+                            letterSpacing: '0.02em',
+                            border: '1px solid',
+                            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                            cursor: 'pointer',
+                            background: activeTag === tag ? (isDark ? accentColor : '#0f172a') : (isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)'),
+                            color: activeTag === tag ? '#ffffff' : (isDark ? 'rgba(255,255,255,0.6)' : '#64748b'),
+                            borderColor: activeTag === tag ? (isDark ? accentColor : '#0f172a') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'),
+                            boxShadow: activeTag === tag ? `0 4px 16px ${accentColor}33` : 'none'
+                        }}
                     >
                         {tag}
                     </button>
@@ -222,21 +365,21 @@ export default function PortfolioShow({ profile, representative, business, team_
             {(companyMission || companyVision) && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '20px' }}>
                     {companyMission && (
-                        <div style={{ padding: 'clamp(16px, 3vw, 24px)', background: isDark ? 'rgba(124,58,237,0.08)' : '#f9fafb', borderRadius: '20px', border: `1px solid ${isDark ? 'rgba(124,58,237,0.2)' : '#e5e7eb'}` }}>
+                        <div style={{ padding: 'clamp(16px, 3vw, 24px)', background: isDark ? 'rgba(124,58,237,0.08)' : '#F5F3EE', borderRadius: '20px', border: `1px solid ${isDark ? 'rgba(124,58,237,0.2)' : '#e5e7eb'}` }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', color: accentColor, marginBottom: '8px', letterSpacing: "0.05em" }}>
                                 <span><Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span> Our Mission
                             </div>
-                            <div style={{ fontSize: "14px', lineHeight: 1.6, color: isDark ? 'rgba(255,255,255,0.85)' : '#333', wordBreak: 'break-word" }}>
+                            <div style={{ fontSize: '14px', lineHeight: 1.6, color: isDark ? 'rgba(255,255,255,0.85)' : '#333', wordBreak: 'break-word' }}>
                                 {companyMission}
                             </div>
                         </div>
                     )}
                     {companyVision && (
-                        <div style={{ padding: 'clamp(16px, 3vw, 24px)', background: isDark ? 'rgba(219,39,119,0.08)' : '#f9fafb', borderRadius: '20px', border: `1px solid ${isDark ? 'rgba(219,39,119,0.2)' : '#e5e7eb'}` }}>
+                        <div style={{ padding: 'clamp(16px, 3vw, 24px)', background: isDark ? 'rgba(219,39,119,0.08)' : '#F5F3EE', borderRadius: '20px', border: `1px solid ${isDark ? 'rgba(219,39,119,0.2)' : '#e5e7eb'}` }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', color: isDark ? '#f472b6' : '#db2777', marginBottom: '8px', letterSpacing: "0.05em" }}>
                                 <span><Eye className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span> Our Vision
                             </div>
-                            <div style={{ fontSize: "14px', lineHeight: 1.6, color: isDark ? 'rgba(255,255,255,0.85)' : '#333', wordBreak: 'break-word" }}>
+                            <div style={{ fontSize: '14px', lineHeight: 1.6, color: isDark ? 'rgba(255,255,255,0.85)' : '#333', wordBreak: 'break-word' }}>
                                 {companyVision}
                             </div>
                         </div>
@@ -284,7 +427,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', borderLeft: `2px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, paddingLeft: '24px', marginLeft: '16px' }}>
                         {experiences.map((exp: any, i: number) => (
                             <div key={i} style={{ position: 'relative' }}>
-                                <div style={{ position: 'absolute', left: '-33px', top: '4px', width: '16px', height: '16px', borderRadius: '50%', background: isDark ? '#030712' : '#f9fafb', border: `4px solid ${accentColor}` }}></div>
+                                <div style={{ position: 'absolute', left: '-33px', top: '4px', width: '16px', height: '16px', borderRadius: '50%', background: isDark ? '#0D0D0F' : '#F5F3EE', border: `4px solid ${accentColor}` }}></div>
                                 <div style={{ fontWeight: 800, fontSize: '18px', color: textColor, marginBottom: '6px' }}>{exp.role}</div>
                                 <div style={{ fontSize: '13px', fontWeight: 700, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>{exp.company} {exp.start_date ? <><span style={{ color: mutedColor, margin: '0 6px' }}>|</span><span style={{ color: mutedColor }}>{exp.start_date} — {exp.end_date}</span></> : ''}</div>
                                 {exp.description && <div style={{ fontSize: '15px', color: isDark ? 'rgba(255,255,255,0.6)' : '#555', lineHeight: 1.6 }}>{exp.description}</div>}
@@ -304,7 +447,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', borderLeft: `2px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, paddingLeft: '24px', marginLeft: '16px' }}>
                         {education.map((edu: any, i: number) => (
                             <div key={i} style={{ position: 'relative' }}>
-                                <div style={{ position: 'absolute', left: '-33px', top: '4px', width: '16px', height: '16px', borderRadius: '50%', background: isDark ? '#030712' : '#f9fafb', border: `4px solid ${accentColor}99` }}></div>
+                                <div style={{ position: 'absolute', left: '-33px', top: '4px', width: '16px', height: '16px', borderRadius: '50%', background: isDark ? '#0D0D0F' : '#F5F3EE', border: `4px solid ${accentColor}99` }}></div>
                                 <div style={{ fontWeight: 800, fontSize: '18px', color: textColor, marginBottom: '6px' }}>{edu.degree}</div>
                                 <div style={{ fontSize: '13px', fontWeight: 700, color: `${accentColor}cc`, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>{edu.institution} <span style={{ color: mutedColor, margin: '0 6px' }}>|</span> <span style={{ color: mutedColor }}>{edu.start_date} — {edu.end_date}</span></div>
                                 {edu.description && <div style={{ fontSize: '15px', color: isDark ? 'rgba(255,255,255,0.6)' : '#555', lineHeight: 1.6 }}>{edu.description}</div>}
@@ -332,7 +475,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                     {cert.image ? <img src={cert.image} style={{ width: '100%', height: '100%', objectFit: "cover" }} /> : <Trophy className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
                                 </div>
                                 <div>
-                                    <div style={{ fontWeight: 800, fontSize: "16px', color: textColor, marginBottom: '4px" }}>{cert.name}</div>
+                                    <div style={{ fontWeight: 800, fontSize: '16px', color: textColor, marginBottom: '4px' }}>{cert.name}</div>
                                     <div style={{ fontSize: '13px', fontWeight: 600, color: mutedColor }}>{cert.issuer} • {cert.date}</div>
                                 </div>
                             </motion.div>
@@ -345,11 +488,16 @@ export default function PortfolioShow({ profile, representative, business, team_
 
     // Team Roster Section
     const TeamRosterSection = () => (team_members && team_members.length > 0) ? (
-        <div style={{ marginBottom: '80px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '24px', color: isDark ? 'white' : '#111', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div id="team-roster" style={{ marginBottom: '80px', scrollMarginTop: '100px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '8px', color: isDark ? 'white' : '#111', display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <span style={{ width: '32px', height: '2px', background: `linear-gradient(90deg, ${accentColor}, transparent)` }}></span>
-                Team Representatives
+                {isMainBusiness ? 'Our Leadership & Team Specialists' : `Specialists & Representatives at ${business?.name || 'Our Firm'}`}
             </h3>
+            <p style={{ color: mutedColor, fontSize: '14px', marginBottom: '24px' }}>
+                {isMainBusiness
+                    ? `Meet our verified architects, engineers, and project leads driving design excellence at ${business?.name || profile.name}.`
+                    : `Our multi-disciplinary team driving signature projects at ${business?.name || 'our firm'}.`}
+            </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '16px' }}>
                 {team_members.map((member) => (
                     <Link
@@ -361,12 +509,13 @@ export default function PortfolioShow({ profile, representative, business, team_
                             whileHover={{ y: -4, borderColor: accentColor }}
                             style={{ padding: '20px', background: isDark ? 'rgba(255,255,255,0.03)' : '#fff', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`, borderRadius: '20px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', transition: 'all 0.2s' }}
                         >
-                            <div style={{ width: '64px', height: '64px', borderRadius: '50%', overflow: 'hidden', background: `linear-gradient(135deg, ${accentColor}, #db2777)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', fontWeight: 900, color: 'white', marginBottom: '12px' }}>
+                            <div style={{ width: '64px', height: '64px', borderRadius: '20px', overflow: 'hidden', background: member.avatar ? 'transparent' : 'linear-gradient(135deg, #C9A227, #8A6814)', border: '1px solid rgba(201,162,39,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', fontWeight: 900, color: 'white', marginBottom: '12px' }}>
                                 {member.avatar ? <img src={member.avatar} alt={member.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : member.name.charAt(0)}
                             </div>
                             <div style={{ fontWeight: 800, fontSize: '15px', color: textColor, marginBottom: '2px' }}>{member.name}</div>
                             {member.job_title && <div style={{ fontSize: '12px', fontWeight: 700, color: accentColor }}>{member.job_title}</div>}
                             <div style={{ fontSize: '11px', color: mutedColor, marginTop: '6px' }}>@{member.username}</div>
+                            <div style={{ marginTop: '10px', fontSize: '11px', fontWeight: 700, color: accentColor }}>View Representative Card →</div>
                         </motion.div>
                     </Link>
                 ))}
@@ -381,7 +530,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                     <div style={{ fontSize: "28px" }}><MapPin className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
                     <div>
-                        <div style={{ fontSize: "11px', fontWeight: 800, textTransform: 'uppercase', color: accentColor, letterSpacing: '0.05em" }}>Address</div>
+                        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: accentColor, letterSpacing: '0.05em' }}>Address</div>
                         <div style={{ fontSize: '15px', fontWeight: 600, color: textColor }}>{business.address}</div>
                     </div>
                 </div>
@@ -390,7 +539,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                     <div style={{ fontSize: "28px" }}><Clock className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
                     <div>
-                        <div style={{ fontSize: "11px', fontWeight: 800, textTransform: 'uppercase', color: accentColor, letterSpacing: '0.05em" }}>Business Hours</div>
+                        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: accentColor, letterSpacing: '0.05em' }}>Business Hours</div>
                         <div style={{ fontSize: '15px', fontWeight: 600, color: textColor }}>{business.business_hours}</div>
                     </div>
                 </div>
@@ -399,142 +548,1539 @@ export default function PortfolioShow({ profile, representative, business, team_
     ) : null;
 
     const CTASection = () => (
-        <div style={{ textAlign: 'center', padding: '80px 24px', background: isDark ? `linear-gradient(135deg, ${accentColor}08, rgba(255,255,255,0.01))` : 'linear-gradient(135deg, #f9fafb, #f3f4f6)', borderRadius: '32px', margin: '80px 0', border: `1px solid ${isDark ? `${accentColor}18` : 'rgba(0,0,0,0.05)'}` }}>
-            <h2 style={{ fontSize: 'clamp(2rem, 5vw, 3.5rem)', fontWeight: 900, marginBottom: '32px', letterSpacing: '-0.02em', color: textColor }}>Ready to collaborate?</h2>
-            <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} href={business?.calendly_url || data.cta_link || `mailto:${business?.email || actualRepresentative.email || profile.email}`} style={{ display: 'inline-block', background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`, color: 'white', padding: '20px 40px', borderRadius: '99px', fontSize: '16px', fontWeight: 800, textDecoration: 'none', boxShadow: `0 10px 30px ${accentColor}55`, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <div style={{ textAlign: 'center', padding: '80px 24px', background: isDark ? `linear-gradient(135deg, ${accentColor}08, rgba(255,255,255,0.01))` : 'linear-gradient(135deg, #F5F3EE, #f3f4f6)', borderRadius: '24px', margin: '80px 0', border: `1px solid ${isDark ? `${accentColor}18` : 'rgba(0,0,0,0.05)'}` }}>
+            <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} href={business?.calendly_url || data.cta_link || `mailto:${business?.email || actualRepresentative.email || profile.email}`} style={{ display: 'inline-block', background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`, color: 'white', padding: '20px 40px', borderRadius: '99px', fontSize: '16px', fontWeight: 800, textDecoration: 'none', boxShadow: `0 10px 30px ${accentColor}33`, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 {data.cta_text || (isBusinessAccount ? 'Get In Touch With Us' : "Let's Work Together")}
             </motion.a>
         </div>
     );
 
     // ──────────────────────────────────────────────────────────────────────────
-    // UPPER PORTION: Representative Profile Card
+    // UPPER PORTION: Representative / Business Hero Card (Luminescent Hero Aura)
     // ──────────────────────────────────────────────────────────────────────────
-    const RepresentativeUpperSection = () => (
-        <div style={{ maxWidth: '1000px', margin: '0 auto 60px', padding: '0 24px' }}>
-            <div style={{ background: isDark ? 'radial-gradient(ellipse at 50% 0%, rgba(124,58,237,0.15), rgba(255,255,255,0.02))' : '#fff', border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'}`, borderRadius: '32px', padding: '40px 32px', boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.4)' : '0 10px 40px rgba(0,0,0,0.05)', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
-                
-                {/* Representative Avatar */}
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-                    <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', damping: 20, stiffness: 200 }} style={{ width: '110px', height: '110px', borderRadius: '50%', overflow: 'hidden', border: `4px solid ${accentColor}`, background: `linear-gradient(135deg, ${accentColor}, #db2777)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '38px', fontWeight: 900, color: 'white', boxShadow: `0 15px 30px ${accentColor}44` }}>
-                        {actualRepresentative.avatar ? <img src={actualRepresentative.avatar} alt={actualRepresentative.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : repInitials}
-                    </motion.div>
-                </div>
+    const RepresentativeUpperSection = () => {
+        if (isMainBusiness) {
+            // ─────────────────────────────────────────────────────────────
+            // 🏛️ MAIN BUSINESS ACCOUNT HERO: Focus 100% on the Business Entity
+            // ─────────────────────────────────────────────────────────────
+            const firmAvatar = business?.avatar || profile.avatar;
+            const firmName = business?.name || profile.name;
+            const firmTagline = business?.tagline || profile.tagline || data.tagline;
+            const firmBio = business?.bio || data.about_us;
 
-                {/* Representative Name & Role */}
-                <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 900, margin: '0 0 6px', color: textColor, letterSpacing: '-0.02em' }}>
-                    {!isBusinessAccount && <span style={{display: 'block', fontSize: '16px', color: accentColor, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '8px'}}>Hi, I am</span>}
-                    {actualRepresentative.name}
-                </h1>
-                
-                {actualRepresentative.job_title && (
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '12px' }}>
-                        {actualRepresentative.job_title} {actualRepresentative.department ? `• ${actualRepresentative.department}` : ''}
-                    </div>
-                )}
+            return (
+                <div style={{ maxWidth: '1100px', margin: '0 auto 60px', padding: '0 24px', position: 'relative' }}>
+                    {/* Ambient Background Aura */}
+                    <div style={{
+                        position: 'absolute',
+                        top: '-40px',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        width: 'min(90vw, 850px)',
+                        height: '380px',
+                        background: `radial-gradient(ellipse at center, ${accentColor}20 0%, rgba(139,92,246,0.05) 50%, transparent 75%)`,
+                        filter: 'blur(70px)',
+                        zIndex: 0,
+                        pointerEvents: 'none'
+                    }} />
 
-                {/* Business Affiliation Badge */}
-                {business && (
-                    <div style={{ marginBottom: '20px' }}>
-                        <Link href={`/p/${business.username}`} style={{ textDecoration: 'none' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.9)' : '#374151', padding: '6px 16px', borderRadius: '99px', fontSize: '13px', fontWeight: 700, border: `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)'}` }}>
-                                <span><Building className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span> Representing <strong>{business.name}</strong>
+                    <div style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        background: isDark
+                            ? 'linear-gradient(180deg, rgba(15,23,42,0.85) 0%, rgba(9,13,34,0.92) 100%)'
+                            : '#fff',
+                        backdropFilter: 'blur(30px)',
+                        WebkitBackdropFilter: 'blur(30px)',
+                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+                        borderRadius: '24px',
+                        padding: 'clamp(32px, 5vw, 56px) clamp(24px, 4vw, 48px)',
+                        boxShadow: isDark
+                            ? `0 20px 50px -15px rgba(0,0,0,0.6), 0 0 40px -15px rgba(139,92,246,0.12)`
+                            : '0 20px 50px -10px rgba(0,0,0,0.06)',
+                        textAlign: 'center',
+                        overflow: 'hidden'
+                    }}>
+                        {/* Top Accent Line */}
+                        <div style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: '15%',
+                            right: '15%',
+                            height: '2px',
+                            background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)`,
+                        }} />
+
+                        {/* Enterprise Badge */}
+                        <div style={{ marginBottom: '20px' }}>
+                            <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '6px 18px',
+                                borderRadius: '99px',
+                                fontSize: '11px',
+                                fontWeight: 800,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.12em',
+                                background: `linear-gradient(135deg, ${accentColor}22, rgba(255,255,255,0.04))`,
+                                border: `1px solid ${accentColor}44`,
+                                color: isDark ? '#e9d5ff' : accentColor,
+                            }}>
+                                <Building style={{ width: '13px', height: '13px' }} />
+                                Verified Enterprise Studio ✦ Official Flagship Portfolio
                             </span>
+                        </div>
+
+                        {/* Business Logo with Smart Halo */}
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px', position: 'relative' }}>
+                            <div style={{ position: 'relative' }}>
+                                <motion.div
+                                    initial={{ scale: 0.8, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    transition={{ type: 'spring', damping: 20, stiffness: 200 }}
+                                    style={{
+                                        width: '128px',
+                                        height: '128px',
+                                        borderRadius: '24px',
+                                        overflow: 'hidden',
+                                        border: `3px solid ${accentColor}`,
+                                        background: `linear-gradient(135deg, ${accentColor}, #8A6814)`,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '44px',
+                                        fontWeight: 900,
+                                        color: 'white',
+                                        boxShadow: `0 16px 40px ${accentColor}33`,
+                                        position: 'relative',
+                                        zIndex: 2
+                                    }}
+                                >
+                                    {firmAvatar ? (
+                                        <img src={firmAvatar} alt={firmName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                    ) : businessInitials}
+                                </motion.div>
+
+                                <div style={{
+                                    position: 'absolute',
+                                    bottom: '-4px',
+                                    right: '-4px',
+                                    width: '34px',
+                                    height: '34px',
+                                    borderRadius: '50%',
+                                    background: '#10b981',
+                                    border: `3px solid ${isDark ? '#0b0f1a' : '#fff'}`,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: 'white',
+                                    boxShadow: '0 4px 12px rgba(16,185,129,0.4)',
+                                    zIndex: 3,
+                                }} title="Verified ArhiLikha Enterprise Credentials">
+                                    <Sparkles style={{ width: '16px', height: '16px' }} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Availability Pill */}
+                        {data.availability_status && availabilityMap[data.availability_status] && (
+                            <div style={{ marginBottom: '18px' }}>
+                                <span style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    padding: '6px 18px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 800,
+                                    background: availabilityMap[data.availability_status].bg,
+                                    border: `1px solid ${availabilityMap[data.availability_status].border}`,
+                                    color: isDark ? '#fff' : '#111',
+                                    letterSpacing: '0.04em',
+                                    boxShadow: '0 4px 15px rgba(0,0,0,0.1)'
+                                }}>
+                                    <span style={{
+                                        width: '8px',
+                                        height: '8px',
+                                        borderRadius: '50%',
+                                        background: availabilityMap[data.availability_status].dotColor,
+                                        boxShadow: `0 0 10px ${availabilityMap[data.availability_status].dotColor}`
+                                    }} />
+                                    {availabilityMap[data.availability_status].label}
+                                </span>
+                            </div>
+                        )}
+
+                        {/* Business Name */}
+                        <h1 style={{
+                            fontSize: 'clamp(2.4rem, 5.5vw, 4rem)',
+                            fontWeight: 900,
+                            margin: '0 0 10px',
+                            color: textColor,
+                            letterSpacing: '-0.03em',
+                            lineHeight: 1.1
+                        }}>
+                            {firmName}
+                        </h1>
+
+                        {/* Business Tagline */}
+                        {firmTagline && (
+                            <div style={{ fontSize: '18px', fontWeight: 700, color: accentColor, marginBottom: '20px', letterSpacing: '-0.01em' }}>
+                                {firmTagline}
+                            </div>
+                        )}
+
+                        {/* Business Bio / Description */}
+                        {firmBio && (
+                            <p style={{ color: mutedColor, fontSize: '16px', maxWidth: '720px', margin: '0 auto 28px', lineHeight: 1.7, fontWeight: 400 }}>
+                                {firmBio}
+                            </p>
+                        )}
+
+                        {/* Highlights Counter in Hero */}
+                        {highlights && highlights.length > 0 && (
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(auto-fit, minmax(140px, 1fr))`,
+                                gap: '16px',
+                                maxWidth: '820px',
+                                margin: '0 auto 36px',
+                                padding: '18px 24px',
+                                borderRadius: '22px',
+                                background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
+                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'}`,
+                            }}>
+                                {highlights.map((h: any, i: number) => (
+                                    <div key={i} style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: 'clamp(1.6rem, 3.2vw, 2.3rem)', fontWeight: 900, color: accentColor, lineHeight: 1.1 }}>
+                                            {h.value}
+                                        </div>
+                                        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: mutedColor, marginTop: '4px' }}>
+                                            {h.label}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Quick Corporate Action Buttons */}
+                        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                            {(business?.email || profile.email) && (
+                                <a
+                                    href={`mailto:${business?.email || profile.email}`}
+                                    style={{
+                                        background: isDark ? 'linear-gradient(135deg, #C9A227, #9B6E16)' : 'linear-gradient(135deg, #B88E18, #8A5F12)',
+                                        color: 'white',
+                                        padding: '13px 28px',
+                                        borderRadius: '12px',
+                                        textDecoration: 'none',
+                                        fontSize: '13px',
+                                        fontWeight: 800,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        boxShadow: `0 8px 24px ${accentColor}44`,
+                                        transition: 'all 0.2s',
+                                    }}
+                                >
+                                    <Mail className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Contact Head Office
+                                </a>
+                            )}
+                            {(business?.phone || actualRepresentative.phone) && (
+                                <a
+                                    href={`tel:${business?.phone || actualRepresentative.phone}`}
+                                    style={{
+                                        background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6',
+                                        color: textColor,
+                                        padding: '13px 24px',
+                                        borderRadius: '12px',
+                                        textDecoration: 'none',
+                                        fontSize: '13px',
+                                        fontWeight: 700,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`
+                                    }}
+                                >
+                                    <Phone className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Call Office
+                                </a>
+                            )}
+                            {business?.calendly_url && (
+                                <a
+                                    href={business.calendly_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{
+                                        background: 'linear-gradient(135deg, #10b981, #059669)',
+                                        color: 'white',
+                                        padding: '13px 26px',
+                                        borderRadius: '12px',
+                                        textDecoration: 'none',
+                                        fontSize: '13px',
+                                        fontWeight: 800,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        boxShadow: '0 8px 24px rgba(16,185,129,0.3)',
+                                    }}
+                                >
+                                    <Calendar className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Schedule Consultation
+                                </a>
+                            )}
+                            {team_members && team_members.length > 0 && (
+                                <a
+                                    href="#team-roster"
+                                    style={{
+                                        background: isDark ? 'rgba(255,255,255,0.05)' : '#fff',
+                                        color: isDark ? 'rgba(255,255,255,0.8)' : '#4b5563',
+                                        padding: '13px 22px',
+                                        borderRadius: '12px',
+                                        textDecoration: 'none',
+                                        fontSize: '13px',
+                                        fontWeight: 700,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'}`
+                                    }}
+                                >
+                                    <User className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Meet Our Team ({team_members.length})
+                                </a>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        if (isTeamMember && business) {
+            // ─────────────────────────────────────────────────────────────
+            // 💼 TEAM MEMBER SUB-ACCOUNT HERO: Dual Credibility Architecture
+            // Focus on the Business + Touch of that Representative
+            // ─────────────────────────────────────────────────────────────
+            const repName = actualRepresentative.name;
+            const repFirst = repName.split(' ')[0];
+            const repRole = actualRepresentative.job_title || 'Design & Project Representative';
+            const repDept = actualRepresentative.department;
+            const repBio = actualRepresentative.bio || actualRepresentative.tagline ||
+                `Official representative for ${business.name}. Guiding our clients through signature design, technical execution, and project realization.`;
+
+            return (
+                <div style={{ maxWidth: '1100px', margin: '0 auto 60px', padding: '0 24px', position: 'relative' }}>
+                    {/* Ambient Background Aura */}
+                    <div style={{
+                        position: 'absolute',
+                        top: '-40px',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        width: 'min(90vw, 850px)',
+                        height: '380px',
+                        background: `radial-gradient(ellipse at center, ${accentColor}20 0%, rgba(139,92,246,0.05) 50%, transparent 75%)`,
+                        filter: 'blur(70px)',
+                        zIndex: 0,
+                        pointerEvents: 'none'
+                    }} />
+
+                    <div style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        background: isDark
+                            ? 'linear-gradient(180deg, rgba(15,23,42,0.85) 0%, rgba(9,13,34,0.92) 100%)'
+                            : '#fff',
+                        backdropFilter: 'blur(30px)',
+                        WebkitBackdropFilter: 'blur(30px)',
+                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+                        borderRadius: '24px',
+                        padding: 'clamp(32px, 5vw, 56px) clamp(24px, 4vw, 48px)',
+                        boxShadow: isDark
+                            ? `0 20px 50px -15px rgba(0,0,0,0.6), 0 0 40px -15px rgba(139,92,246,0.12)`
+                            : '0 20px 50px -10px rgba(0,0,0,0.06)',
+                        textAlign: 'center',
+                        overflow: 'hidden'
+                    }}>
+                        {/* Top Accent Line */}
+                        <div style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: '15%',
+                            right: '15%',
+                            height: '2px',
+                            background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)`,
+                        }} />
+
+                        {/* Top Enterprise Affiliation Ribbon (Links to Parent Business) */}
+                        <div style={{ marginBottom: '22px' }}>
+                            <Link
+                                href={`/p/${business.username}/portfolio`}
+                                style={{
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '10px',
+                                    padding: '8px 20px',
+                                    borderRadius: '99px',
+                                    background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+                                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'}`,
+                                    transition: 'all 0.2s ease',
+                                    boxShadow: '0 4px 15px rgba(0,0,0,0.08)'
+                                }}
+                            >
+                                {business.avatar && (
+                                    <img
+                                        src={business.avatar}
+                                        alt={business.name}
+                                        style={{ width: '22px', height: '22px', borderRadius: '50%', objectFit: 'cover' }}
+                                    />
+                                )}
+                                <span style={{ fontSize: '13px', fontWeight: 700, color: isDark ? 'rgba(255,255,255,0.9)' : '#1f2937' }}>
+                                    Official Representative of <strong>{business.name}</strong>
+                                </span>
+                                <span style={{
+                                    fontSize: '10px',
+                                    fontWeight: 800,
+                                    padding: '2px 8px',
+                                    borderRadius: '99px',
+                                    background: 'rgba(16,185,129,0.15)',
+                                    color: '#10b981',
+                                    border: '1px solid rgba(16,185,129,0.3)',
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '0.06em'
+                                }}>
+                                    ✦ Verified Firm
+                                </span>
+                            </Link>
+                        </div>
+
+                        {/* Representative Headshot with Smart NFC Halo */}
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '22px', position: 'relative' }}>
+                            <div style={{ position: 'relative' }}>
+                                <motion.div
+                                    initial={{ scale: 0.8, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    transition={{ type: 'spring', damping: 20, stiffness: 200 }}
+                                    style={{
+                                        width: '120px',
+                                        height: '120px',
+                                        borderRadius: '50%',
+                                        overflow: 'hidden',
+                                        border: `3px solid ${accentColor}`,
+                                        background: `linear-gradient(135deg, ${accentColor}, #8A6814)`,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '40px',
+                                        fontWeight: 900,
+                                        color: 'white',
+                                        boxShadow: `0 16px 40px ${accentColor}33`,
+                                        position: 'relative',
+                                        zIndex: 2
+                                    }}
+                                >
+                                    {actualRepresentative.avatar ? (
+                                        <img src={actualRepresentative.avatar} alt={repName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                    ) : repInitials}
+                                </motion.div>
+
+                                <div style={{
+                                    position: 'absolute',
+                                    bottom: '2px',
+                                    right: '2px',
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '50%',
+                                    background: '#10b981',
+                                    border: `3px solid ${isDark ? '#0b0f1a' : '#fff'}`,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: 'white',
+                                    boxShadow: '0 4px 12px rgba(16,185,129,0.4)',
+                                    zIndex: 3,
+                                }} title={`Verified ArhiLikha NFC Smart Representative for ${business.name}`}>
+                                    <Sparkles style={{ width: '15px', height: '15px' }} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Availability Status */}
+                        {data.availability_status && availabilityMap[data.availability_status] && (
+                            <div style={{ marginBottom: '16px' }}>
+                                <span style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    padding: '6px 18px',
+                                    borderRadius: '99px',
+                                    fontSize: '12px',
+                                    fontWeight: 800,
+                                    background: availabilityMap[data.availability_status].bg,
+                                    border: `1px solid ${availabilityMap[data.availability_status].border}`,
+                                    color: isDark ? '#fff' : '#111',
+                                    letterSpacing: '0.04em',
+                                    boxShadow: '0 4px 15px rgba(0,0,0,0.1)'
+                                }}>
+                                    <span style={{
+                                        width: '8px',
+                                        height: '8px',
+                                        borderRadius: '50%',
+                                        background: availabilityMap[data.availability_status].dotColor,
+                                        boxShadow: `0 0 10px ${availabilityMap[data.availability_status].dotColor}`
+                                    }} />
+                                    {availabilityMap[data.availability_status].label}
+                                </span>
+                            </div>
+                        )}
+
+                        {/* Representative Name */}
+                        <h1 style={{
+                            fontSize: 'clamp(2.2rem, 5vw, 3.6rem)',
+                            fontWeight: 900,
+                            margin: '0 0 6px',
+                            color: textColor,
+                            letterSpacing: '-0.03em',
+                            lineHeight: 1.1
+                        }}>
+                            {repName}
+                        </h1>
+
+                        {/* Role & Department at Business */}
+                        <div style={{ fontSize: '16px', fontWeight: 800, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '16px' }}>
+                            {repRole} {repDept ? `• ${repDept}` : ''}
+                        </div>
+
+                        {/* Representative Personal Message / Bio */}
+                        {repBio && (
+                            <p style={{ color: mutedColor, fontSize: '16px', maxWidth: '660px', margin: '0 auto 28px', lineHeight: 1.7, fontWeight: 400 }}>
+                                {repBio}
+                            </p>
+                        )}
+
+                        {/* Institutional Credibility Callout Banner */}
+                        <div style={{
+                            maxWidth: '760px',
+                            margin: '0 auto 32px',
+                            padding: '16px 20px',
+                            borderRadius: '20px',
+                            background: isDark ? 'rgba(124,58,237,0.08)' : 'rgba(124,58,237,0.04)',
+                            border: `1px solid ${isDark ? 'rgba(124,58,237,0.25)' : 'rgba(124,58,237,0.15)'}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: '14px',
+                            textAlign: 'left'
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: `${accentColor}22`, color: accentColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                    <Building className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <div style={{ fontSize: '12px', fontWeight: 800, color: textColor, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                        Corporate Backing & Standards
+                                    </div>
+                                    <div style={{ fontSize: '12px', color: mutedColor, marginTop: '2px' }}>
+                                        Representing <strong>{business.name}</strong> with full firm backing, insurance, and quality guarantees.
+                                    </div>
+                                </div>
+                            </div>
+                            <Link
+                                href={`/p/${business.username}/portfolio`}
+                                style={{
+                                    fontSize: '12px',
+                                    fontWeight: 800,
+                                    color: accentColor,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    whiteSpace: 'nowrap'
+                                }}
+                            >
+                                View Full Firm HQ ↗
+                            </Link>
+                        </div>
+
+                        {/* Executive Highlights Bar (Firm stats that empower this representative) */}
+                        {highlights && highlights.length > 0 && (
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(auto-fit, minmax(140px, 1fr))`,
+                                gap: '16px',
+                                maxWidth: '780px',
+                                margin: '0 auto 32px',
+                                padding: '16px 20px',
+                                borderRadius: '20px',
+                                background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
+                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'}`,
+                            }}>
+                                {highlights.map((h: any, i: number) => (
+                                    <div key={i} style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: 'clamp(1.5rem, 3vw, 2.2rem)', fontWeight: 900, color: accentColor, lineHeight: 1.1 }}>
+                                            {h.value}
+                                        </div>
+                                        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: mutedColor, marginTop: '4px' }}>
+                                            {h.label}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Direct Representative Action Buttons */}
+                        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                            {(actualRepresentative.email || profile.email) && (
+                                <a
+                                    href={`mailto:${actualRepresentative.email || profile.email}`}
+                                    style={{
+                                        background: isDark ? 'linear-gradient(135deg, #C9A227, #9B6E16)' : 'linear-gradient(135deg, #B88E18, #8A5F12)',
+                                        color: 'white',
+                                        padding: '12px 26px',
+                                        borderRadius: '12px',
+                                        textDecoration: 'none',
+                                        fontSize: '13px',
+                                        fontWeight: 800,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        boxShadow: `0 8px 24px ${accentColor}44`,
+                                        transition: 'all 0.2s',
+                                    }}
+                                >
+                                    <Mail className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Email {repFirst} Directly
+                                </a>
+                            )}
+                            {actualRepresentative.phone && (
+                                <a
+                                    href={`tel:${actualRepresentative.phone}`}
+                                    style={{
+                                        background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6',
+                                        color: textColor,
+                                        padding: '12px 22px',
+                                        borderRadius: '12px',
+                                        textDecoration: 'none',
+                                        fontSize: '13px',
+                                        fontWeight: 700,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`
+                                    }}
+                                >
+                                    <Phone className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Call {repFirst}'s Direct Line
+                                </a>
+                            )}
+                            {(actualRepresentative.calendly_url || business.calendly_url) && (
+                                <a
+                                    href={actualRepresentative.calendly_url || business.calendly_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{
+                                        background: 'linear-gradient(135deg, #10b981, #059669)',
+                                        color: 'white',
+                                        padding: '12px 24px',
+                                        borderRadius: '12px',
+                                        textDecoration: 'none',
+                                        fontSize: '13px',
+                                        fontWeight: 800,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        boxShadow: '0 8px 24px rgba(16,185,129,0.3)',
+                                    }}
+                                >
+                                    <Calendar className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Book Discovery Call
+                                </a>
+                            )}
+                            <Link
+                                href={`/p/${business.username}`}
+                                style={{
+                                    background: isDark ? 'rgba(255,255,255,0.05)' : '#fff',
+                                    color: isDark ? 'rgba(255,255,255,0.8)' : '#4b5563',
+                                    padding: '12px 20px',
+                                    borderRadius: '12px',
+                                    textDecoration: 'none',
+                                    fontSize: '13px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'}`
+                                }}
+                            >
+                                <Building className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Company Card ↗
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // ─────────────────────────────────────────────────────────────
+        // 👤 INDIVIDUAL / FREELANCER ACCOUNT HERO
+        // ─────────────────────────────────────────────────────────────
+        return (
+            <div style={{ maxWidth: '1100px', margin: '0 auto 50px', padding: '0 24px', position: 'relative' }}>
+                {/* Ambient Background Aura */}
+                <div style={{
+                    position: 'absolute',
+                    top: '-40px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: 'min(90vw, 750px)',
+                    height: '350px',
+                    background: `radial-gradient(ellipse at center, ${isDark ? 'rgba(201, 162, 39, 0.14)' : 'rgba(184, 142, 24, 0.16)'} 0%, transparent 70%)`,
+                    filter: 'blur(70px)',
+                    zIndex: 0,
+                    pointerEvents: 'none'
+                }} />
+
+                <div style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    background: isDark
+                        ? 'linear-gradient(135deg, rgba(21, 21, 24, 0.90) 0%, rgba(27, 27, 31, 0.92) 100%)'
+                        : 'linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 249, 245, 0.95) 100%)',
+                    backdropFilter: 'blur(28px)',
+                    WebkitBackdropFilter: 'blur(28px)',
+                    border: `1px solid ${isDark ? '#2A2A2F' : 'rgba(0, 0, 0, 0.07)'}`,
+                    borderRadius: '28px',
+                    padding: 'clamp(32px, 5vw, 52px) clamp(24px, 4vw, 44px)',
+                    boxShadow: isDark
+                        ? '0 14px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)'
+                        : '0 14px 36px -10px rgba(20,20,20,0.06), inset 0 1px 0 rgba(255,255,255,1)',
+                    textAlign: 'center',
+                    overflow: 'hidden'
+                }}>
+                    {/* Top Accent Line */}
+                    <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: '20%',
+                        right: '20%',
+                        height: '2px',
+                        background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)`,
+                    }} />
+
+                    {/* Avatar with Smart Squircle Halo */}
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '22px', position: 'relative' }}>
+                        <div style={{ position: 'relative' }}>
+                            <div style={{
+                                position: 'absolute',
+                                inset: '-3px',
+                                borderRadius: '30px',
+                                background: `linear-gradient(135deg, ${accentColor}40, rgba(201,162,39,0.15), ${accentColor}40)`,
+                                filter: 'blur(6px)',
+                                opacity: isDark ? 0.45 : 0.25,
+                                pointerEvents: 'none'
+                            }} />
+                            <motion.div
+                                initial={{ scale: 0.8, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ type: 'spring', damping: 20, stiffness: 200 }}
+                                style={{
+                                    width: '120px',
+                                    height: '120px',
+                                    borderRadius: '28px',
+                                    overflow: 'hidden',
+                                    border: `2px solid ${isDark ? 'rgba(201, 162, 39, 0.45)' : 'rgba(184, 142, 24, 0.35)'}`,
+                                    background: `linear-gradient(135deg, ${accentColor}, #8A6814)`,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '40px',
+                                    fontWeight: 900,
+                                    color: 'white',
+                                    boxShadow: isDark
+                                        ? `0 12px 32px rgba(0,0,0,0.5), 0 0 16px rgba(201, 162, 39, 0.18)`
+                                        : `0 12px 28px rgba(0,0,0,0.08), 0 0 14px rgba(184, 142, 24, 0.12)`,
+                                    position: 'relative',
+                                    zIndex: 2
+                                }}
+                            >
+                                {actualRepresentative.avatar ? (
+                                    <img src={actualRepresentative.avatar} alt={actualRepresentative.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                ) : repInitials}
+                            </motion.div>
+
+                            <div style={{
+                                position: 'absolute',
+                                bottom: '-2px',
+                                right: '-2px',
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '12px',
+                                background: '#10b981',
+                                border: `3px solid ${isDark ? '#151518' : '#fff'}`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'white',
+                                boxShadow: '0 4px 12px rgba(16,185,129,0.35)',
+                                zIndex: 3,
+                            }} title="Verified ArhiLikha NFC Smart Portfolio">
+                                <Sparkles style={{ width: '15px', height: '15px' }} />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Availability Status */}
+                    {data.availability_status && availabilityMap[data.availability_status] && (
+                        <div style={{ marginBottom: '18px' }}>
+                            <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '6px 18px',
+                                borderRadius: '99px',
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                background: availabilityMap[data.availability_status].bg,
+                                border: `1px solid ${availabilityMap[data.availability_status].border}`,
+                                color: isDark ? '#fff' : '#111',
+                                letterSpacing: '0.04em',
+                                boxShadow: '0 4px 15px rgba(0,0,0,0.1)'
+                            }}>
+                                <span style={{
+                                    width: '8px',
+                                    height: '8px',
+                                    borderRadius: '50%',
+                                    background: availabilityMap[data.availability_status].dotColor,
+                                    boxShadow: `0 0 10px ${availabilityMap[data.availability_status].dotColor}`
+                                }} />
+                                {availabilityMap[data.availability_status].label}
+                            </span>
+                        </div>
+                    )}
+
+                    {/* Kicker Pill Badge */}
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+                        <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '5px 14px',
+                            borderRadius: '999px',
+                            background: isDark ? 'rgba(201, 162, 39, 0.12)' : 'rgba(184, 142, 24, 0.10)',
+                            border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.28)' : 'rgba(184, 142, 24, 0.22)'}`,
+                            color: accentColor,
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.12em'
+                        }}>
+                            ✦ Featured Portfolio
+                        </span>
+                    </div>
+
+                    {/* Name */}
+                    <h1 style={{
+                        fontSize: 'clamp(1.9rem, 4.5vw, 3.2rem)',
+                        fontWeight: 900,
+                        margin: '0 0 8px',
+                        color: textColor,
+                        letterSpacing: '-0.03em',
+                        lineHeight: 1.15
+                    }}>
+                        {actualRepresentative.name}
+                    </h1>
+
+                    {actualRepresentative.job_title && (
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '14px' }}>
+                            {actualRepresentative.job_title} {actualRepresentative.department ? `• ${actualRepresentative.department}` : ''}
+                        </div>
+                    )}
+
+                    {/* Tagline */}
+                    {actualRepresentative.tagline && (
+                        <p style={{ color: mutedColor, fontSize: '15px', maxWidth: '640px', margin: '0 auto 26px', lineHeight: 1.65, fontWeight: 400 }}>
+                            {actualRepresentative.tagline}
+                        </p>
+                    )}
+
+                    {/* Highlights Counter */}
+                    {highlights && highlights.length > 0 && (
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: `repeat(auto-fit, minmax(140px, 1fr))`,
+                            gap: '16px',
+                            maxWidth: '780px',
+                            margin: '0 auto 30px',
+                            padding: '16px 20px',
+                            borderRadius: '20px',
+                            background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
+                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'}`,
+                        }}>
+                            {highlights.map((h: any, i: number) => (
+                                <div key={i} style={{ textAlign: 'center' }}>
+                                    <div style={{ fontSize: 'clamp(1.5rem, 3vw, 2.2rem)', fontWeight: 900, color: accentColor, lineHeight: 1.1 }}>
+                                        {h.value}
+                                    </div>
+                                    <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: mutedColor, marginTop: '4px' }}>
+                                        {h.label}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Quick Action Buttons */}
+                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+                        {actualRepresentative.email && (
+                            <a
+                                href={`mailto:${actualRepresentative.email}`}
+                                style={{
+                                    background: isDark
+                                        ? 'linear-gradient(135deg, #C9A227 0%, #A98225 100%)'
+                                        : 'linear-gradient(135deg, #B88E18 0%, #916B15 100%)',
+                                    color: '#FFFFFF',
+                                    padding: '11px 22px',
+                                    borderRadius: '14px',
+                                    textDecoration: 'none',
+                                    fontSize: '13px',
+                                    fontWeight: 800,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '7px',
+                                    boxShadow: isDark ? '0 6px 20px rgba(201,162,39,0.28)' : '0 6px 18px rgba(184,142,24,0.22)',
+                                    transition: 'all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                                }}
+                            >
+                                <Mail className="w-4 h-4" /> Get In Touch
+                            </a>
+                        )}
+                        {actualRepresentative.phone && (
+                            <a
+                                href={`tel:${actualRepresentative.phone}`}
+                                style={{
+                                    background: isDark ? '#18181C' : '#FFFFFF',
+                                    color: textColor,
+                                    padding: '11px 20px',
+                                    borderRadius: '14px',
+                                    textDecoration: 'none',
+                                    fontSize: '13px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '7px',
+                                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)'}`,
+                                    boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 2px 8px rgba(0,0,0,0.05)',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                <Phone className="w-4 h-4 text-[#C9A227]" /> Call Me
+                            </a>
+                        )}
+                        {data.resume_url && (
+                            <a
+                                href={data.resume_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                download
+                                style={{
+                                    background: 'linear-gradient(135deg, #10b981, #059669)',
+                                    color: '#FFFFFF',
+                                    padding: '11px 22px',
+                                    borderRadius: '14px',
+                                    textDecoration: 'none',
+                                    fontSize: '13px',
+                                    fontWeight: 800,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '7px',
+                                    boxShadow: '0 6px 20px rgba(16,185,129,0.25)',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                <FileText className="w-4 h-4" /> Resume (PDF) ↗
+                            </a>
+                        )}
+                        <Link
+                            href={`/p/${actualRepresentative.username}`}
+                            style={{
+                                background: isDark ? '#18181C' : '#FFFFFF',
+                                color: textColor,
+                                padding: '11px 20px',
+                                borderRadius: '14px',
+                                textDecoration: 'none',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '7px',
+                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)'}`,
+                                boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.25)' : '0 2px 8px rgba(0,0,0,0.05)',
+                                transition: 'all 0.2s',
+                            }}
+                        >
+                            <User className="w-4 h-4" /> Digital Card Profile
                         </Link>
                     </div>
-                )}
 
-                {/* Representative Bio / Tagline */}
-                {actualRepresentative.tagline && (
-                    <p style={{ color: mutedColor, fontSize: '15px', maxWidth: '600px', margin: '0 auto 24px', lineHeight: 1.6, fontWeight: 500 }}>
-                        {actualRepresentative.tagline}
-                    </p>
-                )}
-
-                {/* Representative Quick Actions */}
-                <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                    {actualRepresentative.email && (
-                        <a href={`mailto:${actualRepresentative.email}`} style={{ background: accentColor, color: 'white', padding: '10px 20px', borderRadius: '12px', textDecoration: 'none', fontSize: '13px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: "6px" }}>
-                            <Mail className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {isBusinessAccount ? 'Contact Representative' : 'Email Me'}
-                        </a>
-                    )}
-                    {actualRepresentative.phone && (
-                        <a href={`tel:${actualRepresentative.phone}`} style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6', color: textColor, padding: '10px 20px', borderRadius: '12px', textDecoration: 'none', fontSize: '13px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}` }}>
-                            <Phone className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {isBusinessAccount ? 'Call Direct' : 'Call Me'}
-                        </a>
-                    )}
-                    <Link href={`/p/${actualRepresentative.username}`} style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6', color: textColor, padding: '10px 20px', borderRadius: '12px', textDecoration: 'none', fontSize: '13px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}` }}>
-                        <User className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {isBusinessAccount ? 'View Card Profile' : 'View My Profile'}
-                    </Link>
+                    {/* Direct Auto-Scroll Trigger to Portfolio Data (Specifically helpful on mobile screens) */}
+                    <div style={{ marginTop: '24px' }}>
+                        <button
+                            type="button"
+                            onClick={() => scrollToData(true)}
+                            style={{
+                                background: isDark ? 'rgba(255,255,255,0.04)' : '#f8f9fa',
+                                color: isDark ? 'rgba(255,255,255,0.75)' : '#4b5563',
+                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+                                padding: '8px 18px',
+                                borderRadius: '999px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                transition: 'all 0.2s',
+                            }}
+                            onMouseEnter={e => {
+                                e.currentTarget.style.borderColor = accentColor;
+                                e.currentTarget.style.color = textColor;
+                            }}
+                            onMouseLeave={e => {
+                                e.currentTarget.style.borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+                                e.currentTarget.style.color = isDark ? 'rgba(255,255,255,0.75)' : '#4b5563';
+                            }}
+                        >
+                            <span>Explore Portfolio Details & Case Studies</span>
+                            <ChevronDown className="w-3.5 h-3.5 animate-bounce" style={{ color: accentColor }} />
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
-    );
+        );
+    };
 
     // ──────────────────────────────────────────────────────────────────────────
-    // LOWER PORTION: Business Portfolio Layout
+    // LOWER PORTION: Portfolio Layout (Signature Template, Editorial, and Grid)
     // ──────────────────────────────────────────────────────────────────────────
     let ProjectsLayoutComponent = (
         <div style={{ maxWidth: '100%', margin: '0 auto', overflowX: 'hidden' }}>
             <AnimatePresence mode="wait">
-                <motion.div key={activeTag || 'all'} variants={containerVariants} initial="hidden" animate="show" style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
-                    {filteredProjects.map((p: any) => (
-                        <motion.div
-                            key={p.id}
-                            layoutId={`project-container-${p.id}`}
-                            onClick={() => setSelectedProject(p)}
-                            initial={{ opacity: 0, y: 50 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, margin: "-100px" }}
-                            transition={{ duration: 0.6, type: 'spring' }}
-                            style={{ 
-                                position: 'relative', height: '80vh', minHeight: '600px', 
-                                borderRadius: '32px', overflow: 'hidden', cursor: 'pointer',
-                                background: isDark ? '#000' : '#fff',
-                                boxShadow: isDark ? '0 30px 60px rgba(0,0,0,0.5)' : '0 30px 60px rgba(0,0,0,0.1)'
-                            }}
-                        >
-                            <motion.div 
-                                style={{ position: 'absolute', inset: 0 }}
-                                whileHover={{ scale: 1.05 }}
-                                transition={{ duration: 0.8, ease: 'easeOut' }}
+                {viewMode === 'signature' ? (
+                    <motion.div key={`signature-${templateStyle}-${activeTag || 'all'}`} variants={containerVariants} initial="hidden" animate="show">
+                        {/* ── 1. MASONRY TEMPLATE STYLE (Creative Masonry) ── */}
+                        {templateStyle === 'masonry' && (
+                            <div style={{
+                                columnCount: 'auto',
+                                columnWidth: '340px',
+                                columnGap: '28px',
+                            }}>
+                                {filteredProjects.map((p: any, idx: number) => {
+                                    const isTall = idx % 2 === 0;
+                                    return (
+                                        <motion.div
+                                            key={p.id}
+                                            layoutId={`project-container-${p.id}`}
+                                            onClick={() => setSelectedProject(p)}
+                                            whileHover={{ y: -8 }}
+                                            initial={{ opacity: 0, y: 30 }}
+                                            whileInView={{ opacity: 1, y: 0 }}
+                                            viewport={{ once: true }}
+                                            transition={{ duration: 0.4 }}
+                                            style={{
+                                                breakInside: 'avoid',
+                                                marginBottom: '28px',
+                                                borderRadius: '26px',
+                                                overflow: 'hidden',
+                                                cursor: 'pointer',
+                                                position: 'relative',
+                                                background: isDark
+                                                    ? 'linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.015) 100%)'
+                                                    : '#fff',
+                                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+                                                boxShadow: isDark
+                                                    ? '0 16px 40px rgba(0,0,0,0.4)'
+                                                    : '0 10px 30px rgba(0,0,0,0.05)',
+                                                transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
+                                            }}
+                                            onMouseEnter={(e) => {
+                                                e.currentTarget.style.borderColor = `${accentColor}77`;
+                                                e.currentTarget.style.boxShadow = isDark
+                                                    ? `0 20px 45px -10px rgba(0,0,0,0.6), 0 0 30px ${accentColor}22`
+                                                    : `0 20px 45px -10px rgba(0,0,0,0.1), 0 0 25px ${accentColor}22`;
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                e.currentTarget.style.borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+                                                e.currentTarget.style.boxShadow = isDark ? '0 16px 40px rgba(0,0,0,0.4)' : '0 10px 30px rgba(0,0,0,0.05)';
+                                            }}
+                                        >
+                                            {/* Watermark Index Number */}
+                                            <span style={{
+                                                position: 'absolute',
+                                                top: '16px',
+                                                right: '20px',
+                                                fontSize: '34px',
+                                                fontWeight: 900,
+                                                color: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                                                zIndex: 3,
+                                                userSelect: 'none',
+                                                letterSpacing: '-0.03em',
+                                            }}>
+                                                {String(idx + 1).padStart(2, '0')}
+                                            </span>
+
+                                            <div style={{ height: isTall ? '320px' : '230px', position: 'relative', overflow: 'hidden', background: isDark ? '#0a0f1d' : '#f3f4f6' }}>
+                                                {p.image ? (
+                                                    <motion.img
+                                                        layoutId={`project-image-${p.id}`}
+                                                        src={p.image}
+                                                        alt={p.title}
+                                                        whileHover={{ scale: 1.06 }}
+                                                        transition={{ duration: 0.6, ease: 'easeOut' }}
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                    />
+                                                ) : (
+                                                    <div style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                        <FolderOpen style={{ width: '48px', height: '48px', opacity: 0.25 }} />
+                                                    </div>
+                                                )}
+
+                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.6) 0%, transparent 60%)', pointerEvents: 'none' }} />
+
+                                                {/* Floating Metric Pill */}
+                                                {p.metric && (
+                                                    <span style={{
+                                                        position: 'absolute',
+                                                        bottom: '12px',
+                                                        left: '12px',
+                                                        background: 'rgba(16,185,129,0.92)',
+                                                        backdropFilter: 'blur(8px)',
+                                                        color: 'white',
+                                                        padding: '4px 12px',
+                                                        borderRadius: '99px',
+                                                        fontSize: '11px',
+                                                        fontWeight: 800,
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px',
+                                                        boxShadow: '0 4px 12px rgba(16,185,129,0.3)',
+                                                        zIndex: 2,
+                                                    }}>
+                                                        <TrendingUp style={{ width: '12px', height: '12px' }} /> {p.metric}
+                                                    </span>
+                                                )}
+
+                                                {p.year && (
+                                                    <span style={{
+                                                        position: 'absolute',
+                                                        bottom: '12px',
+                                                        right: '12px',
+                                                        background: 'rgba(0,0,0,0.65)',
+                                                        backdropFilter: 'blur(8px)',
+                                                        color: 'rgba(255,255,255,0.9)',
+                                                        padding: '3px 10px',
+                                                        borderRadius: '99px',
+                                                        fontSize: '11px',
+                                                        fontWeight: 700,
+                                                        zIndex: 2,
+                                                    }}>
+                                                        {p.year}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div style={{ padding: '22px 24px 24px' }}>
+                                                {p.client_name && (
+                                                    <div style={{ color: '#10b981', fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                                        <Handshake style={{ width: '13px', height: '13px' }} /> {p.client_name}
+                                                    </div>
+                                                )}
+                                                <div style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '6px' }}>
+                                                    {p.subtitle || 'Case Study'}
+                                                </div>
+                                                <h4 style={{ fontSize: '19px', fontWeight: 900, color: textColor, margin: '0 0 10px', lineHeight: 1.25 }}>
+                                                    {p.title}
+                                                </h4>
+                                                {p.challenge && (
+                                                    <p style={{ fontSize: '13px', color: mutedColor, margin: '0 0 14px', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                        {p.challenge}
+                                                    </p>
+                                                )}
+                                                {p.tags && p.tags.length > 0 && (
+                                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                                        {p.tags.slice(0, 3).map((t: string) => (
+                                                            <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.75)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '99px' }}>
+                                                                {t}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </motion.div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* ── 2. CORPORATE CASE STUDY STYLE ── */}
+                        {templateStyle === 'corporate' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+                                {filteredProjects.map((p: any, idx: number) => (
+                                    <motion.div
+                                        key={p.id}
+                                        layoutId={`project-container-${p.id}`}
+                                        onClick={() => setSelectedProject(p)}
+                                        whileHover={{ y: -6 }}
+                                        initial={{ opacity: 0, y: 30 }}
+                                        whileInView={{ opacity: 1, y: 0 }}
+                                        viewport={{ once: true }}
+                                        transition={{ duration: 0.4 }}
+                                        style={{
+                                            display: 'grid',
+                                            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+                                            borderRadius: '28px',
+                                            overflow: 'hidden',
+                                            cursor: 'pointer',
+                                            background: isDark
+                                                ? 'linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)'
+                                                : '#fff',
+                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+                                            boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.4)' : '0 12px 36px rgba(0,0,0,0.05)',
+                                            transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
+                                        }}
+                                        onMouseEnter={(e) => {
+                                            e.currentTarget.style.borderColor = `${accentColor}66`;
+                                            e.currentTarget.style.boxShadow = isDark
+                                                ? `0 24px 60px -10px rgba(0,0,0,0.7), 0 0 35px ${accentColor}22`
+                                                : `0 20px 50px -10px rgba(0,0,0,0.1), 0 0 25px ${accentColor}18`;
+                                        }}
+                                        onMouseLeave={(e) => {
+                                            e.currentTarget.style.borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+                                            e.currentTarget.style.boxShadow = isDark ? '0 20px 50px rgba(0,0,0,0.4)' : '0 12px 36px rgba(0,0,0,0.05)';
+                                        }}
+                                    >
+                                        {/* Left: Media & Metric */}
+                                        <div style={{ position: 'relative', minHeight: '280px', overflow: 'hidden', background: isDark ? '#0b0f1a' : '#f3f4f6' }}>
+                                            {p.image ? (
+                                                <motion.img
+                                                    layoutId={`project-image-${p.id}`}
+                                                    src={p.image}
+                                                    alt={p.title}
+                                                    whileHover={{ scale: 1.05 }}
+                                                    transition={{ duration: 0.6 }}
+                                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                />
+                                            ) : (
+                                                <div style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                    <Building style={{ width: '56px', height: '56px', opacity: 0.25 }} />
+                                                </div>
+                                            )}
+
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 60%)', pointerEvents: 'none' }} />
+
+                                            {p.metric && (
+                                                <div style={{
+                                                    position: 'absolute',
+                                                    top: '18px',
+                                                    left: '18px',
+                                                    background: 'rgba(16,185,129,0.92)',
+                                                    backdropFilter: 'blur(10px)',
+                                                    color: 'white',
+                                                    padding: '6px 14px',
+                                                    borderRadius: '99px',
+                                                    fontSize: '12px',
+                                                    fontWeight: 800,
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px',
+                                                    boxShadow: '0 6px 16px rgba(16,185,129,0.3)',
+                                                }}>
+                                                    <TrendingUp style={{ width: '13px', height: '13px' }} /> {p.metric}
+                                                </div>
+                                            )}
+
+                                            {p.year && (
+                                                <span style={{
+                                                    position: 'absolute',
+                                                    bottom: '16px',
+                                                    left: '18px',
+                                                    background: 'rgba(0,0,0,0.65)',
+                                                    backdropFilter: 'blur(8px)',
+                                                    color: 'rgba(255,255,255,0.9)',
+                                                    padding: '4px 12px',
+                                                    borderRadius: '99px',
+                                                    fontSize: '11px',
+                                                    fontWeight: 700,
+                                                }}>
+                                                    {p.year}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {/* Right: Executive Case Study Content */}
+                                        <div style={{ padding: 'clamp(24px, 4vw, 36px)', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                                                {p.client_name && (
+                                                    <span style={{ color: '#10b981', fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                        <Handshake style={{ width: '13px', height: '13px' }} /> Client: {p.client_name}
+                                                    </span>
+                                                )}
+                                                <span style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                                                    {p.subtitle || 'Commercial Showcase'}
+                                                </span>
+                                            </div>
+
+                                            <h4 style={{ fontSize: 'clamp(1.4rem, 2.8vw, 1.9rem)', fontWeight: 900, color: textColor, margin: '0 0 14px', lineHeight: 1.25 }}>
+                                                {p.title}
+                                            </h4>
+
+                                            {p.challenge && (
+                                                <div style={{ fontSize: '14px', color: mutedColor, lineHeight: 1.6, marginBottom: '18px', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                    <strong style={{ color: isDark ? 'rgba(255,255,255,0.85)' : '#333' }}>Challenge: </strong>
+                                                    {p.challenge}
+                                                </div>
+                                            )}
+
+                                            {p.tags && p.tags.length > 0 && (
+                                                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '22px' }}>
+                                                    {p.tags.map((t: string) => (
+                                                        <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.75)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '4px 12px', borderRadius: '99px' }}>
+                                                            {t}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
+
+                                            <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                <span style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px',
+                                                    color: accentColor,
+                                                    fontWeight: 800,
+                                                    fontSize: '13px',
+                                                    letterSpacing: '0.04em',
+                                                    textTransform: 'uppercase',
+                                                }}>
+                                                    Read Full Case Study <ExternalLink style={{ width: '13px', height: '13px' }} />
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </motion.div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* ── 3. MINIMALIST SLIDE STYLE ── */}
+                        {templateStyle === 'minimalist' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}>
+                                {filteredProjects.map((p: any, idx: number) => (
+                                    <motion.div
+                                        key={p.id}
+                                        layoutId={`project-container-${p.id}`}
+                                        onClick={() => setSelectedProject(p)}
+                                        whileHover={{ y: -6 }}
+                                        initial={{ opacity: 0, y: 30 }}
+                                        whileInView={{ opacity: 1, y: 0 }}
+                                        viewport={{ once: true }}
+                                        transition={{ duration: 0.4 }}
+                                        style={{
+                                            borderRadius: '32px',
+                                            overflow: 'hidden',
+                                            cursor: 'pointer',
+                                            background: isDark ? '#050811' : '#fff',
+                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
+                                            boxShadow: isDark ? '0 24px 60px rgba(0,0,0,0.5)' : '0 16px 40px rgba(0,0,0,0.06)',
+                                        }}
+                                    >
+                                        <div style={{ height: 'clamp(280px, 45vh, 480px)', position: 'relative', overflow: 'hidden' }}>
+                                            {p.image ? (
+                                                <motion.img
+                                                    layoutId={`project-image-${p.id}`}
+                                                    src={p.image}
+                                                    alt={p.title}
+                                                    whileHover={{ scale: 1.04 }}
+                                                    transition={{ duration: 0.7 }}
+                                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                />
+                                            ) : (
+                                                <div style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))` }} />
+                                            )}
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 60%)', pointerEvents: 'none' }} />
+
+                                            <div style={{ position: 'absolute', bottom: '24px', left: '24px', right: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
+                                                <div>
+                                                    {p.client_name && (
+                                                        <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>
+                                                            {p.client_name}
+                                                        </div>
+                                                    )}
+                                                    <h3 style={{ fontSize: 'clamp(1.6rem, 3.5vw, 2.4rem)', fontWeight: 900, color: 'white', margin: 0, letterSpacing: '-0.02em' }}>
+                                                        {p.title}
+                                                    </h3>
+                                                </div>
+                                                {p.metric && (
+                                                    <span style={{ background: 'rgba(16,185,129,0.9)', backdropFilter: 'blur(8px)', color: 'white', fontSize: '12px', fontWeight: 800, padding: '5px 14px', borderRadius: '99px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                        <TrendingUp style={{ width: '12px', height: '12px' }} /> {p.metric}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div style={{ padding: '24px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+                                            <div style={{ color: mutedColor, fontSize: '14px', fontWeight: 500 }}>
+                                                {p.subtitle || 'Featured Work'} {p.year ? `• ${p.year}` : ''}
+                                            </div>
+                                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                                {p.tags?.map((t: string) => (
+                                                    <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.7)' : '#4b5563', fontSize: '12px', fontWeight: 700, padding: '4px 12px', borderRadius: '99px' }}>
+                                                        {t}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </motion.div>
+                                ))}
+                            </div>
+                        )}
+                    </motion.div>
+                ) : viewMode === 'editorial' ? (
+                    <motion.div key={`editorial-${activeTag || 'all'}`} variants={containerVariants} initial="hidden" animate="show" style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
+                        {filteredProjects.map((p: any) => (
+                            <motion.div
+                                key={p.id}
+                                layoutId={`project-container-${p.id}`}
+                                onClick={() => setSelectedProject(p)}
+                                initial={{ opacity: 0, y: 50 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true, margin: "-100px" }}
+                                transition={{ duration: 0.6, type: 'spring' }}
+                                style={{ 
+                                    position: 'relative', height: 'clamp(380px, 58vh, 680px)', minHeight: '340px', 
+                                    borderRadius: '28px', overflow: 'hidden', cursor: 'pointer',
+                                    background: isDark ? '#000' : '#fff',
+                                    boxShadow: isDark ? '0 30px 60px rgba(0,0,0,0.5)' : '0 30px 60px rgba(0,0,0,0.1)'
+                                }}
                             >
-                                {p.image ? (
-                                    <motion.img
-                                        layoutId={`project-image-${p.id}`}
-                                        src={p.image}
-                                        alt={p.title}
-                                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                                    />
-                                ) : (
-                                    <motion.div layoutId={`project-image-${p.id}`} style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))` }} />
-                                )}
-                            </motion.div>
-                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.3) 50%, transparent 100%)', pointerEvents: 'none' }} />
-                            <motion.div layoutId={`project-content-${p.id}`} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '60px', zIndex: 10 }}>
-                                {p.client_name && (
-                                    <div style={{ color: '#34d399', fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: "12px" }}>
-                                        <Handshake className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Client: {p.client_name}
+                                <motion.div 
+                                    style={{ position: 'absolute', inset: 0 }}
+                                    whileHover={{ scale: 1.05 }}
+                                    transition={{ duration: 0.8, ease: 'easeOut' }}
+                                >
+                                    {p.image ? (
+                                        <motion.img
+                                            layoutId={`project-image-${p.id}`}
+                                            src={p.image}
+                                            alt={p.title}
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                        />
+                                    ) : (
+                                        <motion.div layoutId={`project-image-${p.id}`} style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))` }} />
+                                    )}
+                                </motion.div>
+                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.3) 50%, transparent 100%)', pointerEvents: 'none' }} />
+                                <motion.div layoutId={`project-content-${p.id}`} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: 'clamp(20px, 4vw, 48px)', zIndex: 10 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                                        {p.client_name && (
+                                            <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                                                <Handshake className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Client: {p.client_name}
+                                            </div>
+                                        )}
+                                        {p.year && (
+                                            <span style={{ background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(8px)', color: 'white', fontSize: '12px', fontWeight: 800, padding: '3px 12px', borderRadius: '99px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                <Calendar style={{ width: '11px', height: '11px' }} /> {p.year}
+                                            </span>
+                                        )}
+                                        {p.metric && (
+                                            <span style={{ background: 'rgba(16,185,129,0.9)', backdropFilter: 'blur(8px)', color: 'white', fontSize: '12px', fontWeight: 800, padding: '3px 12px', borderRadius: '99px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                <TrendingUp style={{ width: '12px', height: '12px' }} /> {p.metric}
+                                            </span>
+                                        )}
                                     </div>
-                                )}
-                                <div style={{ color: accentColor, fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '12px' }}>{p.subtitle}</div>
-                                <h3 style={{ fontSize: 'clamp(2.5rem, 6vw, 4.5rem)', fontWeight: 900, color: 'white', margin: '0 0 20px', lineHeight: 1.1, letterSpacing: '-0.02em' }}>{p.title}</h3>
-                                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                                    {p.tags?.map((t: string) => (
-                                        <span key={t} style={{ background: 'rgba(255,255,255,0.15)', color: 'white', fontSize: '13px', fontWeight: 700, padding: '6px 16px', borderRadius: '99px', backdropFilter: 'blur(8px)' }}>{t}</span>
-                                    ))}
+                                    <div style={{ color: accentColor, fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '8px' }}>{p.subtitle}</div>
+                                    <h3 style={{ fontSize: 'clamp(1.6rem, 4vw, 2.8rem)', fontWeight: 900, color: 'white', margin: '0 0 16px', lineHeight: 1.15, letterSpacing: '-0.02em' }}>{p.title}</h3>
+                                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                        {p.tags?.map((t: string) => (
+                                            <span key={t} style={{ background: 'rgba(255,255,255,0.15)', color: 'white', fontSize: '13px', fontWeight: 700, padding: '6px 16px', borderRadius: '99px', backdropFilter: 'blur(8px)' }}>{t}</span>
+                                        ))}
+                                    </div>
+                                </motion.div>
+                            </motion.div>
+                        ))}
+                    </motion.div>
+                ) : (
+                    <motion.div key={`grid-${activeTag || 'all'}`} variants={containerVariants} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
+                        {filteredProjects.map((p: any) => (
+                            <motion.div
+                                key={p.id}
+                                layoutId={`project-container-${p.id}`}
+                                onClick={() => setSelectedProject(p)}
+                                whileHover={{ y: -6 }}
+                                initial={{ opacity: 0, y: 30 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{ duration: 0.3 }}
+                                style={{
+                                    borderRadius: '24px', overflow: 'hidden', cursor: 'pointer',
+                                    background: isDark ? 'rgba(255,255,255,0.03)' : '#fff',
+                                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+                                    boxShadow: isDark ? '0 12px 32px rgba(0,0,0,0.4)' : '0 10px 24px rgba(0,0,0,0.05)',
+                                    display: 'flex', flexDirection: 'column',
+                                }}
+                            >
+                                <div style={{ height: '220px', position: 'relative', overflow: 'hidden', background: isDark ? '#0a0f1d' : '#f3f4f6' }}>
+                                    {p.image ? (
+                                        <motion.img layoutId={`project-image-${p.id}`} src={p.image} alt={p.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                    ) : (
+                                        <div style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            <FolderOpen style={{ width: '44px', height: '44px', opacity: 0.3 }} />
+                                        </div>
+                                    )}
+                                    {p.year && (
+                                        <span style={{ position: 'absolute', top: '12px', right: '12px', background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', color: 'white', padding: '4px 10px', borderRadius: '99px', fontSize: '11px', fontWeight: 800 }}>
+                                            {p.year}
+                                        </span>
+                                    )}
+                                    {p.metric && (
+                                        <span style={{ position: 'absolute', bottom: '12px', left: '12px', background: 'rgba(16,185,129,0.92)', backdropFilter: 'blur(8px)', color: 'white', padding: '4px 12px', borderRadius: '99px', fontSize: '11px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                            <TrendingUp style={{ width: '12px', height: '12px' }} /> {p.metric}
+                                        </span>
+                                    )}
+                                </div>
+                                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                                    {p.client_name && (
+                                        <div style={{ color: '#10b981', fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>
+                                            Client: {p.client_name}
+                                        </div>
+                                    )}
+                                    <div style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '6px' }}>
+                                        {p.subtitle || 'Project'}
+                                    </div>
+                                    <h4 style={{ fontSize: '18px', fontWeight: 900, color: textColor, margin: '0 0 10px', lineHeight: 1.3 }}>
+                                        {p.title}
+                                    </h4>
+                                    {p.tags && p.tags.length > 0 && (
+                                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: 'auto', paddingTop: '12px' }}>
+                                            {p.tags.slice(0, 3).map((t: string) => (
+                                                <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.7)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '99px' }}>
+                                                    {t}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             </motion.div>
-                        </motion.div>
-                    ))}
-                </motion.div>
+                        ))}
+                    </motion.div>
+                )}
             </AnimatePresence>
         </div>
     );
 
+    const pageTitle = isMainBusiness
+        ? `${businessName}'s Official Portfolio — ArhiLikha`
+        : (isTeamMember 
+            ? `${actualRepresentative.name} (${actualRepresentative.job_title || 'Representative'}) — ${businessName} Portfolio` 
+            : `${profile.name}'s Portfolio — ArhiLikha`);
+
     return (
         <>
-            <Head title={`${profile.name}'s Portfolio — ArhiLikha`} />
+            <Head title={pageTitle} />
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=${fontFamily}:wght@300;400;600;700;800;900&display=swap');
                 * { font-family: '${fontFamily}', sans-serif; }
@@ -544,94 +2090,258 @@ export default function PortfolioShow({ profile, representative, business, team_
                     .masonry-grid { column-count: 1 !important; }
                 }
 
-                /* Floating Dock Navigation */
+                /* Floating Dock Navigation — Exactly matching Public Profile */
                 .floating-dock {
-                    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-                    background: ${isDark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.9)'};
-                    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-                    border: 1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};
-                    border-radius: 99px; padding: 6px; display: flex; gap: 4px; z-index: 100;
-                    box-shadow: ${isDark ? '0 20px 40px rgba(0,0,0,0.5)' : '0 10px 40px rgba(0,0,0,0.1)'};
+                    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+                    background: ${isDark ? 'rgba(17, 21, 43, 0.92)' : 'rgba(255, 255, 255, 0.92)'};
+                    backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
+                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(0,0,0,0.08)'};
+                    border-radius: 999px; padding: 6px; display: flex; gap: 4px; z-index: 100;
+                    box-shadow: ${isDark ? '0 16px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)' : '0 20px 48px -10px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,1)'};
                 }
                 .dock-item {
                     display: flex; align-items: center; justify-content: center; gap: 8px;
-                    padding: 10px 20px; border-radius: 99px; font-size: 13px; font-weight: 700;
-                    color: ${isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)'};
-                    cursor: pointer; transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
-                    position: relative; background: transparent; border: none;
+                    padding: 10px 20px; border-radius: 999px; font-size: 13px; font-weight: 700;
+                    color: ${isDark ? '#77746D' : 'rgba(15,23,42,0.6)'};
+                    cursor: pointer; transition: all 0.25s cubic-bezier(0.2,0.8,0.2,1);
+                    position: relative; background: transparent; border: none; text-decoration: none;
+                    white-space: nowrap;
                 }
-                .dock-item:hover { color: ${isDark ? 'white' : 'black'}; }
-                .dock-item.active { color: ${isDark ? 'white' : 'black'}; }
+                .dock-item:hover { color: ${isDark ? '#FFFFFF' : '#0D0D0F'}; }
+                .dock-item.active { color: ${isDark ? '#FFFFFF' : '#17171A'}; }
                 .dock-indicator {
-                    position: absolute; inset: 0; border-radius: 99px; z-index: -1;
-                    background: ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'};
-                    box-shadow: inset 0 1px 1px ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,1)'};
+                    position: absolute; inset: 0; border-radius: 999px; z-index: -1;
+                    background: ${isDark ? 'rgba(201, 162, 39, 0.16)' : 'rgba(184, 142, 24, 0.12)'};
+                    border: 1px solid ${isDark ? '#C9A227' : '#B88E18'};
+                    box-shadow: inset 0 1px 1px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(255,255,255,0.8)'}, 0 2px 10px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(184, 142, 24, 0.2)'};
                 }
             `}</style>
 
-            <div style={{ minHeight: '100vh', padding: '40px 0 100px' }}>
+            <NfcTapBadge onOpenModal={() => setPromoOpen(true)} cardholderName={isMainBusiness ? businessName : actualRepresentative.name} theme={isDark ? 'dark' : 'light'} />
+
+            <div style={{ minHeight: '100vh', padding: '40px 0 140px' }}>
                 
                 {/* ── UPPER PORTION: Representative Profile ─────────────────── */}
                 <RepresentativeUpperSection />
 
                 {/* ── LOWER PORTION: Business Portfolio & Operations ────────── */}
-                <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
+                <div id="portfolio-data-section" ref={dataSectionRef} style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
                     
-                    {/* Business Operations Info */}
-                    <BusinessInfoSection />
-
                     {/* Section Header Divider */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', margin: '60px 0 40px' }}>
-                        <div style={{ flex: 1, height: '1px', background: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' }}></div>
-                        <span style={{ fontSize: '12px', fontWeight: 900, letterSpacing: '0.15em', textTransform: 'uppercase', color: accentColor, background: isDark ? 'rgba(255,255,255,0.05)' : '#f3f4f6', padding: '8px 20px', borderRadius: '99px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'}` }}>
-                            {isBusinessAccount ? <><Building className="inline-block w-5 h-5 mr-1 align-text-bottom" /> </> : <><FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" /> </>}{business ? `${business.name} Portfolio & Operations` : `${profile.name.split(' ')[0]}'s Portfolio & Works`}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', margin: '20px 0 32px' }}>
+                        <div style={{ flex: 1, height: '1px', background: `linear-gradient(90deg, transparent, ${isDark ? 'rgba(201,162,39,0.35)' : 'rgba(184,142,24,0.3)'}, transparent)` }}></div>
+                        <span style={{
+                            fontSize: '11px',
+                            fontWeight: 900,
+                            letterSpacing: '0.14em',
+                            textTransform: 'uppercase',
+                            color: accentColor,
+                            background: isDark ? 'rgba(255,255,255,0.04)' : '#f3f4f6',
+                            padding: '6px 18px',
+                            borderRadius: '99px',
+                            border: `1px solid ${isDark ? 'rgba(201,162,39,0.25)' : 'rgba(184,142,24,0.2)'}`,
+                            boxShadow: isDark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 6px rgba(0,0,0,0.03)'
+                        }}>
+                            {isBusinessAccount ? <><Building className="inline-block w-3.5 h-3.5 mr-1.5 align-text-bottom" /> </> : <><FolderOpen className="inline-block w-3.5 h-3.5 mr-1.5 align-text-bottom" /> </>}{isMainBusiness ? `${businessName} Flagship Portfolio` : (isTeamMember ? `${businessName} Case Studies` : `${profile.name.split(' ')[0]}'s Portfolio`)}
                         </span>
-                        <div style={{ flex: 1, height: '1px', background: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' }}></div>
+                        <div style={{ flex: 1, height: '1px', background: `linear-gradient(90deg, transparent, ${isDark ? 'rgba(201,162,39,0.35)' : 'rgba(184,142,24,0.3)'}, transparent)` }}></div>
                     </div>
 
                     {/* Business Hero Statement */}
                     {data.hero_statement && (
-                        <div style={{ textAlign: 'center', maxWidth: '900px', margin: '0 auto 60px' }}>
-                            <h2 style={{ fontSize: 'clamp(2rem, 5vw, 3.5rem)', fontWeight: 900, lineHeight: 1.15, margin: 0, color: textColor }}>
-                                {data.hero_statement}
-                            </h2>
+                        <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 36px', padding: '0 16px' }}>
+                            <p style={{
+                                fontSize: 'clamp(1.15rem, 2.5vw, 1.65rem)',
+                                fontWeight: 700,
+                                lineHeight: 1.45,
+                                margin: 0,
+                                color: isDark ? 'rgba(255, 255, 255, 0.92)' : '#1F2937',
+                                letterSpacing: '-0.015em'
+                            }}>
+                                “{data.hero_statement}”
+                            </p>
                         </div>
                     )}
 
-                    {/* Key Business Highlights & Statistics */}
-                    <HighlightsSection />
+                    {/* ── SEGMENTED PORTFOLIO TABS (Let the Work Lead) ── */}
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', margin: '0 auto 40px', flexWrap: 'wrap' }}>
+                        <button
+                            type="button"
+                            onClick={() => handleTabSwitch('works')}
+                            style={{
+                                padding: '10px 22px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.2s',
+                                background: portfolioTab === 'works' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF'),
+                                color: portfolioTab === 'works' ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.7)' : '#374151'),
+                                border: `1px solid ${portfolioTab === 'works' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)')}`,
+                                boxShadow: portfolioTab === 'works' ? `0 4px 16px ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(184,142,24,0.25)'}` : (isDark ? 'none' : '0 2px 6px rgba(0,0,0,0.04)')
+                            }}
+                        >
+                            ✦ Selected Works ({projects.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTabSwitch('about')}
+                            style={{
+                                padding: '10px 22px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.2s',
+                                background: portfolioTab === 'about' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF'),
+                                color: portfolioTab === 'about' ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.7)' : '#374151'),
+                                border: `1px solid ${portfolioTab === 'about' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)')}`,
+                                boxShadow: portfolioTab === 'about' ? `0 4px 16px ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(184,142,24,0.25)'}` : (isDark ? 'none' : '0 2px 6px rgba(0,0,0,0.04)')
+                            }}
+                        >
+                            About & Story
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTabSwitch('experience')}
+                            style={{
+                                padding: '10px 22px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.2s',
+                                background: portfolioTab === 'experience' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF'),
+                                color: portfolioTab === 'experience' ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.7)' : '#374151'),
+                                border: `1px solid ${portfolioTab === 'experience' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)')}`,
+                                boxShadow: portfolioTab === 'experience' ? `0 4px 16px ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(184,142,24,0.25)'}` : (isDark ? 'none' : '0 2px 6px rgba(0,0,0,0.04)')
+                            }}
+                        >
+                            Experience & Team
+                        </button>
+                    </div>
 
-                    {/* Company About Us, Mission & Vision Write-Up */}
-                    <AboutUsSection />
+                    {/* Tab 1: Works & Projects (Default Active) */}
+                    {portfolioTab === 'works' && (
+                        <div>
+                            {projects.length > 0 ? (
+                                <div style={{ marginBottom: '60px' }}>
+                                    <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+                                        <h3 style={{ fontSize: '24px', fontWeight: 900, color: textColor, margin: '0 0 12px' }}>
+                                            {isBusinessAccount ? 'Featured Commercial Projects & Portfolio' : 'Selected Works & Projects'}
+                                        </h3>
+                                        <TagFilterBar />
+                                    </div>
 
-                    {/* Core Competencies / Services */}
-                    <SkillsSection />
+                                    {/* View Mode Switcher: Signature Template vs Editorial Cards vs Compact Grid */}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
+                                        <div style={{ fontSize: '13px', fontWeight: 700, color: mutedColor }}>
+                                            Showing {filteredProjects.length} {filteredProjects.length === 1 ? 'project' : 'projects'}
+                                            {activeTag ? ` in "${activeTag}"` : ''}
+                                        </div>
+                                        <div style={{ display: 'inline-flex', padding: '4px', borderRadius: '12px', background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}` }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleViewModeSwitch('signature')}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '6px',
+                                                    padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
+                                                    border: 'none', cursor: 'pointer', transition: 'all 0.2s',
+                                                    background: viewMode === 'signature' ? (isDark ? '#1f2937' : '#fff') : 'transparent',
+                                                    color: viewMode === 'signature' ? textColor : mutedColor,
+                                                    boxShadow: viewMode === 'signature' ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
+                                                }}
+                                            >
+                                                <Sparkles style={{ width: '13px', height: '13px', color: '#f59e0b' }} /> Signature
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleViewModeSwitch('editorial')}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '6px',
+                                                    padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
+                                                    border: 'none', cursor: 'pointer', transition: 'all 0.2s',
+                                                    background: viewMode === 'editorial' ? (isDark ? '#1f2937' : '#fff') : 'transparent',
+                                                    color: viewMode === 'editorial' ? textColor : mutedColor,
+                                                    boxShadow: viewMode === 'editorial' ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
+                                                }}
+                                            >
+                                                <Rows3 style={{ width: '14px', height: '14px' }} /> Editorial
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleViewModeSwitch('grid')}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '6px',
+                                                    padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
+                                                    border: 'none', cursor: 'pointer', transition: 'all 0.2s',
+                                                    background: viewMode === 'grid' ? (isDark ? '#1f2937' : '#fff') : 'transparent',
+                                                    color: viewMode === 'grid' ? textColor : mutedColor,
+                                                    boxShadow: viewMode === 'grid' ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
+                                                }}
+                                            >
+                                                <LayoutGrid style={{ width: '14px', height: '14px' }} /> Grid
+                                            </button>
+                                        </div>
+                                    </div>
 
-                    {/* Timeline & Background */}
-                    <TimelineSection />
+                                    {ProjectsLayoutComponent}
+                                </div>
+                            ) : (
+                                <div style={{ textAlign: 'center', padding: '60px 20px', color: mutedColor }}>
+                                    No projects published yet.
+                                </div>
+                            )}
+                        </div>
+                    )}
 
-                    {/* Team Representatives Grid */}
-                    <TeamRosterSection />
-
-                    {/* Filterable Projects / Case Studies Section */}
-                    {projects.length > 0 && (
+                    {/* Tab 2: About & Story */}
+                    {portfolioTab === 'about' && (
                         <div style={{ marginBottom: '60px' }}>
-                            <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-                                <h3 style={{ fontSize: '28px', fontWeight: 900, color: textColor, margin: '0 0 12px' }}>
-                                    {isBusinessAccount ? 'Featured Case Studies & Commercial Portfolio' : 'Selected Case Studies & Works'}
-                                </h3>
-                                <TagFilterBar />
-                            </div>
-                            {ProjectsLayoutComponent}
+                            <BusinessInfoSection />
+                            <HighlightsSection />
+                            <AboutUsSection />
+                        </div>
+                    )}
+
+                    {/* Tab 3: Experience & Team */}
+                    {portfolioTab === 'experience' && (
+                        <div style={{ marginBottom: '60px' }}>
+                            <SkillsSection />
+                            <TimelineSection />
+                            <TeamRosterSection />
                         </div>
                     )}
 
                     {/* CTA Section */}
                     <CTASection />
+
+                    {/* ArhiLikha Smart Card Conversion Banner */}
+                    <div style={{ textAlign: 'center', margin: '40px 0 80px', padding: '36px 24px', background: isDark ? 'rgba(255,255,255,0.02)' : '#FFFFFF', borderRadius: '28px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`, position: 'relative', overflow: 'hidden', boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.04)' }}>
+                        <div style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: '280px', height: '90px', background: 'radial-gradient(ellipse, rgba(201,162,39,0.20) 0%, transparent 70%)', pointerEvents: 'none' }} />
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 16px', borderRadius: '99px', background: 'rgba(201,162,39,0.12)', border: '1px solid rgba(201,162,39,0.28)', color: isDark ? '#C9A227' : '#B88E18', fontSize: '12px', fontWeight: 800, marginBottom: '16px' }}>
+                            <Sparkles style={{ width: '14px', height: '14px' }} />
+                            <span>Powered by ArhiLikha NFC</span>
+                        </div>
+                        <h3 style={{ fontSize: 'clamp(1.25rem, 3vw, 1.6rem)', fontWeight: 900, margin: '0 0 10px', color: textColor, letterSpacing: '-0.01em' }}>
+                            Showcase your projects & services in one tap.
+                        </h3>
+                        <p style={{ fontSize: '14px', color: mutedColor, maxWidth: '520px', margin: '0 auto 22px', lineHeight: 1.6 }}>
+                            Get your own custom smart card with a full digital portfolio, bank QR vault, and storefront—no app required for anyone.
+                        </p>
+                        <button
+                            onClick={() => setPromoOpen(true)}
+                            style={{
+                                background: isDark ? 'linear-gradient(135deg, #C9A227, #9B6E16)' : 'linear-gradient(135deg, #B88E18, #8A5F12)',
+                                color: '#FFFFFF',
+                                border: 'none',
+                                padding: '14px 32px',
+                                borderRadius: '99px',
+                                fontSize: '14px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                boxShadow: isDark ? '0 8px 25px rgba(201,162,39,0.3)' : '0 8px 20px rgba(184,142,24,0.25)',
+                                transition: 'transform 0.2s',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px'
+                            }}
+                            onMouseOver={e => e.currentTarget.style.transform = 'translateY(-2px)'}
+                            onMouseOut={e => e.currentTarget.style.transform = 'translateY(0)'}
+                        >
+                            <Sparkles style={{ width: '16px', height: '16px' }} />
+                            <span>Explore ArhiLikha Smart Cards</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* ── PROJECT MODAL ────────────────────────────────────────────────── */}
+            {/* ── PROJECT CASE STUDY MODAL (Magazine-Grade Experience) ─────────── */}
             <AnimatePresence>
                 {selectedProject && (
                     <motion.div 
@@ -640,85 +2350,325 @@ export default function PortfolioShow({ profile, representative, business, team_
                         exit={{ opacity: 0 }} 
                         style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                     >
-                        <motion.div style={{ position: 'absolute', inset: 0, background: isDark ? 'rgba(0,0,0,0.95)' : 'rgba(255,255,255,0.95)', backdropFilter: 'blur(24px)' }} onClick={() => setSelectedProject(null)} />
+                        <motion.div
+                            style={{ position: 'absolute', inset: 0, background: isDark ? 'rgba(0,0,0,0.95)' : 'rgba(15,23,42,0.85)', backdropFilter: 'blur(28px)' }}
+                            onClick={() => setSelectedProject(null)}
+                        />
                         <motion.div
                             layoutId={`project-container-${selectedProject.id}`}
                             style={{ 
-                                background: isDark ? '#0b0f1a' : '#fff', color: isDark ? 'white' : '#111', 
-                                width: '100%', height: '100%', overflowY: 'auto', position: 'relative', zIndex: 10000 
+                                background: isDark ? '#080d18' : '#fff',
+                                color: isDark ? 'white' : '#111', 
+                                width: '100%',
+                                height: '100%',
+                                overflowY: 'auto',
+                                position: 'relative',
+                                zIndex: 10000,
+                                scrollBehavior: 'smooth',
                             }}
                         >
-                            <button onClick={() => setSelectedProject(null)} style={{ position: 'fixed', top: '24px', right: '24px', background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(12px)', color: 'white', border: 'none', width: '50px', height: '50px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 10001, fontSize: '24px' }}>✕</button>
+                            {/* Floating Close Button */}
+                            <button
+                                onClick={() => setSelectedProject(null)}
+                                style={{
+                                    position: 'fixed',
+                                    top: '24px',
+                                    right: '24px',
+                                    background: 'rgba(0,0,0,0.7)',
+                                    backdropFilter: 'blur(16px)',
+                                    WebkitBackdropFilter: 'blur(16px)',
+                                    color: 'white',
+                                    border: '1px solid rgba(255,255,255,0.2)',
+                                    width: '48px',
+                                    height: '48px',
+                                    borderRadius: '50%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    zIndex: 10001,
+                                    fontSize: '20px',
+                                    boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+                                    transition: 'transform 0.2s, background 0.2s',
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'scale(1.08)';
+                                    e.currentTarget.style.background = 'rgba(0,0,0,0.9)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'scale(1)';
+                                    e.currentTarget.style.background = 'rgba(0,0,0,0.7)';
+                                }}
+                                title="Close Case Study"
+                            >
+                                ✕
+                            </button>
 
-                            <div style={{ position: 'relative', height: '70vh', width: '100%' }}>
+                            {/* Hero Cover Banner */}
+                            <div style={{ position: 'relative', minHeight: 'clamp(360px, 60vh, 640px)', width: '100%', background: isDark ? '#0D0D0F' : '#f3f4f6', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
                                 {selectedProject.image ? (
-                                    <motion.img layoutId={`project-image-${selectedProject.id}`} src={selectedProject.image} alt={selectedProject.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                    <motion.img
+                                        layoutId={`project-image-${selectedProject.id}`}
+                                        src={selectedProject.image}
+                                        alt={selectedProject.title}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }}
+                                    />
                                 ) : (
-                                    <motion.div layoutId={`project-image-${selectedProject.id}`} style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))` }} />
+                                    <motion.div layoutId={`project-image-${selectedProject.id}`} style={{ width: '100%', height: '100%', background: `radial-gradient(ellipse at 50% 30%, ${accentColor}44 0%, #0D0D0F 70%)`, position: 'absolute', inset: 0 }} />
                                 )}
-                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 100%)' }} />
-                                
-                                <motion.div layoutId={`project-content-${selectedProject.id}`} style={{ position: 'absolute', bottom: '0', left: '0', right: '0', padding: '60px', zIndex: 10 }}>
-                                    {selectedProject.client_name && (
-                                        <div style={{ color: '#34d399', fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: "12px" }}>
-                                            <Handshake className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Client: {selectedProject.client_name}
+
+                                {/* Cinematic Vignette Overlay */}
+                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(8,13,24,1) 0%, rgba(8,13,24,0.6) 45%, rgba(8,13,24,0.2) 100%)', pointerEvents: 'none' }} />
+
+                                {/* Hero Content Box */}
+                                <motion.div
+                                    layoutId={`project-content-${selectedProject.id}`}
+                                    style={{
+                                        position: 'relative',
+                                        zIndex: 10,
+                                        width: '100%',
+                                        maxWidth: '1000px',
+                                        margin: '0 auto',
+                                        padding: 'clamp(28px, 5vw, 64px) 24px',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+                                        {selectedProject.client_name && (
+                                            <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(16,185,129,0.15)', padding: '4px 14px', borderRadius: '99px', border: '1px solid rgba(16,185,129,0.3)', backdropFilter: 'blur(8px)' }}>
+                                                <Handshake className="inline-block w-3.5 h-3.5" /> Client: {selectedProject.client_name}
+                                            </div>
+                                        )}
+                                        {selectedProject.year && (
+                                            <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: '13px', fontWeight: 700, background: 'rgba(255,255,255,0.15)', padding: '4px 14px', borderRadius: '99px', backdropFilter: 'blur(8px)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                <Calendar style={{ width: '12px', height: '12px' }} /> {selectedProject.year}
+                                            </div>
+                                        )}
+                                        {selectedProject.metric && (
+                                            <div style={{ color: '#6ee7b7', fontSize: '13px', fontWeight: 800, background: 'rgba(16,185,129,0.25)', border: '1px solid rgba(16,185,129,0.45)', padding: '4px 14px', borderRadius: '99px', backdropFilter: 'blur(8px)', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 4px 16px rgba(16,185,129,0.25)' }}>
+                                                <TrendingUp style={{ width: '13px', height: '13px' }} /> {selectedProject.metric}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {selectedProject.subtitle && (
+                                        <div style={{ color: accentColor, fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: '10px' }}>
+                                            {selectedProject.subtitle}
                                         </div>
                                     )}
-                                    <div style={{ color: accentColor, fontSize: "14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '12px" }}>{selectedProject.subtitle}</div>
-                                    <h2 style={{ fontSize: 'clamp(2.5rem, 6vw, 4.5rem)', fontWeight: 900, color: 'white', margin: '0 0 20px', lineHeight: 1.1, letterSpacing: '-0.02em' }}>{selectedProject.title}</h2>
-                                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                                        {selectedProject.tags?.map((tag: string) => (
-                                            <span key={tag} style={{ background: 'rgba(255,255,255,0.15)', color: 'white', fontSize: '13px', fontWeight: 700, padding: '6px 16px', borderRadius: '99px', backdropFilter: 'blur(8px)' }}>{tag}</span>
-                                        ))}
-                                    </div>
+
+                                    <h1 style={{ fontSize: 'clamp(2.2rem, 5.5vw, 4rem)', fontWeight: 900, color: 'white', margin: '0 0 20px', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+                                        {selectedProject.title}
+                                    </h1>
+
+                                    {selectedProject.tags && selectedProject.tags.length > 0 && (
+                                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                            {selectedProject.tags.map((tag: string) => (
+                                                <span key={tag} style={{ background: 'rgba(255,255,255,0.12)', color: 'white', fontSize: '12px', fontWeight: 700, padding: '5px 16px', borderRadius: '99px', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.15)' }}>
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
                                 </motion.div>
                             </div>
 
-                            <div style={{ maxWidth: '900px', margin: '0 auto', padding: '60px 24px' }}>
-                                {/* Content block */}
-                                {selectedProject.challenge && (
-                                    <div style={{ marginBottom: '40px' }}>
-                                        <h4 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', color: accentColor, marginBottom: '16px', letterSpacing: '0.1em' }}>The Challenge</h4>
-                                        <div style={{ fontSize: '18px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.8)' : '#444', whiteSpace: 'pre-wrap' }}>{selectedProject.challenge}</div>
-                                    </div>
-                                )}
-                                {selectedProject.process && (
-                                    <div style={{ marginBottom: '40px' }}>
-                                        <h4 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', color: accentColor, marginBottom: '16px', letterSpacing: '0.1em' }}>The Process</h4>
-                                        <div style={{ fontSize: '18px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.8)' : '#444', whiteSpace: 'pre-wrap' }}>{selectedProject.process}</div>
-                                    </div>
-                                )}
-                                {selectedProject.result && (
-                                    <div style={{ marginBottom: '60px', padding: '40px', background: isDark ? 'rgba(16,185,129,0.1)' : '#ecfdf5', borderRadius: '24px', border: `1px solid ${isDark ? 'rgba(16,185,129,0.2)' : '#d1fae5'}` }}>
-                                        <h4 style={{ fontSize: '14px', fontWeight: 900, textTransform: 'uppercase', color: isDark ? '#34d399' : '#059669', marginBottom: '16px', letterSpacing: '0.1em' }}>The Result</h4>
-                                        <div style={{ fontSize: '20px', fontWeight: 600, lineHeight: 1.6, color: isDark ? '#a7f3d0' : '#065f46', whiteSpace: 'pre-wrap' }}>{selectedProject.result}</div>
-                                    </div>
-                                )}
-                                {!selectedProject.challenge && !selectedProject.process && !selectedProject.result && selectedProject.description && (
-                                    <div style={{ fontSize: '18px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.8)' : '#444', marginBottom: '40px', whiteSpace: 'pre-wrap' }}>
-                                        {selectedProject.description}
+                            {/* Case Study Body Container */}
+                            <div style={{ maxWidth: '960px', margin: '0 auto', padding: 'clamp(32px, 5vw, 64px) 24px 120px' }}>
+                                
+                                {/* ── Narrative Trilogy ── */}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}>
+                                    
+                                    {/* 01 / The Challenge */}
+                                    {selectedProject.challenge && (
+                                        <div style={{
+                                            padding: '32px clamp(20px, 4vw, 36px)',
+                                            background: isDark ? 'rgba(255,255,255,0.025)' : '#f8fafc',
+                                            borderRadius: '24px',
+                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+                                        }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+                                                <span style={{ fontSize: '11px', fontWeight: 900, color: accentColor, background: `${accentColor}22`, padding: '3px 10px', borderRadius: '6px', letterSpacing: '0.1em' }}>
+                                                    01
+                                                </span>
+                                                <h3 style={{ fontSize: '16px', fontWeight: 900, textTransform: 'uppercase', color: textColor, margin: 0, letterSpacing: '0.08em' }}>
+                                                    The Challenge & Objectives
+                                                </h3>
+                                            </div>
+                                            <div style={{ fontSize: '16px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.85)' : '#374151', whiteSpace: 'pre-wrap', fontWeight: 400 }}>
+                                                {selectedProject.challenge}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* 02 / The Strategic Process */}
+                                    {selectedProject.process && (
+                                        <div style={{
+                                            padding: '32px clamp(20px, 4vw, 36px)',
+                                            background: isDark ? 'rgba(255,255,255,0.025)' : '#f8fafc',
+                                            borderRadius: '24px',
+                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+                                        }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+                                                <span style={{ fontSize: '11px', fontWeight: 900, color: accentColor, background: `${accentColor}22`, padding: '3px 10px', borderRadius: '6px', letterSpacing: '0.1em' }}>
+                                                    02
+                                                </span>
+                                                <h3 style={{ fontSize: '16px', fontWeight: 900, textTransform: 'uppercase', color: textColor, margin: 0, letterSpacing: '0.08em' }}>
+                                                    Strategy & Execution Process
+                                                </h3>
+                                            </div>
+                                            <div style={{ fontSize: '16px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.85)' : '#374151', whiteSpace: 'pre-wrap', fontWeight: 400 }}>
+                                                {selectedProject.process}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* 03 / Measurable Outcome & Result (Glowing Emerald Callout) */}
+                                    {selectedProject.result && (
+                                        <div style={{
+                                            padding: '36px clamp(24px, 4vw, 42px)',
+                                            background: isDark ? 'radial-gradient(ellipse at 0% 0%, rgba(16,185,129,0.15) 0%, rgba(255,255,255,0.02) 100%)' : '#ecfdf5',
+                                            borderRadius: '24px',
+                                            border: `1px solid ${isDark ? 'rgba(16,185,129,0.3)' : '#d1fae5'}`,
+                                            boxShadow: isDark ? '0 12px 36px rgba(16,185,129,0.1)' : 'none',
+                                        }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+                                                <span style={{ fontSize: '11px', fontWeight: 900, color: '#10b981', background: 'rgba(16,185,129,0.2)', padding: '3px 10px', borderRadius: '6px', letterSpacing: '0.1em' }}>
+                                                    03
+                                                </span>
+                                                <h3 style={{ fontSize: '16px', fontWeight: 900, textTransform: 'uppercase', color: isDark ? '#34d399' : '#065f46', margin: 0, letterSpacing: '0.08em' }}>
+                                                    The Measurable Result & Impact
+                                                </h3>
+                                            </div>
+                                            <div style={{ fontSize: '18px', fontWeight: 600, lineHeight: 1.7, color: isDark ? '#a7f3d0' : '#047857', whiteSpace: 'pre-wrap' }}>
+                                                {selectedProject.result}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Generic Description fallback if trilogy fields not set */}
+                                    {!selectedProject.challenge && !selectedProject.process && !selectedProject.result && selectedProject.description && (
+                                        <div style={{ fontSize: '17px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.85)' : '#374151', whiteSpace: 'pre-wrap' }}>
+                                            {selectedProject.description}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Client Testimonial / Endorsement */}
+                                {selectedProject.testimonial_quote && (
+                                    <div style={{
+                                        margin: '56px 0',
+                                        padding: 'clamp(28px, 4vw, 40px)',
+                                        background: isDark ? 'radial-gradient(ellipse at 0% 0%, rgba(124,58,237,0.16), rgba(255,255,255,0.02))' : '#f8fafc',
+                                        borderRadius: '26px',
+                                        border: `1px solid ${isDark ? 'rgba(124,58,237,0.3)' : '#e2e8f0'}`,
+                                        position: 'relative',
+                                        boxShadow: isDark ? '0 16px 40px rgba(0,0,0,0.35)' : '0 6px 24px rgba(0,0,0,0.04)'
+                                    }}>
+                                        <div style={{ display: 'flex', gap: '20px' }}>
+                                            <Quote style={{ width: '40px', height: '40px', color: accentColor, flexShrink: 0, opacity: 0.85 }} />
+                                            <div>
+                                                <blockquote style={{ margin: 0, fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)', fontStyle: 'italic', fontWeight: 500, lineHeight: 1.7, color: isDark ? 'rgba(255,255,255,0.95)' : '#1e293b' }}>
+                                                    "{selectedProject.testimonial_quote}"
+                                                </blockquote>
+                                                {selectedProject.testimonial_author && (
+                                                    <div style={{ marginTop: '16px', fontSize: '13px', fontWeight: 800, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                                                        — {selectedProject.testimonial_author}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
 
+                                {/* Interactive Project Gallery (Click to Lightbox) */}
                                 {selectedProject.gallery_images && selectedProject.gallery_images.length > 0 && (
-                                    <div style={{ marginTop: '40px', marginBottom: '60px' }}>
-                                        <h4 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', color: isDark ? 'rgba(255,255,255,0.5)' : '#6b7280', marginBottom: '24px', letterSpacing: '0.1em' }}>Project Gallery</h4>
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '24px' }}>
+                                    <div style={{ marginTop: '56px', marginBottom: '60px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '22px' }}>
+                                            <h4 style={{ fontSize: '15px', fontWeight: 900, textTransform: 'uppercase', color: isDark ? 'rgba(255,255,255,0.7)' : '#374151', margin: 0, letterSpacing: '0.08em' }}>
+                                                Project Imagery & Blueprints ({selectedProject.gallery_images.length})
+                                            </h4>
+                                            <span style={{ fontSize: '12px', color: mutedColor }}>
+                                                Click any photo to view full size
+                                            </span>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
                                             {selectedProject.gallery_images.map((img: string, i: number) => (
-                                                <a key={i} href={img} target="_blank" rel="noopener noreferrer" style={{ display: 'block', borderRadius: '16px', overflow: 'hidden', border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #eaeaea', aspectRatio: '4/3' }}>
-                                                    <img src={img} alt={`Gallery ${i}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.3s' }} onMouseOver={e => e.currentTarget.style.transform = 'scale(1.05)'} onMouseOut={e => e.currentTarget.style.transform = 'scale(1)'} />
-                                                </a>
+                                                <div
+                                                    key={i}
+                                                    onClick={() => setSelectedImage(img)}
+                                                    style={{
+                                                        borderRadius: '20px',
+                                                        overflow: 'hidden',
+                                                        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)',
+                                                        aspectRatio: '16/10',
+                                                        cursor: 'zoom-in',
+                                                        position: 'relative',
+                                                        background: isDark ? '#0b0f1a' : '#f3f4f6',
+                                                    }}
+                                                >
+                                                    <img
+                                                        src={img}
+                                                        alt={`Gallery item ${i + 1}`}
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s ease' }}
+                                                        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+                                                        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                                    />
+                                                </div>
                                             ))}
                                         </div>
                                     </div>
                                 )}
 
-                                <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginTop: '60px' }}>
+                                {/* Action Buttons */}
+                                <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginTop: '64px', alignItems: 'center' }}>
                                     {selectedProject.link && (
-                                        <a href={selectedProject.link} target="_blank" rel="noopener noreferrer" style={{ background: isDark ? `linear-gradient(135deg, ${accentColor}, #db2777)` : '#111', color: 'white', textDecoration: 'none', padding: '16px 32px', borderRadius: '99px', fontWeight: 800, fontSize: '16px', display: 'inline-flex', alignItems: 'center', gap: '8px', boxShadow: `0 10px 30px ${accentColor}55` }}>
-                                            Visit Project ↗
+                                        <a
+                                            href={selectedProject.link}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            style={{
+                                                background: isDark ? `linear-gradient(135deg, ${accentColor}, #db2777)` : '#111',
+                                                color: 'white',
+                                                textDecoration: 'none',
+                                                padding: '16px 36px',
+                                                borderRadius: '99px',
+                                                fontWeight: 800,
+                                                fontSize: '15px',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '10px',
+                                                boxShadow: `0 10px 30px ${accentColor}55`,
+                                                transition: 'transform 0.2s',
+                                            }}
+                                            onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                                            onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                        >
+                                            <ExternalLink style={{ width: '16px', height: '16px' }} /> Visit Live Project ↗
                                         </a>
                                     )}
+
+                                    {/* Request Quote / Inquire for Similar Work CTA */}
+                                    <a
+                                        href={business?.calendly_url || `/p/${profile.username}?tab=store` || `mailto:${actualRepresentative.email || profile.email}?subject=${encodeURIComponent(`Project Inquiry: ${selectedProject.title}`)}`}
+                                        style={{
+                                            background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6',
+                                            color: textColor,
+                                            textDecoration: 'none',
+                                            padding: '16px 32px',
+                                            borderRadius: '99px',
+                                            fontWeight: 800,
+                                            fontSize: '15px',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)'}`,
+                                            transition: 'transform 0.2s',
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                    >
+                                        <Sparkles style={{ width: '16px', height: '16px', color: '#f59e0b' }} /> Inquire About This Work →
+                                    </a>
                                 </div>
                             </div>
                         </motion.div>
@@ -743,19 +2693,32 @@ export default function PortfolioShow({ profile, representative, business, team_
                 )}
             </AnimatePresence>
 
+            {/* ── CARD PROMO MODAL ────────────────────────────────────── */}
+            <PublicCardPromoModal
+                isOpen={promoOpen}
+                onClose={() => setPromoOpen(false)}
+                cardholderName={actualRepresentative.name}
+            />
+
             {/* ── FLOATING DOCK NAVIGATION ──────────────────────────── */}
-            <motion.div initial={{ y: 100, opacity: 0, x: '-50%' }} animate={{ y: 0, opacity: 1, x: '-50%' }} transition={{ delay: 0.5, type: 'spring', damping: 20 }} className="floating-dock">
-                <button className="dock-item" onClick={() => window.location.href = `/p/${profile.username}`}>
-                    <span style={{ fontSize: '18px' }}><User className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span>
-                </button>
-                <button className="dock-item" onClick={() => window.location.href = `/p/${profile.username}?tab=store`}>
-                    <span style={{ fontSize: '18px' }}><ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span>
-                </button>
-                <button className="dock-item active">
-                    <span style={{ fontSize: '18px' }}><FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span>
+            <motion.div initial={{ y: 100, opacity: 0, x: '-50%' }} animate={{ y: 0, opacity: 1, x: '-50%' }} transition={{ delay: 0.5, type: 'spring', damping: 20 }} className="floating-dock" role="navigation" aria-label="Portfolio Floating Dock">
+                <Link href={`/p/${profile.username}`} className="dock-item" aria-label="Back to Digital Profile" title="Back to Digital Profile">
+                    <User className="w-4 h-4 shrink-0" />
+                    <span>Profile</span>
+                </Link>
+                {(profile as any).has_store && (
+                    <Link href={`/p/${profile.username}?tab=store`} className="dock-item" aria-label="Store" title="Store">
+                        <ShoppingBag className="w-4 h-4 shrink-0" />
+                        <span>Store</span>
+                    </Link>
+                )}
+                <div className="dock-item active" aria-current="page">
+                    <FolderOpen className="w-4 h-4 shrink-0 text-[#C9A227]" />
                     <span>Portfolio</span>
-                    <motion.div layoutId="dock-indicator" className="dock-indicator" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />
-                </button>
+                    <motion.div layoutId="dock-indicator" className="dock-indicator" transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
+                        <span className="absolute top-1.5 right-2 w-1.5 h-1.5 rounded-full bg-[#C9A227]" />
+                    </motion.div>
+                </div>
             </motion.div>
         </>
     );

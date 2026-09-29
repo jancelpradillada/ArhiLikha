@@ -132,9 +132,26 @@ class ChatController extends Controller
             'content'     => 'required|string|max:1000',
         ]);
 
+        $receiverId = (int) $validated['receiver_id'];
+        if ($receiverId === $user->id) {
+            return response()->json(['message' => 'You cannot message yourself.'], 422);
+        }
+
+        // Check if communication is permitted (mutual connection, team relationship, or staff)
+        $canMessage = $user->isStaff()
+            || \App\Models\User::where('id', $receiverId)->where('system_role', 'admin')->exists()
+            || $user->hasConnected($receiverId)
+            || \App\Models\Connection::where('user_id', $receiverId)->where('connected_user_id', $user->id)->exists()
+            || ($user->parent_id && $user->parent_id === $receiverId)
+            || ($user->id === \App\Models\User::where('id', $receiverId)->value('parent_id'));
+
+        if (!$canMessage) {
+            return response()->json(['message' => 'You must be connected to send messages to this user.'], 403);
+        }
+
         $message = Message::create([
             'sender_id'   => $user->id,
-            'receiver_id' => $validated['receiver_id'],
+            'receiver_id' => $receiverId,
             'content'     => $validated['content'],
             'is_read'     => false,
         ]);

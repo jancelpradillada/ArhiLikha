@@ -117,7 +117,7 @@ class FileUploadController extends Controller
     {
         $request->validate([
             'qr_image'  => self::QR_RULES,
-            'entry_id'  => ['required', 'string', 'max:64'], // client-side UUID for the QR entry
+            'entry_id'  => ['required', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_\-]+$/'], // client-side UUID for the QR entry
         ]);
 
         $user    = $request->user();
@@ -190,7 +190,7 @@ class FileUploadController extends Controller
 
         $request->validate([
             'qr_image'  => self::QR_RULES,
-            'entry_id'  => ['required', 'string', 'max:64'],
+            'entry_id'  => ['required', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_\-]+$/'],
         ]);
 
         $dir  = 'payment_account_qrs';
@@ -221,6 +221,11 @@ class FileUploadController extends Controller
             str_replace('/storage/', '', $request->input('path')),
             '/'
         );
+
+        // Security: Prevent directory traversal attacks
+        if (str_contains($relativePath, '..') || str_contains($relativePath, '\\')) {
+            return response()->json(['message' => 'Invalid file path.'], 400);
+        }
 
         // Security: only allow deleting files owned by the current user
         $user          = $request->user();

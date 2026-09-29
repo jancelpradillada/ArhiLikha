@@ -65,6 +65,13 @@ class DashboardOrderController extends Controller
             if (!$lockedOrder) return;
 
             $previousStatus = $lockedOrder->order_status;
+
+            if (isset($validated['order_status']) && $previousStatus === 'cancelled' && $validated['order_status'] !== 'cancelled') {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'order_status' => 'A cancelled order cannot be reactivated because stock was already restored to inventory.',
+                ]);
+            }
+
             $lockedOrder->update($validated);
 
             // If order was newly cancelled, return item stock to product/variant inventory
@@ -97,6 +104,25 @@ class DashboardOrderController extends Controller
                         ->queue(new \App\Mail\OrderStatusUpdated($freshOrder, $validated['order_status']));
                 } catch (\Throwable $e) {
                     \Illuminate\Support\Facades\Log::warning('Order status email failed: ' . $e->getMessage());
+                }
+            }
+        }
+
+        // Auto-issue & email PDF invoice when payment status is approved as paid
+        if (isset($validated['payment_status']) && $validated['payment_status'] === 'paid') {
+            $freshOrder = Order::with(['seller', 'items'])->find($order->id);
+            if ($freshOrder && $freshOrder->customer_email) {
+                try {
+                    if (!$freshOrder->invoice_number) {
+                        $freshOrder->invoice_number = 'INV-' . date('Ymd') . '-' . str_pad($freshOrder->id, 5, '0', STR_PAD_LEFT);
+                        $freshOrder->invoice_issued_at = now();
+                        $freshOrder->save();
+                    }
+                    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.invoice', ['order' => $freshOrder]);
+                    \Illuminate\Support\Facades\Mail::to($freshOrder->customer_email)
+                        ->send(new \App\Mail\InvoiceIssued($freshOrder, $pdf->output()));
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Auto invoice email on payment failed: ' . $e->getMessage());
                 }
             }
         }
@@ -155,7 +181,7 @@ class DashboardOrderController extends Controller
 
             $tax = $validated['tax_amount'] ?? $lockedOrder->tax_amount;
             $discount = $validated['discount_amount'] ?? $lockedOrder->discount_amount;
-            $total = $subtotal + $tax - $discount;
+            $total = max(0, $subtotal + $tax - $discount);
 
             $lockedOrder->update([
                 'subtotal' => $subtotal,

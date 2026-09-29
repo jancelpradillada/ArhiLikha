@@ -117,19 +117,30 @@ class DashboardLeadController extends Controller
             "Expires"             => "0"
         ];
 
-        $callback = function() use($leads) {
+        $sanitizeCell = function ($value) {
+            if ($value === null || $value === '') {
+                return '';
+            }
+            $str = (string) $value;
+            if (preg_match('/^[=\+\-@\t\r]/', $str)) {
+                return "'" . $str;
+            }
+            return $str;
+        };
+
+        $callback = function() use($leads, $sanitizeCell) {
             $file = fopen('php://output', 'w');
             fputcsv($file, ['ID', 'Lead Name', 'Email', 'Phone', 'Message', 'Captured By', 'Date Captured']);
 
             foreach ($leads as $lead) {
                 fputcsv($file, [
-                    $lead->id,
-                    $lead->lead_name,
-                    $lead->lead_email,
-                    $lead->lead_phone ?? '',
-                    $lead->message ?? '',
-                    $lead->businessUser ? $lead->businessUser->name : '',
-                    $lead->created_at ? $lead->created_at->format('Y-m-d H:i:s') : '',
+                    $sanitizeCell($lead->id),
+                    $sanitizeCell($lead->lead_name),
+                    $sanitizeCell($lead->lead_email),
+                    $sanitizeCell($lead->lead_phone ?? ''),
+                    $sanitizeCell($lead->message ?? ''),
+                    $sanitizeCell($lead->businessUser ? $lead->businessUser->name : ''),
+                    $sanitizeCell($lead->created_at ? $lead->created_at->format('Y-m-d H:i:s') : ''),
                 ]);
             }
 

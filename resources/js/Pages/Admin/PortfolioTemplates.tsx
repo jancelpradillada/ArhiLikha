@@ -2,7 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { PortfolioTemplate, LayoutConfig } from '@/types';
-import { Moon, Sun, Palette, Globe, PenTool, User, Ruler, Clipboard, Trash2 } from 'lucide-react';
+import { Moon, Sun, Palette, Globe, PenTool, User, Ruler, Clipboard, Trash2, Plus, Edit3, Check, Eye } from 'lucide-react';
 
 interface Props {
     templates: (PortfolioTemplate & { portfolios_count: number })[];
@@ -19,34 +19,34 @@ const FONT_OPTIONS = [
 ];
 
 const BG_OPTIONS = [
-    { value: "dark",     label: <><Moon className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Dark</>,     desc: "Deep navy/black background" },
-    { value: "light",    label: <><Sun className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Light</>,    desc: "Clean white/gray background" },
-    { value: "gradient", label: <><Palette className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Gradient</>, desc: "Vibrant gradient overlay" },
+    { value: "dark", label: "Dark Obsidian", desc: "Deep charcoal / graphite background" },
+    { value: "light", label: "Light Ivory", desc: "Clean warm ivory background" },
+    { value: "gradient", label: "Gradient Accent", desc: "Vibrant brand gradient overlay" },
 ];
 
 const HERO_OPTIONS = [
-    { value: 'centered', label: '⬛ Centered',  desc: 'Avatar + hero text, centered' },
-    { value: 'split',    label: '⬜ Split',      desc: 'Photo left, text right' },
-    { value: 'minimal',  label: '▭ Minimal',    desc: 'Large text, no frills' },
+    { value: 'centered', label: 'Centered', desc: 'Avatar + hero statement, centered' },
+    { value: 'split', label: 'Split Horizon', desc: 'Avatar left, bio right' },
+    { value: 'minimal', label: 'Minimalist', desc: 'High-contrast typography focus' },
 ];
 
 const PROJECTS_OPTIONS = [
-    { value: 'grid',      label: '⊞ Grid',      desc: 'Clean 2-3 column card grid' },
-    { value: 'masonry',   label: '⣿ Masonry',   desc: 'Pinterest-style varied heights' },
-    { value: 'cinematic', label: '▬ Cinematic',  desc: 'Full-width editorial strips' },
+    { value: 'grid', label: 'Grid Matrix', desc: 'Clean 2-3 column responsive card grid' },
+    { value: 'masonry', label: 'Masonry Flow', desc: 'Varied aspect-ratio project tiles' },
+    { value: 'cinematic', label: 'Cinematic Strips', desc: 'Full-width editorial widescreen showcase' },
 ];
 
 const ALL_SECTIONS = ['hero', 'projects', 'skills', 'timeline', 'certs'];
 
 const ACCENT_PRESETS = [
-    '#7c3aed', '#6d28d9', '#db2777', '#dc2626',
-    '#059669', '#0284c7', '#d97706', '#7c3aed',
+    '#D4AF5A', '#7c3aed', '#6d28d9', '#db2777',
+    '#dc2626', '#059669', '#0284c7', '#d97706',
     '#1d4ed8', '#9333ea', '#16a34a', '#e11d48',
 ];
 
 // ── Default layout config ────────────────────────────────────────────────────
 const defaultConfig: LayoutConfig = {
-    accent_color: '#7c3aed',
+    accent_color: '#D4AF5A',
     bg_style: 'dark',
     font_family: 'Outfit',
     hero_layout: 'centered',
@@ -59,28 +59,7 @@ const blankForm = {
     slug: '',
     description: '',
     layout_config: defaultConfig,
-    is_published: false,
-};
-
-// ── Shared styles ────────────────────────────────────────────────────────────
-const card: React.CSSProperties = {
-    background: 'rgba(255,255,255,0.02)',
-    border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '16px',
-    padding: '24px',
-    marginBottom: '16px',
-};
-
-const inp: React.CSSProperties = {
-    width: '100%', background: 'rgba(255,255,255,0.05)',
-    border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px',
-    padding: '10px 14px', color: 'white', outline: 'none',
-    boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px',
-};
-
-const lbl: React.CSSProperties = {
-    display: 'block', fontSize: '12px', fontWeight: 600,
-    color: 'rgba(255,255,255,0.5)', marginBottom: '6px',
+    is_published: true,
 };
 
 // ── Live CSS Mini Preview ─────────────────────────────────────────────────────
@@ -88,113 +67,124 @@ function LivePreview({ config }: { config: LayoutConfig }) {
     const { accent_color, bg_style, font_family, hero_layout, projects_layout } = config;
 
     const bgStyles: Record<string, React.CSSProperties> = {
-        dark:     { background: '#030712', color: 'white' },
-        light:    { background: '#f9fafb', color: '#111' },
-        gradient: { background: `linear-gradient(135deg, #030712 60%, ${accent_color}33)`, color: 'white' },
+        dark: { background: '#0D0D0F', color: '#F5F3EE' },
+        light: { background: '#F8F6F1', color: '#0D0D0F' },
+        gradient: { background: `linear-gradient(135deg, #0D0D0F 60%, ${accent_color}33)`, color: '#F5F3EE' },
     };
 
     const bg = bgStyles[bg_style] || bgStyles.dark;
-    const textColor = bg_style === 'light' ? '#111' : 'white';
-    const mutedColor = bg_style === 'light' ? '#888' : 'rgba(255,255,255,0.4)';
+    const textColor = bg_style === 'light' ? '#0D0D0F' : '#F5F3EE';
+    const mutedColor = bg_style === 'light' ? '#6B7280' : 'rgba(255,255,255,0.4)';
 
     const heroLayouts: Record<string, React.ReactNode> = {
         centered: (
-            <div style={{ textAlign: 'center', padding: '12px 8px 8px' }}>
-                <div style={{ width: 28, height: 28, borderRadius: '50%', background: `linear-gradient(135deg, ${accent_color}, ${accent_color}88)`, margin: '0 auto 6px', border: `2px solid ${accent_color}` }} />
-                <div style={{ width: '70%', height: 6, background: textColor, borderRadius: 4, margin: '0 auto 4px', opacity: 0.85 }} />
-                <div style={{ width: '50%', height: 4, background: mutedColor, borderRadius: 4, margin: '0 auto' }} />
+            <div className="text-center p-3">
+                <div
+                    style={{ background: `linear-gradient(135deg, ${accent_color}, ${accent_color}88)`, borderColor: accent_color }}
+                    className="w-7 h-7 rounded-full mx-auto mb-1.5 border-2 shadow-sm"
+                />
+                <div style={{ background: textColor }} className="w-3/4 h-1.5 rounded mx-auto mb-1 opacity-90" />
+                <div style={{ background: mutedColor }} className="w-1/2 h-1 rounded mx-auto" />
             </div>
         ),
         split: (
-            <div style={{ display: 'flex', gap: 6, padding: '12px 8px 8px', alignItems: 'center' }}>
-                <div style={{ width: 36, height: 36, borderRadius: 8, background: `linear-gradient(135deg, ${accent_color}, ${accent_color}66)`, flexShrink: 0 }} />
-                <div style={{ flex: 1 }}>
-                    <div style={{ width: '80%', height: 5, background: textColor, borderRadius: 3, marginBottom: 4, opacity: 0.9 }} />
-                    <div style={{ width: '60%', height: 4, background: mutedColor, borderRadius: 3 }} />
+            <div className="flex gap-2 p-3 items-center">
+                <div
+                    style={{ background: `linear-gradient(135deg, ${accent_color}, ${accent_color}66)` }}
+                    className="w-9 h-9 rounded-lg shrink-0 shadow-sm"
+                />
+                <div className="flex-1 min-w-0">
+                    <div style={{ background: textColor }} className="w-4/5 h-1.5 rounded mb-1 opacity-90" />
+                    <div style={{ background: mutedColor }} className="w-3/5 h-1 rounded" />
                 </div>
             </div>
         ),
         minimal: (
-            <div style={{ padding: '12px 8px 8px' }}>
-                <div style={{ width: '90%', height: 9, background: textColor, borderRadius: 4, marginBottom: 5, opacity: 0.9 }} />
-                <div style={{ width: '65%', height: 5, background: mutedColor, borderRadius: 3 }} />
+            <div className="p-3">
+                <div style={{ background: textColor }} className="w-11/12 h-2.5 rounded mb-1.5 opacity-90" />
+                <div style={{ background: mutedColor }} className="w-2/3 h-1 rounded" />
             </div>
         ),
     };
 
     const projectLayouts: Record<string, React.ReactNode> = {
         grid: (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, padding: '0 8px' }}>
-                {[0,1,2].map(i => (
-                    <div key={i} style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: 28 }} />
+            <div className="grid grid-cols-3 gap-1 px-2 pb-2">
+                {[0, 1, 2].map(i => (
+                    <div
+                        key={i}
+                        style={{ background: `${accent_color}22`, borderColor: `${accent_color}44` }}
+                        className="rounded h-7 border"
+                    />
                 ))}
             </div>
         ),
         masonry: (
-            <div style={{ display: 'flex', gap: 4, padding: '0 8px', alignItems: 'flex-start' }}>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: 40 }} />
-                    <div style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: 20 }} />
+            <div className="flex gap-1 px-2 pb-2 items-start">
+                <div className="flex-1 flex flex-col gap-1">
+                    <div style={{ background: `${accent_color}22`, borderColor: `${accent_color}44` }} className="rounded h-10 border" />
+                    <div style={{ background: `${accent_color}22`, borderColor: `${accent_color}44` }} className="rounded h-5 border" />
                 </div>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: 24 }} />
-                    <div style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: 34 }} />
+                <div className="flex-1 flex flex-col gap-1">
+                    <div style={{ background: `${accent_color}22`, borderColor: `${accent_color}44` }} className="rounded h-6 border" />
+                    <div style={{ background: `${accent_color}22`, borderColor: `${accent_color}44` }} className="rounded h-9 border" />
                 </div>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: 30 }} />
-                    <div style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: 28 }} />
+                <div className="flex-1 flex flex-col gap-1">
+                    <div style={{ background: `${accent_color}22`, borderColor: `${accent_color}44` }} className="rounded h-8 border" />
+                    <div style={{ background: `${accent_color}22`, borderColor: `${accent_color}44` }} className="rounded h-7 border" />
                 </div>
             </div>
         ),
         cinematic: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 8px' }}>
-                {[44, 32].map((h, i) => (
-                    <div key={i} style={{ background: `${accent_color}22`, borderRadius: 4, border: `1px solid ${accent_color}44`, height: h }} />
+            <div className="flex flex-col gap-1 px-2 pb-2">
+                {[40, 28].map((h, i) => (
+                    <div
+                        key={i}
+                        style={{ height: h, background: `${accent_color}22`, borderColor: `${accent_color}44` }}
+                        className="rounded border"
+                    />
                 ))}
             </div>
         ),
     };
 
     return (
-        <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${accent_color}55`, boxShadow: `0 0 20px ${accent_color}22`, fontFamily: font_family }}>
-            {/* Browser bar mockup */}
-            <div style={{ background: 'rgba(0,0,0,0.4)', padding: '6px 10px', display: 'flex', gap: 4, alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#ff5f57' }} />
-                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#ffbd2e' }} />
-                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#28c840' }} />
-                <div style={{ flex: 1, height: 10, background: 'rgba(255,255,255,0.06)', borderRadius: 4, marginLeft: 6 }} />
+        <div
+            style={{ borderColor: `${accent_color}55`, fontFamily: font_family }}
+            className="rounded-2xl overflow-hidden border shadow-lg"
+        >
+            {/* Browser window mockup */}
+            <div className="bg-black/50 px-2.5 py-1.5 flex gap-1 items-center border-b border-white/5">
+                <div className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <div className="flex-1 h-2 bg-white/10 rounded ml-1.5" />
             </div>
 
-            {/* Page preview */}
-            <div style={{ ...bg, minHeight: 200, position: 'relative', overflow: 'hidden' }}>
-                {/* Sticky bar */}
-                <div style={{ padding: '5px 8px', borderBottom: `1px solid ${accent_color}33`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: bg_style === 'light' ? 'rgba(255,255,255,0.9)' : 'rgba(3,7,18,0.85)' }}>
-                    <div style={{ width: 20, height: 20, borderRadius: 6, background: `linear-gradient(135deg, ${accent_color}, ${accent_color}88)` }} />
-                    <div style={{ width: 36, height: 12, background: `${accent_color}44`, borderRadius: 99 }} />
+            {/* Page preview content */}
+            <div style={{ ...bg, minHeight: 190 }} className="relative overflow-hidden">
+                <div
+                    style={{ borderColor: `${accent_color}33`, background: bg_style === 'light' ? 'rgba(255,255,255,0.95)' : 'rgba(13,13,15,0.9)' }}
+                    className="p-1.5 border-b flex justify-between items-center"
+                >
+                    <div style={{ background: `linear-gradient(135deg, ${accent_color}, ${accent_color}88)` }} className="w-4 h-4 rounded" />
+                    <div style={{ background: `${accent_color}44` }} className="w-8 h-2.5 rounded-full" />
                 </div>
 
-                {/* Hero */}
                 {heroLayouts[hero_layout]}
 
-                {/* Divider */}
-                <div style={{ margin: '4px 8px', height: 1, background: `${accent_color}33` }} />
+                <div style={{ background: `${accent_color}33` }} className="mx-2 h-px" />
 
-                {/* Section label */}
-                <div style={{ padding: '4px 8px', fontSize: 8, color: accent_color, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                <div style={{ color: accent_color }} className="px-2 py-1 text-[8px] font-black uppercase tracking-wider">
                     Selected Works
                 </div>
 
-                {/* Projects */}
-                <div style={{ paddingBottom: 8 }}>
-                    {projectLayouts[projects_layout]}
-                </div>
+                {projectLayouts[projects_layout]}
 
-                {/* Accent stripe at bottom */}
-                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, background: `linear-gradient(90deg, ${accent_color}, transparent)` }} />
+                <div style={{ background: `linear-gradient(90deg, ${accent_color}, transparent)` }} className="absolute bottom-0 left-0 right-0 h-1" />
             </div>
 
-            {/* Font label */}
-            <div style={{ background: 'rgba(0,0,0,0.5)', padding: '4px 10px', fontSize: 10, color: accent_color, fontWeight: 700, fontFamily: font_family }}>
+            <div style={{ color: accent_color, fontFamily: font_family }} className="bg-black/60 px-2.5 py-1 text-[10px] font-bold">
                 Aa — {font_family}
             </div>
         </div>
@@ -203,25 +193,31 @@ function LivePreview({ config }: { config: LayoutConfig }) {
 
 // ── Selector Row ─────────────────────────────────────────────────────────────
 function SelectorRow<T extends string>({
-    label, options, value, onChange,
-}: { label: string; options: { value: T; label: string; desc?: string }[]; value: T; onChange: (v: T) => void }) {
+    label,
+    options,
+    value,
+    onChange,
+}: {
+    label: string;
+    options: { value: T; label: string; desc?: string }[];
+    value: T;
+    onChange: (v: T) => void;
+}) {
     return (
-        <div style={{ marginBottom: 16 }}>
-            <label style={lbl}>{label}</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="space-y-1.5">
+            <label className="text-xs font-semibold t-text-secondary block">{label}</label>
+            <div className="flex gap-2 flex-wrap">
                 {options.map(opt => (
                     <button
                         key={opt.value}
                         type="button"
                         onClick={() => onChange(opt.value)}
                         title={opt.desc}
-                        style={{
-                            padding: '8px 14px', borderRadius: 10, cursor: 'pointer', fontSize: 13, fontWeight: 600,
-                            fontFamily: 'inherit', transition: 'all 0.15s',
-                            background: value === opt.value ? 'rgba(124,58,237,0.2)' : 'rgba(255,255,255,0.04)',
-                            border: value === opt.value ? '1px solid rgba(124,58,237,0.6)' : '1px solid rgba(255,255,255,0.1)',
-                            color: value === opt.value ? '#c4b5fd' : 'rgba(255,255,255,0.6)',
-                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                            value === opt.value
+                                ? 'bg-[#D4AF5A] text-[#0D0D0F] font-bold shadow-sm'
+                                : 't-bg-surface hover:t-bg-subtle border t-border t-text-secondary'
+                        }`}
                     >
                         {opt.label}
                     </button>
@@ -231,7 +227,6 @@ function SelectorRow<T extends string>({
     );
 }
 
-// ── Main Component ────────────────────────────────────────────────────────────
 export default function PortfolioTemplates({ templates }: Props) {
     const [showModal, setShowModal] = useState(false);
     const [editing, setEditing] = useState<PortfolioTemplate | null>(null);
@@ -268,11 +263,17 @@ export default function PortfolioTemplates({ templates }: Props) {
         e.preventDefault();
         if (editing) {
             patch(`/admin/portfolio-templates/${editing.id}`, {
-                onSuccess: () => { setShowModal(false); setEditing(null); },
+                onSuccess: () => {
+                    setShowModal(false);
+                    setEditing(null);
+                },
             });
         } else {
             post('/admin/portfolio-templates', {
-                onSuccess: () => { setShowModal(false); reset(); },
+                onSuccess: () => {
+                    setShowModal(false);
+                    reset();
+                },
             });
         }
     };
@@ -280,6 +281,12 @@ export default function PortfolioTemplates({ templates }: Props) {
     const handleDelete = (id: number) => {
         router.delete(`/admin/portfolio-templates/${id}`, {
             onSuccess: () => setDeleteId(null),
+        });
+    };
+
+    const togglePublish = (t: PortfolioTemplate) => {
+        router.post(`/admin/portfolio-templates/${t.id}/toggle-publish`, {}, {
+            preserveScroll: true,
         });
     };
 
@@ -291,90 +298,164 @@ export default function PortfolioTemplates({ templates }: Props) {
         setConfig('show_sections', next);
     };
 
-    // ── Render ────────────────────────────────────────────────────────────────
     return (
         <DashboardLayout title="Portfolio Templates">
-            <Head title="Portfolio Templates — Admin" />
+            <Head title="Portfolio Templates — Super Admin" />
 
-            <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-                {/* Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
-                    <div>
-                        <h2 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 4px' }}>Portfolio Templates</h2>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', margin: 0, fontSize: 14 }}>
-                            Design visual template themes that users apply to their public portfolios.
-                        </p>
+            <div className="max-w-6xl mx-auto space-y-6 pb-20">
+                {/* ── HERO BANNER ────────────────────────────────────────── */}
+                <div className="relative overflow-hidden rounded-3xl t-bg-card border t-border p-6 sm:p-8 shadow-xl">
+                    <div className="absolute top-0 right-1/4 w-80 h-80 bg-[#D4AF5A]/8 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-[#7C3AED]/8 rounded-full blur-3xl pointer-events-none" />
+
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2 mb-3">
+                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF5A]/10 border border-[#D4AF5A]/25 text-[#D4AF5A] text-xs font-bold tracking-wider uppercase">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                    <span>Creative Layout Engine</span>
+                                </div>
+                                <span className="text-xs font-medium t-text-muted">
+                                    {templates.length} Themes Designed
+                                </span>
+                            </div>
+
+                            <h1 className="text-2xl sm:text-3xl font-black t-text-primary tracking-tight flex items-center gap-3">
+                                <span>Portfolio Templates Studio</span>
+                                <Palette className="w-6 h-6 text-[#D4AF5A]" />
+                            </h1>
+
+                            <p className="t-text-secondary text-sm mt-1 max-w-2xl leading-relaxed">
+                                Curate aesthetics, typography, hero alignments, and project grid layouts for member showcase sites.
+                            </p>
+                        </div>
+
+                        <div className="shrink-0">
+                            <button
+                                type="button"
+                                onClick={openAdd}
+                                className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-md shadow-[#D4AF5A]/15 transition-all flex items-center gap-2 cursor-pointer"
+                            >
+                                <Plus className="w-4 h-4 stroke-[3]" />
+                                <span>New Template</span>
+                            </button>
+                        </div>
                     </div>
-                    <button
-                        onClick={openAdd}
-                        style={{ background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', color: 'white', border: 'none', padding: '10px 20px', borderRadius: 12, fontWeight: 700, cursor: 'pointer', fontSize: 14 }}
-                    >
-                        + New Template
-                    </button>
                 </div>
 
-                {/* Template Grid */}
+                {/* ── TEMPLATES GRID ─────────────────────────────────────── */}
                 {templates.length === 0 ? (
-                    <div style={{ ...card, textAlign: 'center', padding: 48, color: 'rgba(255,255,255,0.4)' }}>
-                        <div style={{ fontSize: 48, marginBottom: 12 }}><Palette className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
-                        No templates yet. Click "New Template" to create the first design.
+                    <div className="rounded-3xl t-bg-card border t-border p-12 text-center shadow-xl">
+                        <Palette className="w-12 h-12 mx-auto text-zinc-600 mb-3" />
+                        <h3 className="text-base font-bold t-text-primary">No templates authored yet</h3>
+                        <p className="text-xs t-text-muted mt-1 max-w-sm mx-auto">
+                            Click "+ New Template" above to start designing layouts for portfolio users.
+                        </p>
                     </div>
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {templates.map(t => {
                             const lc: LayoutConfig = { ...defaultConfig, ...t.layout_config };
-                            const bgPreview = lc.bg_style === 'light' ? '#f9fafb' : '#030712';
+                            const bgPreview = lc.bg_style === 'light' ? '#F8F6F1' : '#0D0D0F';
                             return (
                                 <div
                                     key={t.id}
-                                    style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid ${t.is_published ? lc.accent_color + '44' : 'rgba(255,255,255,0.08)'}`, borderRadius: 16, overflow: 'hidden', transition: 'transform 0.2s, box-shadow 0.2s' }}
-                                    onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-4px)'; (e.currentTarget as HTMLDivElement).style.boxShadow = `0 12px 40px ${lc.accent_color}22`; }}
-                                    onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.transform = ''; (e.currentTarget as HTMLDivElement).style.boxShadow = ''; }}
+                                    className="rounded-3xl t-bg-card border t-border shadow-md overflow-hidden flex flex-col transition-all hover:border-[#D4AF5A]/40 hover:-translate-y-1"
                                 >
                                     {/* Mini preview thumbnail */}
-                                    <div style={{ height: 140, background: bgPreview, overflow: 'hidden', borderBottom: `1px solid ${lc.accent_color}33`, padding: 8, fontFamily: lc.font_family, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                            <div style={{ width: 18, height: 18, borderRadius: '50%', background: `linear-gradient(135deg, ${lc.accent_color}, ${lc.accent_color}88)` }} />
-                                            <div style={{ flex: 1, height: 4, background: lc.bg_style === 'light' ? '#111' : 'white', borderRadius: 3, opacity: 0.7 }} />
+                                    <div
+                                        style={{ background: bgPreview, borderBottomColor: `${lc.accent_color}33`, fontFamily: lc.font_family }}
+                                        className="h-36 p-3 border-b flex flex-col gap-2 relative overflow-hidden"
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <div
+                                                style={{ background: `linear-gradient(135deg, ${lc.accent_color}, ${lc.accent_color}88)` }}
+                                                className="w-4 h-4 rounded-full"
+                                            />
+                                            <div
+                                                style={{ background: lc.bg_style === 'light' ? '#0D0D0F' : '#FFFFFF' }}
+                                                className="flex-1 h-1.5 rounded opacity-70"
+                                            />
                                         </div>
-                                        <div style={{ display: 'grid', gridTemplateColumns: lc.projects_layout === 'grid' ? '1fr 1fr 1fr' : lc.projects_layout === 'masonry' ? '1fr 1fr' : '1fr', gap: 4, marginTop: 4 }}>
-                                            {(lc.projects_layout === 'grid' ? [1,2,3] : [1,2]).map(i => (
-                                                <div key={i} style={{ height: lc.projects_layout === 'cinematic' ? 32 : 36, background: `${lc.accent_color}22`, borderRadius: 4, border: `1px solid ${lc.accent_color}44` }} />
+
+                                        <div className={`grid gap-1 mt-1 ${
+                                            lc.projects_layout === 'grid' ? 'grid-cols-3' : lc.projects_layout === 'masonry' ? 'grid-cols-2' : 'grid-cols-1'
+                                        }`}>
+                                            {(lc.projects_layout === 'grid' ? [1, 2, 3] : [1, 2]).map(i => (
+                                                <div
+                                                    key={i}
+                                                    style={{ height: lc.projects_layout === 'cinematic' ? 28 : 34, background: `${lc.accent_color}22`, borderColor: `${lc.accent_color}44` }}
+                                                    className="rounded border"
+                                                />
                                             ))}
                                         </div>
-                                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                                            {['S', 'K', 'I', 'L'].map((c, i) => (
-                                                <div key={i} style={{ padding: '2px 6px', background: `${lc.accent_color}22`, borderRadius: 4, fontSize: 9, color: lc.accent_color, fontWeight: 700 }}>{c}</div>
-                                            ))}
-                                        </div>
-                                        <div style={{ height: 3, background: `linear-gradient(90deg, ${lc.accent_color}, transparent)`, borderRadius: 99, marginTop: 'auto' }} />
+
+                                        <div
+                                            style={{ background: `linear-gradient(90deg, ${lc.accent_color}, transparent)` }}
+                                            className="h-1 rounded-full mt-auto"
+                                        />
                                     </div>
 
-                                    {/* Info */}
-                                    <div style={{ padding: '16px 20px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                                            <span style={{ fontWeight: 800, fontSize: 16 }}>{t.name}</span>
-                                            <span style={{
-                                                fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
-                                                background: t.is_published ? 'rgba(5,150,105,0.15)' : 'rgba(255,255,255,0.06)',
-                                                color: t.is_published ? '#34d399' : 'rgba(255,255,255,0.3)',
-                                                border: `1px solid ${t.is_published ? 'rgba(5,150,105,0.3)' : 'rgba(255,255,255,0.1)'}`,
-                                            }}>
-                                                {t.is_published ? 'Published' : 'Draft'}
-                                            </span>
+                                    {/* Info Body */}
+                                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                        <div>
+                                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                                                <h3 className="font-extrabold text-base t-text-primary truncate">{t.name}</h3>
+                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                                    t.is_published
+                                                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                                        : 't-bg-surface text-zinc-400 border t-border'
+                                                }`}>
+                                                    {t.is_published ? 'Published' : 'Draft'}
+                                                </span>
+                                            </div>
+
+                                            {t.description && (
+                                                <p className="text-xs t-text-secondary line-clamp-2 mb-2 leading-relaxed">
+                                                    {t.description}
+                                                </p>
+                                            )}
+
+                                            <div className="flex items-center gap-1.5 text-[11px] t-text-muted font-medium flex-wrap">
+                                                <span
+                                                    style={{ background: lc.accent_color }}
+                                                    className="w-3 h-3 rounded-full inline-block border border-white/20"
+                                                />
+                                                <span>{lc.bg_style} • {lc.hero_layout} • {lc.font_family}</span>
+                                            </div>
                                         </div>
-                                        {t.description && <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', margin: '0 0 10px', lineHeight: 1.4 }}>{t.description}</p>}
-                                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
-                                            <span style={{ width: 14, height: 14, borderRadius: '50%', background: lc.accent_color, border: '2px solid rgba(255,255,255,0.15)', display: 'inline-block', flexShrink: 0 }} />
-                                            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', fontWeight: 600 }}>{lc.bg_style} • {lc.hero_layout} • {lc.projects_layout} • {lc.font_family}</span>
-                                        </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', fontWeight: 600 }}>
-                                                {(t as any).portfolios_count ?? 0} user{(t as any).portfolios_count !== 1 ? 's' : ''} using
+
+                                        <div className="pt-3 border-t t-border flex items-center justify-between gap-2 flex-wrap">
+                                            <span className="text-[11px] font-mono t-text-muted">
+                                                {(t as any).portfolios_count ?? 0} active users
                                             </span>
-                                            <div style={{ display: 'flex', gap: 8 }}>
-                                                <button onClick={() => openEdit(t)} style={{ padding: '6px 14px', background: `${lc.accent_color}22`, border: `1px solid ${lc.accent_color}44`, color: lc.accent_color, borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Edit</button>
-                                                <button onClick={() => setDeleteId(t.id)} style={{ padding: '6px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Delete</button>
+
+                                            <div className="flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => togglePublish(t)}
+                                                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                                        t.is_published
+                                                            ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25'
+                                                            : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25'
+                                                    }`}
+                                                >
+                                                    {t.is_published ? 'Unpublish' : 'Publish'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEdit(t)}
+                                                    className="px-2.5 py-1 rounded-lg t-bg-surface hover:t-bg-subtle border t-border t-text-primary text-xs font-bold transition-all cursor-pointer"
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDeleteId(t.id)}
+                                                    className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-bold transition-all cursor-pointer"
+                                                >
+                                                    Delete
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -385,78 +466,125 @@ export default function PortfolioTemplates({ templates }: Props) {
                 )}
             </div>
 
-            {/* ── CREATE / EDIT MODAL ───────────────────────────────────────────── */}
+            {/* ── MODAL: CREATE / EDIT TEMPLATE ───────────────────────── */}
             {showModal && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 100, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 20, overflowY: 'auto' }} onClick={() => setShowModal(false)}>
-                    <div style={{ background: '#0d1030', border: '1px solid rgba(139,92,246,0.25)', borderRadius: 20, padding: 28, width: '100%', maxWidth: 820, marginTop: 20, display: 'flex', gap: 28 }} onClick={e => e.stopPropagation()}>
+                <div
+                    className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-start justify-center p-4 overflow-y-auto"
+                    onClick={() => setShowModal(false)}
+                >
+                    <div
+                        className="t-bg-card border t-border rounded-3xl p-6 sm:p-8 max-w-4xl w-full shadow-2xl space-y-6 my-8 flex flex-col lg:flex-row gap-8"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        {/* Left: Form Controls */}
+                        <div className="flex-1 min-w-0 space-y-5">
+                            <div className="border-b t-border pb-4 flex items-center justify-between">
+                                <h3 className="text-lg font-bold t-text-primary flex items-center gap-2">
+                                    <Palette className="w-5 h-5 text-[#D4AF5A]" />
+                                    <span>{editing ? 'Edit Layout Template' : 'Design New Template'}</span>
+                                </h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowModal(false)}
+                                    className="t-text-muted hover:t-text-primary text-sm font-bold p-1 cursor-pointer lg:hidden"
+                                >
+                                    ✕
+                                </button>
+                            </div>
 
-                        {/* Left: Form */}
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                            <h3 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 20px' }}>
-                                {editing ? 'Edit Template' : 'New Template'}
-                            </h3>
-                            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                                    <div>
-                                        <label style={lbl}>Template Name *</label>
-                                        <input style={inp} value={(data as any).name} onChange={e => setData('name', e.target.value as any)} required placeholder="e.g. Dark Minimal" />
+                            <form onSubmit={handleSubmit} className="space-y-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-semibold t-text-secondary block">Template Name *</label>
+                                        <input
+                                            type="text"
+                                            value={(data as any).name}
+                                            onChange={e => setData('name', e.target.value as any)}
+                                            required
+                                            placeholder="e.g. Minimalist Atelier"
+                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none font-bold"
+                                        />
                                     </div>
-                                    <div>
-                                        <label style={lbl}>Slug (auto if blank)</label>
-                                        <input style={inp} value={(data as any).slug} onChange={e => setData('slug', e.target.value as any)} placeholder="e.g. dark-minimal" />
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-semibold t-text-secondary block">Slug Identifier</label>
+                                        <input
+                                            type="text"
+                                            value={(data as any).slug}
+                                            onChange={e => setData('slug', e.target.value as any)}
+                                            placeholder="minimalist-atelier"
+                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary font-mono focus:outline-none"
+                                        />
                                     </div>
                                 </div>
 
-                                <div>
-                                    <label style={lbl}>Description</label>
-                                    <input style={inp} value={(data as any).description} onChange={e => setData('description', e.target.value as any)} placeholder="One-line description for users" />
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">Description</label>
+                                    <input
+                                        type="text"
+                                        value={(data as any).description}
+                                        onChange={e => setData('description', e.target.value as any)}
+                                        placeholder="Editorial layout tailored for structural architects"
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none"
+                                    />
                                 </div>
 
-                                {/* Accent Color */}
-                                <div>
-                                    <label style={lbl}>Accent Color</label>
-                                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                                {/* Accent Color Picker */}
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-semibold t-text-secondary block">Primary Accent Brand Color</label>
+                                    <div className="flex gap-2 items-center flex-wrap">
                                         <input
                                             type="color"
                                             value={cfg.accent_color}
                                             onChange={e => setConfig('accent_color', e.target.value)}
-                                            style={{ width: 40, height: 40, border: 'none', borderRadius: 8, cursor: 'pointer', background: 'none', padding: 2 }}
+                                            className="w-9 h-9 rounded-xl border t-border cursor-pointer bg-transparent p-0.5"
                                         />
                                         <input
-                                            style={{ ...inp, flex: 1, fontFamily: 'monospace' }}
+                                            type="text"
                                             value={cfg.accent_color}
                                             onChange={e => setConfig('accent_color', e.target.value)}
-                                            placeholder="#7c3aed"
+                                            className="w-28 t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3 py-1.5 text-xs t-text-primary font-mono font-bold focus:outline-none"
                                         />
-                                        {ACCENT_PRESETS.map(c => (
-                                            <button
-                                                key={c} type="button" title={c} onClick={() => setConfig('accent_color', c)}
-                                                style={{ width: 22, height: 22, borderRadius: '50%', background: c, border: cfg.accent_color === c ? '2px solid white' : '2px solid transparent', cursor: 'pointer', flexShrink: 0 }}
-                                            />
-                                        ))}
+                                        <div className="flex gap-1.5 items-center flex-wrap">
+                                            {ACCENT_PRESETS.map(c => (
+                                                <button
+                                                    key={c}
+                                                    type="button"
+                                                    onClick={() => setConfig('accent_color', c)}
+                                                    style={{ background: c }}
+                                                    className={`w-6 h-6 rounded-full border transition-all cursor-pointer ${
+                                                        cfg.accent_color === c ? 'ring-2 ring-white scale-110' : 'border-black/20'
+                                                    }`}
+                                                />
+                                            ))}
+                                        </div>
                                     </div>
                                 </div>
 
                                 {/* Background Style */}
                                 <SelectorRow<'dark' | 'light' | 'gradient'>
-                                    label="Background Style"
+                                    label="Canvas Background Theme"
                                     options={BG_OPTIONS as any}
                                     value={cfg.bg_style}
                                     onChange={v => setConfig('bg_style', v)}
                                 />
 
                                 {/* Font Family */}
-                                <div style={{ marginBottom: 16 }}>
-                                    <label style={lbl}>Font Family</label>
-                                    <select style={inp} value={cfg.font_family} onChange={e => setConfig('font_family', e.target.value)}>
-                                        {FONT_OPTIONS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold t-text-secondary block">Typography Font Family</label>
+                                    <select
+                                        value={cfg.font_family}
+                                        onChange={e => setConfig('font_family', e.target.value)}
+                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none font-medium cursor-pointer"
+                                    >
+                                        {FONT_OPTIONS.map(f => (
+                                            <option key={f.value} value={f.value}>{f.label}</option>
+                                        ))}
                                     </select>
                                 </div>
 
                                 {/* Hero Layout */}
                                 <SelectorRow<'centered' | 'split' | 'minimal'>
-                                    label="Hero Section Layout"
+                                    label="Hero Section Configuration"
                                     options={HERO_OPTIONS as any}
                                     value={cfg.hero_layout}
                                     onChange={v => setConfig('hero_layout', v)}
@@ -464,66 +592,109 @@ export default function PortfolioTemplates({ templates }: Props) {
 
                                 {/* Projects Layout */}
                                 <SelectorRow<'grid' | 'masonry' | 'cinematic'>
-                                    label="Projects Display Layout"
+                                    label="Project Portfolio Catalog Layout"
                                     options={PROJECTS_OPTIONS as any}
                                     value={cfg.projects_layout}
                                     onChange={v => setConfig('projects_layout', v)}
                                 />
 
-                                {/* Sections */}
-                                <div style={{ marginBottom: 8 }}>
-                                    <label style={lbl}>Visible Sections</label>
-                                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                                {/* Visible Sections */}
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-semibold t-text-secondary block">Visible Sections</label>
+                                    <div className="flex gap-2 flex-wrap">
                                         {ALL_SECTIONS.map(s => {
                                             const checked = (cfg.show_sections as string[]).includes(s);
                                             return (
-                                                <label key={s} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: checked ? '#c4b5fd' : 'rgba(255,255,255,0.4)', userSelect: 'none' }}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() => toggleSection(s)}
-                                                        style={{ accentColor: '#7c3aed', width: 15, height: 15 }}
-                                                    />
-                                                    {s.charAt(0).toUpperCase() + s.slice(1)}
-                                                </label>
+                                                <button
+                                                    key={s}
+                                                    type="button"
+                                                    onClick={() => toggleSection(s)}
+                                                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                                                        checked
+                                                            ? 'bg-[#D4AF5A]/15 border border-[#D4AF5A]/40 text-[#D4AF5A] font-bold'
+                                                            : 't-bg-surface border t-border t-text-muted hover:t-text-primary'
+                                                    }`}
+                                                >
+                                                    <span className={`w-3.5 h-3.5 rounded flex items-center justify-center text-[10px] ${
+                                                        checked ? 'bg-[#D4AF5A] text-[#0D0D0F]' : 'border t-border'
+                                                    }`}>
+                                                        {checked ? '✓' : ''}
+                                                    </span>
+                                                    <span>{s.charAt(0).toUpperCase() + s.slice(1)}</span>
+                                                </button>
                                             );
                                         })}
                                     </div>
                                 </div>
 
-                                {/* Published toggle */}
-                                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>
-                                    <input
-                                        type="checkbox"
-                                        checked={(data as any).is_published}
-                                        onChange={e => setData('is_published', e.target.checked as any)}
-                                        style={{ width: 18, height: 18, accentColor: '#7c3aed' }}
-                                    />
-                                    Published (visible to users in template picker)
-                                </label>
+                                {/* Published Toggle */}
+                                <div className="p-3.5 rounded-2xl t-bg-surface border t-border flex items-center justify-between">
+                                    <div>
+                                        <div className="text-xs font-bold t-text-primary">Publish to Template Picker</div>
+                                        <div className="text-[11px] t-text-muted">Allows registered creators to select this design</div>
+                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={(data as any).is_published}
+                                            onChange={e => setData('is_published', e.target.checked as any)}
+                                            className="sr-only peer"
+                                        />
+                                        <div className="w-11 h-6 bg-zinc-700/60 dark:bg-zinc-700/60 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#D4AF5A]" />
+                                    </label>
+                                </div>
 
-                                <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
-                                    <button type="button" onClick={() => setShowModal(false)} style={{ padding: '10px 20px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: 10, cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
-                                    <button type="submit" disabled={processing} style={{ padding: '10px 24px', background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', color: 'white', border: 'none', borderRadius: 10, cursor: 'pointer', fontWeight: 700 }}>
-                                        {processing ? 'Saving…' : editing ? 'Save Changes' : 'Create Template'}
+                                <div className="pt-3 border-t t-border flex items-center justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowModal(false)}
+                                        className="px-4 py-2 rounded-xl t-bg-surface hover:t-bg-subtle border t-border t-text-primary text-xs font-semibold cursor-pointer"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="px-5 py-2 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-md shadow-[#D4AF5A]/15 cursor-pointer disabled:opacity-50"
+                                    >
+                                        {processing ? 'Saving...' : (editing ? 'Save Changes' : 'Create Template')}
                                     </button>
                                 </div>
                             </form>
                         </div>
 
-                        {/* Right: Live Preview */}
-                        <div style={{ width: 240, flexShrink: 0 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }}>Live Preview</div>
+                        {/* Right: Live Interactive Preview */}
+                        <div className="w-full lg:w-64 shrink-0 space-y-3">
+                            <div className="text-xs font-bold uppercase tracking-wider text-[#D4AF5A] flex items-center gap-1.5">
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Real-time Preview</span>
+                            </div>
+
                             <LivePreview config={cfg} />
-                            <div style={{ marginTop: 12, padding: '10px 14px', background: 'rgba(255,255,255,0.03)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)' }}>
-                                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', fontWeight: 600, marginBottom: 6 }}>Config Summary</div>
-                                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', lineHeight: 1.7 }}>
-                                    <div><Palette className="inline-block w-5 h-5 mr-1 align-text-bottom" /> <span style={{ color: cfg.accent_color }}>{cfg.accent_color}</span></div>
-                                    <div><Globe className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {cfg.bg_style} background</div>
-                                    <div><PenTool className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {cfg.font_family}</div>
-                                    <div><User className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {cfg.hero_layout} hero</div>
-                                    <div><Ruler className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {cfg.projects_layout} grid</div>
-                                    <div><Clipboard className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {(cfg.show_sections as string[]).join(', ')}</div>
+
+                            <div className="p-4 rounded-2xl t-bg-surface border t-border space-y-1.5 text-xs">
+                                <div className="font-bold text-[11px] uppercase tracking-wider t-text-muted">Spec Sheet</div>
+                                <div className="space-y-1 text-xs t-text-secondary">
+                                    <div className="flex justify-between">
+                                        <span className="t-text-muted">Color:</span>
+                                        <span className="font-mono font-bold" style={{ color: cfg.accent_color }}>{cfg.accent_color}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="t-text-muted">Canvas:</span>
+                                        <span className="capitalize">{cfg.bg_style}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="t-text-muted">Hero:</span>
+                                        <span className="capitalize">{cfg.hero_layout}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="t-text-muted">Projects:</span>
+                                        <span className="capitalize">{cfg.projects_layout}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="t-text-muted">Font:</span>
+                                        <span>{cfg.font_family}</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -531,18 +702,40 @@ export default function PortfolioTemplates({ templates }: Props) {
                 </div>
             )}
 
-            {/* ── DELETE CONFIRM ────────────────────────────────────────────────── */}
+            {/* ── MODAL: DELETE CONFIRMATION ──────────────────────────── */}
             {deleteId !== null && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setDeleteId(null)}>
-                    <div style={{ background: '#0d1030', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 16, padding: 28, maxWidth: 400, textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                        <div style={{ fontSize: 40, marginBottom: 12 }}><Trash2 className="inline-block w-5 h-5 mr-1 align-text-bottom" /></div>
-                        <h3 style={{ fontWeight: 800, fontSize: 18, marginBottom: 8 }}>Delete this template?</h3>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, marginBottom: 20 }}>
-                            Templates in use by users cannot be deleted. This action cannot be undone.
-                        </p>
-                        <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-                            <button onClick={() => setDeleteId(null)} style={{ padding: '10px 20px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: 10, cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
-                            <button onClick={() => handleDelete(deleteId)} style={{ padding: '10px 20px', background: 'rgba(239,68,68,0.8)', color: 'white', border: 'none', borderRadius: 10, cursor: 'pointer', fontWeight: 700 }}>Delete</button>
+                <div
+                    className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                    onClick={() => setDeleteId(null)}
+                >
+                    <div
+                        className="t-bg-card border border-rose-500/30 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl space-y-4"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-400 mx-auto flex items-center justify-center">
+                            <Trash2 className="w-6 h-6" />
+                        </div>
+                        <div>
+                            <h3 className="text-base font-bold t-text-primary">Delete Template?</h3>
+                            <p className="text-xs t-text-muted mt-1 leading-relaxed">
+                                Templates currently assigned to active creators cannot be deleted. This action is permanent.
+                            </p>
+                        </div>
+                        <div className="flex items-center justify-center gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setDeleteId(null)}
+                                className="px-4 py-2 rounded-xl t-bg-surface hover:t-bg-subtle border t-border t-text-primary text-xs font-semibold cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleDelete(deleteId)}
+                                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md cursor-pointer"
+                            >
+                                Confirm Delete
+                            </button>
                         </div>
                     </div>
                 </div>

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-02T17:04:30Z",
+  "title": "Design System: ArhiLikha",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Vibrant Violet", "canonical": "#8b5cf6", "tonalRamp": ["#2e1065", "#3b0764", "#581c87", "#6b21a8", "#7e22ce", "#8b5cf6", "#a855f7", "#c084fc"] },
+      "neutral-bg": { "role": "neutral", "displayName": "Midnight Canvas", "canonical": "#07091d", "tonalRamp": ["#03040e", "#07091d", "#0d1030", "#121743", "#181f57", "#212b77", "#2d3a9d", "#4050c6"] }
+    },
+    "shadows": [
+      { "name": "control-glow", "value": "0 10px 25px -5px rgba(124, 58, 237, 0.3)", "purpose": "Ambient button glow." },
+      { "name": "card-shadow", "value": "0 20px 40px -15px rgba(0, 0, 0, 0.5)", "purpose": "Floating container drop shadow." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "State transitions." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary call-to-action button.",
+      "html": "<button class=\"ds-btn-primary\">Log in</button>",
+      "css": ".ds-btn-primary { background: #8b5cf6; color: #ffffff; padding: 12px 24px; font-weight: 600; border: none; border-radius: 12px; transition: all 0.2s; box-shadow: 0 10px 25px -5px rgba(124, 58, 237, 0.3); } .ds-btn-primary:hover { background: #7c3aed; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Standard dark-mode form input.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Email or Username\" />",
+      "css": ".ds-input { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 12px 16px; color: #ffffff; width: 100%; outline: none; } .ds-input:focus { border-color: rgba(139, 92, 246, 0.5); box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.5); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Luminescent Glass Sanctum",
+    "overview": "ArhiLikha's design system establishes a high-end, immersive dark-mode aesthetic for physical NFC business card management and live digital portfolios.",
+    "keyCharacteristics": [
+      "Luminescent Dark Mode",
+      "Tonal Layering & Depth",
+      "Crisp & Refrained Controls"
+    ],
+    "rules": [
+      { "name": "The Rarity of Violet Rule", "body": "Primary violet accents are used on ≤15% of any screen surface.", "section": "colors" }
+    ],
+    "dos": [
+      "Do use bg-white/5 with border border-white/10 for dark-mode form fields.",
+      "Do include show/hide password toggles on password inputs."
+    ],
+    "donts": [
+      "Don't use solid bright white backgrounds for card containers.",
+      "Don't clutter screens with duplicate primary action buttons."
+    ]
+  }
+}

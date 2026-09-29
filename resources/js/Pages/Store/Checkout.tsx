@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { useState, useEffect, useRef } from 'react';
 import { ShoppingCart, FileText, Package, CreditCard, Target, ShoppingBag, MapPin, Store as StoreIcon, ShieldCheck, Download, ZoomIn } from 'lucide-react';
@@ -54,19 +54,22 @@ function QRLightboxModal({ qrData, onClose }: { qrData: { url: string; title: st
     );
 }
 
-export default function Checkout({ profile }: any) {
+export default function Checkout({ profile, allow_cod = true }: any) {
     const [cart, setCart] = useState<any[]>([]);
     const [loaded, setLoaded] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [proofPreview, setProofPreview] = useState<string | null>(null);
     const [lightboxQr, setLightboxQr] = useState<{ url: string; title: string; subtitle: string } | null>(null);
 
+    const { auth } = usePage<any>().props;
+    const authUser = auth?.user;
+
     const { data, setData, post, processing, errors } = useForm({
-        customer_name: '',
-        customer_email: '',
-        customer_phone: '',
-        shipping_address: '',
-        payment_method: 'cod' as 'online' | 'cod',
+        customer_name: authUser?.name || '',
+        customer_email: authUser?.email || '',
+        customer_phone: authUser?.profile_data?.phone || '',
+        shipping_address: authUser?.profile_data?.address || '',
+        payment_method: (allow_cod ? 'cod' : 'online') as 'online' | 'cod',
         payment_reference: '',
         payment_proof: null as File | null,
         notes: '',
@@ -138,8 +141,16 @@ export default function Checkout({ profile }: any) {
         setData('promo_code', '');
     };
 
+    const isFormValid = (
+        data.customer_name.trim().length > 0 &&
+        data.customer_email.trim().length > 0 &&
+        data.shipping_address.trim().length > 0 &&
+        (data.payment_method !== 'online' || isQuoteOnlyCart || !!data.payment_proof || (data.payment_reference && data.payment_reference.trim().length > 0))
+    );
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!isFormValid) return;
         post(`/p/${profile.username}/store/order`, {
             onSuccess: () => {
                 localStorage.removeItem(`cart_${profile.username}`);
@@ -151,16 +162,16 @@ export default function Checkout({ profile }: any) {
 
     if (cart.length === 0) {
         return (
-            <div style={{ minHeight: '100vh', background: '#030712', color: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-                <div style={{ fontSize: '48px', marginBottom: '16px', color: '#10b981' }}><ShoppingCart className="w-16 h-16" /></div>
+            <div style={{ minHeight: '100vh', background: '#080A18', color: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+                <div style={{ fontSize: '48px', marginBottom: '16px', color: '#D4AF6A' }}><ShoppingCart className="w-16 h-16" /></div>
                 <h1 style={{ fontWeight: 900, fontSize: '24px', marginBottom: '8px' }}>Your store cart is empty</h1>
-                <Link href={`/p/${profile.username}/store`} style={{ color: '#10b981', textDecoration: 'none', fontWeight: 800 }}>← Return to {profile.name}'s Store</Link>
+                <Link href={`/p/${profile.username}/store`} style={{ color: '#D4AF6A', textDecoration: 'none', fontWeight: 800 }}>← Return to {profile.name}'s Store</Link>
             </div>
         );
     }
 
-    const inputStyle = { width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '14px', color: 'white', fontSize: '14px', outline: 'none' };
-    const labelStyle = { display: 'block', fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' as const, letterSpacing: '0.08em', marginBottom: '6px' };
+    const inputStyle = { width: '100%', background: '#11152B', border: '1px solid #29283A', borderRadius: '12px', padding: '14px', color: 'white', fontSize: '14px', outline: 'none' };
+    const labelStyle = { display: 'block', fontSize: '11px', fontWeight: 700, color: '#D4AF6A', textTransform: 'uppercase' as const, letterSpacing: '0.08em', marginBottom: '6px' };
 
     return (
         <>
@@ -168,20 +179,20 @@ export default function Checkout({ profile }: any) {
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap');
                 * { font-family: 'Outfit', sans-serif; box-sizing: border-box; }
-                body { background: #030712; color: white; margin: 0; }
+                body { background: #080A18; color: white; margin: 0; }
                 .layout { max-width: 1100px; margin: 0 auto; padding: 32px 20px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 32px; }
                 @media (max-width: 860px) { .layout { grid-template-columns: 1fr; display: flex; flex-direction: column-reverse; } }
                 
-                .shopee-header-bar { background: rgba(15,17,26,0.95); border-bottom: 2px solid #10b981; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; zIndex: 50; backdrop-filter: blur(12px); }
-                .address-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-top: 4px solid #10b981; border-radius: 20px; padding: 28px; margin-bottom: 24px; position: relative; }
-                .card-box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 28px; margin-bottom: 24px; }
+                .shopee-header-bar { background: rgba(8,10,24,0.95); border-bottom: 2px solid #D4AF6A; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; zIndex: 50; backdrop-filter: blur(12px); }
+                .address-card { background: #12172F; border: 1px solid #29283A; border-top: 4px solid #D4AF6A; border-radius: 20px; padding: 28px; margin-bottom: 24px; position: relative; }
+                .card-box { background: #12172F; border: 1px solid #29283A; border-radius: 20px; padding: 28px; margin-bottom: 24px; }
                 
-                .btn-shopee-submit { background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 18px; border-radius: 14px; font-weight: 900; font-size: 17px; width: 100%; cursor: pointer; transition: all 0.2s; box-shadow: 0 8px 24px rgba(16,185,129,0.3); }
-                .btn-shopee-submit:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-2px); box-shadow: 0 12px 32px rgba(16,185,129,0.4); }
+                .btn-shopee-submit { background: linear-gradient(135deg, #7C3AED, #5B21B6); color: white; border: 1px solid rgba(212,175,106,0.3); padding: 18px; border-radius: 14px; font-weight: 900; font-size: 17px; width: 100%; cursor: pointer; transition: all 0.2s; box-shadow: 0 8px 24px rgba(124,58,237,0.35); }
+                .btn-shopee-submit:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-2px); box-shadow: 0 12px 32px rgba(124,58,237,0.5); }
                 .btn-shopee-submit:disabled { opacity: 0.6; cursor: not-allowed; }
                 
-                .payment-btn { flex: 1; padding: 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); color: white; font-weight: 700; cursor: pointer; transition: all 0.2s; }
-                .payment-btn.active { border-color: #10b981; background: rgba(16,185,129,0.12); color: #10b981; }
+                .payment-btn { flex: 1; padding: 16px; border-radius: 14px; border: 1px solid #29283A; background: #11152B; color: #B8B4A8; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+                .payment-btn.active { border-color: #D4AF6A; background: rgba(124,58,237,0.15); color: #FFFFFF; }
             `}</style>
 
             {/* Store Top Branding Header */}
@@ -207,6 +218,21 @@ export default function Checkout({ profile }: any) {
                             <MapPin className="w-5 h-5" />
                             <h2 style={{ fontSize: '16px', fontWeight: 900, margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Delivery Address</h2>
                         </div>
+
+                        {authUser ? (
+                            <div style={{ background: 'rgba(124,58,237,0.12)', border: '1px solid rgba(124,58,237,0.25)', borderRadius: '12px', padding: '10px 14px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13px' }}>
+                                <span style={{ color: '#c4b5fd' }}>
+                                    ✓ Autofilled as <strong>{authUser.name}</strong> ({authUser.email})
+                                </span>
+                                <Link href="/dashboard/purchases" style={{ color: '#a78bfa', textDecoration: 'none', fontWeight: 700, fontSize: '12px' }}>
+                                    My Purchases →
+                                </Link>
+                            </div>
+                        ) : (
+                            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '10px 14px', marginBottom: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>
+                                Have an account? <Link href={`/login?redirect=/p/${profile.username}/store/checkout`} style={{ color: '#10b981', fontWeight: 800, textDecoration: 'none' }}>Log in</Link> to autofill details and track in My Purchases.
+                            </div>
+                        )}
                         
                         <div style={{ display: 'grid', gap: '16px' }}>
                             <div>
@@ -285,9 +311,11 @@ export default function Checkout({ profile }: any) {
                         </h2>
 
                         <div style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
-                            <button type="button" className={`payment-btn ${data.payment_method === 'cod' ? 'active' : ''}`} onClick={() => setData('payment_method', 'cod')}>
-                                {hasQuoteItem && cartTotal === 0 ? <><FileText className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Request Quote</> : <><Package className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Cash on Delivery</>}
-                            </button>
+                            {(allow_cod || (hasQuoteItem && cartTotal === 0)) && (
+                                <button type="button" className={`payment-btn ${data.payment_method === 'cod' ? 'active' : ''}`} onClick={() => setData('payment_method', 'cod')}>
+                                    {hasQuoteItem && cartTotal === 0 ? <><FileText className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Request Quote</> : <><Package className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Cash on Delivery</>}
+                                </button>
+                            )}
                             {!isQuoteOnlyCart && (
                                 <button type="button" className={`payment-btn ${data.payment_method === 'online' ? 'active' : ''}`} onClick={() => setData('payment_method', 'online')}>
                                     <CreditCard className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Online QR / E-Wallet
@@ -431,7 +459,7 @@ export default function Checkout({ profile }: any) {
                                 </div>
                             )}
 
-                            <button type="button" onClick={handleSubmit} disabled={processing} className="btn-shopee-submit">
+                            <button type="button" onClick={handleSubmit} disabled={processing || !isFormValid} className="btn-shopee-submit">
                                 {processing ? 'Placing Order...' : (isQuoteOnlyCart ? 'Submit Quote Request' : 'Place Order')}
                             </button>
                         </div>

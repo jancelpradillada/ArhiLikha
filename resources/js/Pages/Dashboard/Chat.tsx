@@ -463,7 +463,7 @@ export default function Chat({ connections }: { connections: User[] }) {
                         width: 100vw;
                         border-radius: 0;
                         border: none;
-                        background: #070b1a;
+                        background: #080A18;
                     }
                     .messenger-sidebar {
                         width: 100%;
