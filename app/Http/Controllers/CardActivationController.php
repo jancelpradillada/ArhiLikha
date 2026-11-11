@@ -3,85 +3,238 @@
 namespace App\Http\Controllers;
 
 use App\Models\NfcCard;
+use App\Services\CardActivationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class CardActivationController extends Controller
 {
+    public function __construct(
+        protected CardActivationService $activationService
+    ) {}
+
     /**
-     * Show the activation page (public, works before login too).
+     * Show the activation page for physical NFC tap or QR scan.
      */
-    public function show(string $code)
+    public function show(Request $request, string $token)
     {
-        $card = NfcCard::where('activation_code', $code)->first();
+        $card = $this->activationService->findCardByToken($token);
 
         if (!$card) {
             return Inertia::render('ActivateCard', [
-                'code'   => $code,
+                'token'  => $token,
                 'status' => 'invalid',
             ]);
         }
 
-        if ($card->status === 'active' && $card->user_id) {
+        // Case 6: Revoked or Cancelled
+        if ($card->isRevoked()) {
             return Inertia::render('ActivateCard', [
-                'code'   => $code,
-                'status' => 'already_activated',
+                'token'  => $token,
+                'status' => 'revoked',
             ]);
         }
 
+        // Suspended
+        if ($card->isSuspended()) {
+            return Inertia::render('ActivateCard', [
+                'token'  => $token,
+                'status' => 'suspended',
+            ]);
+        }
+
+        // Case 7: Lost or Replaced
+        if ($card->isReplacedOrLost()) {
+            return Inertia::render('ActivateCard', [
+                'token'  => $token,
+                'status' => 'lost_replaced',
+            ]);
+        }
+
+        $authUser = $request->user();
+
+        // Case 4: Already activated card — when scanned in the real world, redirect directly to public profile
+        if ($card->isActive()) {
+            $isOwner = $authUser && ($card->user_id === $authUser->id || ($card->order && $card->order->user_id === $authUser->id));
+
+            // Default behavior for active cards: seamlessly forward to the owner's live public profile
+            if (!$request->boolean('status') && $card->user?->username) {
+                return redirect()->route('public.profile', ['username' => $card->user->username]);
+            }
+
+            return Inertia::render('ActivateCard', [
+                'token'        => $token,
+                'status'       => 'already_activated',
+                'is_owner'     => $isOwner,
+                'card_label'   => $card->card_label,
+                'username'     => $card->user?->username,
+            ]);
+        }
+
+        // Case 2: Unauthenticated visitor
+        if (!$authUser) {
+            return Inertia::render('ActivateCard', [
+                'token'        => $token,
+                'status'       => 'sign_in_required',
+                'is_auth'      => false,
+                'card_label'   => $card->card_label,
+                'account_type' => $card->account_type ?? 'personal',
+            ]);
+        }
+
+        // Case 3 & Case 1: Authenticated user ownership check
+        $ownership = $this->activationService->verifyOwnership($card, $authUser);
+
+        if (!$ownership['authorized']) {
+            // Case 3: Deny activation WITHOUT revealing private customer or order information
+            return Inertia::render('ActivateCard', [
+                'token'  => $token,
+                'status' => 'wrong_account',
+            ]);
+        }
+
+        // Case 1: Valid unactivated card + verified owner
+        $cardUid = $card->card_uid ?: $card->activation_code;
+        $maskedUid = $cardUid ? '•••• ' . substr($cardUid, -4) : '•••• 4821';
+        $orderRef  = $card->order_id ? '#ARH-' . str_pad((string) $card->order_id, 6, '0', STR_PAD_LEFT) : null;
+
         return Inertia::render('ActivateCard', [
-            'code'        => $code,
-            'status'      => 'ready',
-            'card_label'  => $card->card_label,
-            'is_auth'     => auth()->check(),
+            'token'           => $token,
+            'status'          => 'ready',
+            'is_auth'         => true,
+            'card_label'      => $card->card_label ?: 'ArhiLikha Smart Card',
+            'account_type'    => $card->account_type ?? 'personal',
+            'masked_card_uid' => $maskedUid,
+            'order_reference' => $orderRef,
+            'user_name'       => $authUser->name,
         ]);
     }
 
     /**
-     * Activate the card — pair it to the currently logged-in user.
+     * Activate the card — atomically connects card to authenticated owner.
      */
-    public function activate(Request $request, string $code)
+    public function activate(Request $request, string $token)
     {
-        if (!auth()->check()) {
-            // Store the code in session and redirect to login
-            session(['pending_activation_code' => $code]);
-            return redirect(route('login') . '?activate=' . $code);
+        $card = $this->activationService->findCardByToken($token);
+
+        if (!$card) {
+            return redirect()->route('card.activate.show', ['token' => $token])
+                ->withErrors(['token' => 'Invalid or expired activation link.']);
         }
 
-        return DB::transaction(function () use ($request, $code) {
-            $card = NfcCard::where('activation_code', $code)->lockForUpdate()->first();
+        if (!auth()->check()) {
+            session(['pending_activation_code' => $token]);
+            return redirect(route('login') . '?activate=' . urlencode($token));
+        }
 
-            if (!$card) {
-                return back()->withErrors(['code' => 'Invalid activation code.']);
-            }
+        $method = $request->input('method', 'nfc'); // nfc or qr
+        $result = $this->activationService->activateCard(
+            card: $card,
+            user: $request->user(),
+            method: $method,
+            ip: $request->ip(),
+            userAgent: $request->userAgent()
+        );
 
-            if ($card->status === 'active') {
-                return back()->withErrors(['code' => 'This card has already been activated.']);
-            }
+        if (!$result['success']) {
+            return redirect()->route('card.activate.show', ['token' => $token])
+                ->withErrors(['token' => $result['message']]);
+        }
 
-            $user = $request->user();
+        // Clear any pending activation session
+        session()->forget('pending_activation_code');
 
-            // If the card is assigned to a specific business pool, only members or the owner can activate it
-            if ($card->business_id && $user->id !== $card->business_id && $user->parent_id !== $card->business_id) {
-                return back()->withErrors([
-                    'code' => 'This card belongs to an organization inventory. Please log in with your assigned team account to activate.',
-                ]);
-            }
+        // Redirect to guided post-activation onboarding
+        return redirect()->route('dashboard.card-setup')->with('activation_success', true);
+    }
 
-            $card->update([
-                'user_id'      => $user->id,
-                'status'       => 'active',
-                'activated_at' => now(),
-            ]);
+    /**
+     * Request an email OTP for secondary verification.
+     */
+    public function sendOtp(Request $request, string $token)
+    {
+        $card = $this->activationService->findCardByToken($token);
+        if (!$card || !auth()->check()) {
+            return back()->withErrors(['otp' => 'Unauthorized or invalid token.']);
+        }
 
-            // Activate the user's NFC profile
-            $user->update(['nfc_active' => true]);
+        $res = $this->activationService->requestOtp($card, $request->user());
 
-            // Clear any pending activation session
-            session()->forget('pending_activation_code');
+        return back()->with('otp_sent', $res['message']);
+    }
 
-            return redirect(route('dashboard'))->with('activation_success', true);
-        });
+    /**
+     * Verify email OTP.
+     */
+    public function verifyOtp(Request $request, string $token)
+    {
+        $request->validate(['otp' => 'required|string|size:6']);
+
+        $card = $this->activationService->findCardByToken($token);
+        if (!$card) {
+            return back()->withErrors(['otp' => 'Invalid card token.']);
+        }
+
+        $verified = $this->activationService->verifyOtp($card, $request->input('otp'));
+        if (!$verified) {
+            return back()->withErrors(['otp' => 'Invalid or expired OTP code.']);
+        }
+
+        return back()->with('otp_verified', true);
+    }
+
+    /**
+     * Post-activation onboarding and profile setup walkthrough.
+     */
+    public function setup(Request $request)
+    {
+        $user = $request->user();
+
+        // Load active card
+        $card = NfcCard::where('user_id', $user->id)
+            ->where('status', NfcCard::STATUS_ACTIVE)
+            ->latest()
+            ->first();
+
+        return Inertia::render('Dashboard/CardSetup', [
+            'user'            => $user,
+            'card'            => $card,
+            'public_url'      => url('/p/' . $user->username),
+            'activation_code' => $card?->getEffectiveToken(),
+        ]);
+    }
+
+    /**
+     * Save onboarding progress and profile fields directly during post-activation setup.
+     */
+    public function saveStep(Request $request)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'tagline'        => 'nullable|string|max:255',
+            'bio'            => 'nullable|string|max:1000',
+            'contact_number' => 'nullable|string|max:50',
+            'website'        => 'nullable|string|max:255',
+        ]);
+
+        $profileData = $user->profile_data ?? [];
+
+        if (array_key_exists('tagline', $validated)) {
+            $profileData['tagline'] = $validated['tagline'];
+        }
+        if (array_key_exists('bio', $validated)) {
+            $profileData['bio'] = $validated['bio'];
+        }
+        if (array_key_exists('contact_number', $validated)) {
+            $profileData['phone'] = $validated['contact_number'];
+        }
+        if (array_key_exists('website', $validated)) {
+            $profileData['website'] = $validated['website'];
+        }
+
+        $user->profile_data = $profileData;
+        $user->save();
+
+        return back()->with('success', 'Onboarding progress saved successfully.');
     }
 }

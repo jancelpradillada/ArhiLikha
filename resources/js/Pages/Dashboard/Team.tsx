@@ -1,9 +1,11 @@
-﻿import { Head, useForm, router } from '@inertiajs/react';
+import { Head, useForm, router } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import TextInput from '@/Components/TextInput';
 import InputLabel from '@/Components/InputLabel';
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
+import EmptyState from '@/Components/EmptyState';
+import { useTheme } from '@/Contexts/ThemeContext';
 import { FormEventHandler, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -20,6 +22,7 @@ import {
     Lock, 
     Mail, 
     User as UserIcon,
+    Users,
     AlertTriangle,
     RotateCcw,
     X,
@@ -138,6 +141,8 @@ export default function Team({
         currency_symbol: 'PHP',
     },
 }: TeamProps) {
+    const { resolvedTheme } = useTheme();
+    const isDark = resolvedTheme === 'dark';
     const [showWizard, setShowWizard] = useState(false);
     const [step, setStep] = useState(1);
     const [previewDesign, setPreviewDesign] = useState<any>(null);
@@ -380,7 +385,7 @@ export default function Team({
                 {previewDesign && (
                     <motion.div
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(10px)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
+                        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(10px)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', overflowY: 'auto' }}
                         onClick={() => setPreviewDesign(null)}
                     >
                         <button
@@ -390,7 +395,7 @@ export default function Team({
                         >✕</button>
 
                         <h3 style={{ color: 'white', fontSize: '22px', fontWeight: 800, marginBottom: '6px', textAlign: 'center' }}>{previewDesign.name}</h3>
-                        <p style={{ color: '#34d399', fontSize: '16px', fontWeight: 700, marginBottom: '32px' }}>PHP {Number(previewDesign.price).toLocaleString()}</p>
+                        <p style={{ color: '#D4AF5A', fontSize: '16px', fontWeight: 700, marginBottom: '32px' }}>PHP {Number(previewDesign.price).toLocaleString()}</p>
 
                         <div style={{ position: 'relative', width: '100%', maxWidth: '340px', aspectRatio: '1.586 / 1', perspective: '1200px' }}>
                             <div className={previewDesign.back_image_path ? 'auto-flipping' : ''} style={{ width: '100%', height: '100%', position: 'relative', transformStyle: 'preserve-3d', transition: 'transform 0.6s' }}>
@@ -405,13 +410,13 @@ export default function Team({
                             </div>
                         </div>
 
-                        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', marginTop: '30px', textAlign: 'center' }}>
+                        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', marginTop: '30px', textAlign: 'center' }}>
                             {previewDesign.back_image_path ? 'Showing interactive front and back view' : 'Standard front card view'}
                         </p>
 
                         <button
                             type="button"
-                            style={{ marginTop: '20px', background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', color: 'white', border: 'none', padding: '12px 28px', borderRadius: '12px', fontWeight: 700, cursor: 'pointer' }}
+                            style={{ marginTop: '20px', background: 'linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%)', color: '#0D0D0F', border: 'none', padding: '12px 28px', borderRadius: '12px', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 16px rgba(212,175,90,0.3)' }}
                             onClick={(e) => { e.stopPropagation(); setPreviewDesign(null); }}
                         >
                             Close Preview
@@ -425,8 +430,8 @@ export default function Team({
                 {/* Header & Quick Action */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
                     <div>
-                        <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 4px', color: 'white' }}>Team Representatives</h2>
-                        <p style={{ margin: 0, fontSize: '13px', color: 'rgba(255,255,255,0.45)' }}>
+                        <h2 style={{ fontSize: 'clamp(20px, 4.5vw, 24px)', fontWeight: 800, margin: '0 0 4px', color: isDark ? '#F8F7F2' : '#17171A' }}>Team Representatives</h2>
+                        <p style={{ margin: 0, fontSize: '13px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
                             Manage your organization's representatives, digital business cards, and hardware assignments.
                         </p>
                     </div>
@@ -434,18 +439,20 @@ export default function Team({
                         <button
                             onClick={() => setShowWizard(true)}
                             style={{ 
-                                background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', 
-                                color: 'white', 
+                                background: 'linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%)', 
+                                color: '#0D0D0F', 
                                 border: 'none', 
                                 borderRadius: '12px', 
                                 padding: '10px 20px', 
-                                fontWeight: 700, 
+                                fontWeight: 800, 
                                 cursor: 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
+                                justifyContent: 'center',
                                 gap: '8px',
-                                boxShadow: '0 8px 24px rgba(124,58,237,0.3)',
-                                fontSize: '14px'
+                                boxShadow: '0 4px 16px rgba(212,175,90,0.25)',
+                                fontSize: '14px',
+                                width: 'auto'
                             }}
                         >
                             <Plus className="w-4 h-4" /> Add Team Members
@@ -455,8 +462,8 @@ export default function Team({
 
                 {/* Company Hardware Card Inventory Pool Banner */}
                 <div style={{ 
-                    background: 'rgba(255,255,255,0.02)', 
-                    border: '1px solid rgba(255,255,255,0.07)', 
+                    background: isDark ? '#151518' : '#FFFFFF', 
+                    border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', 
                     borderRadius: '16px', 
                     padding: '16px 20px', 
                     marginBottom: '28px',
@@ -464,32 +471,33 @@ export default function Team({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
-                    gap: '16px'
+                    gap: '14px',
+                    boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.04)'
                 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(124,58,237,0.15)', border: '1px solid rgba(139,92,246,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#c4b5fd' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: '220px', flex: '1 1 240px' }}>
+                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: isDark ? 'rgba(212,175,90,0.15)' : 'rgba(201,162,39,0.1)', border: isDark ? '1px solid rgba(212,175,90,0.3)' : '1px solid rgba(201,162,39,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#D4AF5A' : '#A98225', flexShrink: 0 }}>
                             <CreditCard className="w-5 h-5" />
                         </div>
                         <div>
-                            <div style={{ fontSize: '14px', fontWeight: 700, color: 'white' }}>
+                            <div style={{ fontSize: '14px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A' }}>
                                 Company Hardware Card Pool
                             </div>
-                            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>
+                            <div style={{ fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
                                 {availablePoolCards.length > 0 
                                     ? `${availablePoolCards.length} physical NFC cards available in company inventory for immediate assignment (₱0 checkout).`
                                     : 'No unassigned cards in company inventory. New cards can be ordered below.'}
                             </div>
                         </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                         <span style={{ 
                             padding: '4px 12px', 
                             borderRadius: '99px', 
                             fontSize: '12px', 
                             fontWeight: 800, 
-                            background: availablePoolCards.length > 0 ? 'rgba(52,211,153,0.15)' : 'rgba(255,255,255,0.06)',
-                            color: availablePoolCards.length > 0 ? '#34d399' : 'rgba(255,255,255,0.5)',
-                            border: `1px solid ${availablePoolCards.length > 0 ? 'rgba(52,211,153,0.3)' : 'rgba(255,255,255,0.1)'}`
+                            background: availablePoolCards.length > 0 ? (isDark ? 'rgba(52,211,153,0.15)' : 'rgba(52,168,120,0.12)') : (isDark ? 'rgba(255,255,255,0.06)' : '#EAE7DF'),
+                            color: availablePoolCards.length > 0 ? (isDark ? '#34d399' : '#1e7e53') : (isDark ? '#77746D' : '#858179'),
+                            border: `1px solid ${availablePoolCards.length > 0 ? (isDark ? 'rgba(52,211,153,0.3)' : 'rgba(52,168,120,0.3)') : (isDark ? '#34343A' : '#D8D3C8')}`
                         }}>
                             {availablePoolCards.length} Ready in Pool
                         </span>
@@ -498,14 +506,21 @@ export default function Team({
 
                 {/* BULK ADD WIZARD */}
                 {showWizard && (
-                    <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '24px', padding: '28px', marginBottom: '32px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-                            <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'white' }}>Provision Team Members</h3>
-                            <div style={{ display: 'flex', gap: '8px', color: 'rgba(255,255,255,0.5)', fontWeight: 600, fontSize: '13px', flexWrap: 'wrap' }}>
-                                <span style={{ color: step >= 1 ? '#a78bfa' : 'inherit' }}>1. Credentials</span> →
-                                <span style={{ color: step >= 2 ? '#a78bfa' : 'inherit' }}>2. Smart Cards</span> →
-                                {hasNewCardOrders && <><span style={{ color: step >= 3 ? '#a78bfa' : 'inherit' }}>3. Payment & Delivery</span> →</>}
-                                <span style={{ color: step >= 4 ? '#a78bfa' : 'inherit' }}>4. Summary</span>
+                    <div style={{ 
+                        background: isDark ? '#151518' : '#FFFFFF', 
+                        border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', 
+                        borderRadius: '24px', 
+                        padding: '28px', 
+                        marginBottom: '32px',
+                        boxShadow: isDark ? 'none' : '0 10px 30px rgba(0,0,0,0.05)'
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', borderBottom: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', paddingBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+                            <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: isDark ? '#F8F7F2' : '#17171A' }}>Provision Team Members</h3>
+                            <div style={{ display: 'flex', gap: '8px', color: isDark ? '#77746D' : '#858179', fontWeight: 600, fontSize: '13px', flexWrap: 'wrap' }}>
+                                <span style={{ color: step >= 1 ? (isDark ? '#D4AF5A' : '#C9A227') : 'inherit' }}>1. Credentials</span> →
+                                <span style={{ color: step >= 2 ? (isDark ? '#D4AF5A' : '#C9A227') : 'inherit' }}>2. Smart Cards</span> →
+                                {hasNewCardOrders && <><span style={{ color: step >= 3 ? (isDark ? '#D4AF5A' : '#C9A227') : 'inherit' }}>3. Payment & Delivery</span> →</>}
+                                <span style={{ color: step >= 4 ? (isDark ? '#D4AF5A' : '#C9A227') : 'inherit' }}>4. Summary</span>
                             </div>
                         </div>
 
@@ -513,12 +528,19 @@ export default function Team({
                             {/* STEP 1: ACCOUNT DETAILS */}
                             {step === 1 && (
                                 <div>
-                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '20px', color: '#a78bfa' }}>Step 1: Representative Credentials & Roles</h4>
+                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '20px', color: isDark ? '#D4AF5A' : '#A98225' }}>Step 1: Representative Credentials & Roles</h4>
                                     
                                     {data.members.map((member, index) => (
-                                        <div key={index} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '16px', padding: '20px', marginBottom: '16px', position: 'relative' }}>
+                                        <div key={index} style={{ 
+                                            background: isDark ? '#1B1B1F' : '#F8F6F1', 
+                                            border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', 
+                                            borderRadius: '16px', 
+                                            padding: '20px', 
+                                            marginBottom: '16px', 
+                                            position: 'relative' 
+                                        }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                                                <span style={{ fontSize: '13px', fontWeight: 700, color: '#c4b5fd' }}>Member #{index + 1}</span>
+                                                <span style={{ fontSize: '13px', fontWeight: 800, color: isDark ? '#D4AF5A' : '#A98225' }}>Member #{index + 1}</span>
                                                 {data.members.length > 1 && (
                                                     <button type="button" onClick={() => removeMemberForm(index)} style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: 'none', borderRadius: '6px', padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
                                                         Remove
@@ -528,41 +550,55 @@ export default function Team({
 
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginBottom: '14px' }}>
                                                 <div>
-                                                    <InputLabel value="Full Name" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Full Name" />
                                                     <TextInput className="w-full mt-1" value={member.name} onChange={(e) => updateMemberField(index, 'name', e.target.value)} required placeholder="e.g. Maria Santos" />
                                                 </div>
                                                 <div>
-                                                    <InputLabel value="Username (Card URL)" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Username (Card URL)" />
                                                     <TextInput className="w-full mt-1" value={member.username} onChange={(e) => updateMemberField(index, 'username', e.target.value)} required placeholder="e.g. mariasantos" />
                                                 </div>
                                                 <div>
-                                                    <InputLabel value="Login Email" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Login Email" />
                                                     <TextInput type="email" className="w-full mt-1" value={member.email} onChange={(e) => updateMemberField(index, 'email', e.target.value)} required placeholder="e.g. maria@company.com" />
                                                 </div>
                                                 <div>
-                                                    <InputLabel value="Initial Password" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Initial Password" />
                                                     <TextInput type="password" className="w-full mt-1" value={member.password} onChange={(e) => updateMemberField(index, 'password', e.target.value)} required placeholder="Min. 8 characters" />
                                                 </div>
                                             </div>
 
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                                                 <div>
-                                                    <InputLabel value="Job Title / Role" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Job Title / Role" />
                                                     <TextInput className="w-full mt-1" value={member.job_title} onChange={(e) => updateMemberField(index, 'job_title', e.target.value)} placeholder="e.g. Senior Architect" />
                                                 </div>
                                                 <div>
-                                                    <InputLabel value="Department" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Department" />
                                                     <TextInput className="w-full mt-1" value={member.department} onChange={(e) => updateMemberField(index, 'department', e.target.value)} placeholder="e.g. Design & Planning" />
                                                 </div>
                                                 <div>
-                                                    <InputLabel value="Direct Contact Phone" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Direct Contact Phone" />
                                                     <TextInput className="w-full mt-1" value={member.phone} onChange={(e) => updateMemberField(index, 'phone', e.target.value)} placeholder="e.g. +63 917 123 4567" />
                                                 </div>
                                             </div>
                                         </div>
                                     ))}
 
-                                    <button type="button" onClick={addMemberForm} style={{ width: '100%', padding: '12px', background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.15)', borderRadius: '12px', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontWeight: 600, fontSize: '13px' }}>
+                                    <button 
+                                        type="button" 
+                                        onClick={addMemberForm} 
+                                        style={{ 
+                                            width: '100%', 
+                                            padding: '12px', 
+                                            background: isDark ? '#1B1B1F' : '#F8F6F1', 
+                                            border: isDark ? '1px dashed #34343A' : '1px dashed #D8D3C8', 
+                                            borderRadius: '12px', 
+                                            color: isDark ? '#B5B1A8' : '#5F5D57', 
+                                            cursor: 'pointer', 
+                                            fontWeight: 600, 
+                                            fontSize: '13px' 
+                                        }}
+                                    >
                                         + Add Another Member
                                     </button>
                                 </div>
@@ -571,23 +607,31 @@ export default function Team({
                             {/* STEP 2: HARDWARE CARDS */}
                             {step === 2 && (
                                 <div>
-                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '20px', color: '#a78bfa' }}>Step 2: Smart Card Assignment</h4>
+                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '20px', color: isDark ? '#D4AF5A' : '#A98225' }}>Step 2: Smart Card Assignment</h4>
 
                                     {data.members.map((member, index) => (
-                                        <div key={index} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '16px', padding: '20px', marginBottom: '16px' }}>
-                                            <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '12px', color: 'white' }}>
+                                        <div key={index} style={{ 
+                                            background: isDark ? '#1B1B1F' : '#F8F6F1', 
+                                            border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', 
+                                            borderRadius: '16px', 
+                                            padding: '20px', 
+                                            marginBottom: '16px' 
+                                        }}>
+                                            <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '12px', color: isDark ? '#F8F7F2' : '#17171A' }}>
                                                 {member.name || `Member #${index + 1}`}
                                             </div>
 
                                             {/* Choice between Company Inventory vs New Card */}
                                             {availablePoolCards.length > 0 && (
-                                                <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
+                                                <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
                                                     <label style={{ 
-                                                        flex: 1, 
+                                                        flex: '1 1 200px', 
                                                         padding: '12px', 
                                                         borderRadius: '10px', 
-                                                        background: member.card_source === 'existing' ? 'rgba(124,58,237,0.15)' : 'rgba(255,255,255,0.03)',
-                                                        border: `1px solid ${member.card_source === 'existing' ? '#7c3aed' : 'rgba(255,255,255,0.08)'}`,
+                                                        background: member.card_source === 'existing' 
+                                                            ? (isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)') 
+                                                            : (isDark ? '#151518' : '#FFFFFF'),
+                                                        border: `1px solid ${member.card_source === 'existing' ? (isDark ? '#D4AF5A' : '#C9A227') : (isDark ? '#2A2A2F' : '#E5E1D8')}`,
                                                         cursor: 'pointer',
                                                         display: 'flex',
                                                         alignItems: 'center',
@@ -600,17 +644,19 @@ export default function Team({
                                                             onChange={() => updateMemberField(index, 'card_source', 'existing')} 
                                                         />
                                                         <div>
-                                                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>Use Existing Card from Pool</div>
-                                                            <div style={{ fontSize: '11px', color: '#34d399' }}>₱0 Free • Instant Activation</div>
+                                                            <div style={{ fontSize: '13px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A' }}>Use Existing Card from Pool</div>
+                                                            <div style={{ fontSize: '11px', color: isDark ? '#34d399' : '#1e7e53', fontWeight: 600 }}>₱0 Free • Instant Activation</div>
                                                         </div>
                                                     </label>
 
                                                     <label style={{ 
-                                                        flex: 1, 
+                                                        flex: '1 1 200px', 
                                                         padding: '12px', 
                                                         borderRadius: '10px', 
-                                                        background: member.card_source === 'new' ? 'rgba(124,58,237,0.15)' : 'rgba(255,255,255,0.03)',
-                                                        border: `1px solid ${member.card_source === 'new' ? '#7c3aed' : 'rgba(255,255,255,0.08)'}`,
+                                                        background: member.card_source === 'new' 
+                                                            ? (isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)') 
+                                                            : (isDark ? '#151518' : '#FFFFFF'),
+                                                        border: `1px solid ${member.card_source === 'new' ? (isDark ? '#D4AF5A' : '#C9A227') : (isDark ? '#2A2A2F' : '#E5E1D8')}`,
                                                         cursor: 'pointer',
                                                         display: 'flex',
                                                         alignItems: 'center',
@@ -623,8 +669,8 @@ export default function Team({
                                                             onChange={() => updateMemberField(index, 'card_source', 'new')} 
                                                         />
                                                         <div>
-                                                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>Order New Printed Card</div>
-                                                            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>Custom printed & shipped</div>
+                                                            <div style={{ fontSize: '13px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A' }}>Order New Printed Card</div>
+                                                            <div style={{ fontSize: '11px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>Custom printed & shipped</div>
                                                         </div>
                                                     </label>
                                                 </div>
@@ -632,11 +678,11 @@ export default function Team({
 
                                             {member.card_source === 'existing' && (
                                                 <div>
-                                                    <InputLabel value="Select Available Card from Inventory" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                    <InputLabel value="Select Available Card from Inventory" />
                                                     <select 
                                                         value={member.existing_nfc_card_id} 
                                                         onChange={(e) => updateMemberField(index, 'existing_nfc_card_id', e.target.value)}
-                                                        className="w-full mt-1 t-bg-overlay border t-border-faint rounded-lg px-3 py-2 text-sm t-text-primary"
+                                                        className="w-full mt-1 bg-[#FFFFFF] border border-[#D8D3C8] rounded-xl px-4 py-2.5 text-sm text-[#17171A] focus:outline-none focus:border-[#C9A227] dark:bg-[#151518] dark:border-[#303036] dark:text-[#F8F7F2] dark:focus:border-[#D4AF5A] transition-all"
                                                     >
                                                         {availablePoolCards.map(c => (
                                                             <option key={c.id} value={c.id}>
@@ -651,24 +697,24 @@ export default function Team({
                                                 <div>
                                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginBottom: '16px' }}>
                                                         <div>
-                                                            <InputLabel value="Name to Print on Card" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                            <InputLabel value="Name to Print on Card" />
                                                             <TextInput className="w-full mt-1" value={member.card_name} onChange={(e) => updateMemberField(index, 'card_name', e.target.value)} placeholder="e.g. Maria Santos" required />
                                                         </div>
                                                         <div>
-                                                            <InputLabel value="Custom Card Logo / Photo (Optional)" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }} />
+                                                            <InputLabel value="Custom Card Logo / Photo (Optional)" />
                                                             <div style={{ marginTop: '4px' }}>
                                                                 {member.card_logo ? (
-                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(124,58,237,0.15)', border: '1px solid rgba(139,92,246,0.3)', padding: '6px 12px', borderRadius: '10px' }}>
+                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)', border: `1px solid ${isDark ? 'rgba(212,175,90,0.3)' : 'rgba(201,162,39,0.25)'}`, padding: '6px 12px', borderRadius: '10px' }}>
                                                                         <img
                                                                             src={URL.createObjectURL(member.card_logo)}
                                                                             alt="Logo Preview"
                                                                             style={{ width: '32px', height: '32px', objectFit: 'contain', borderRadius: '6px', background: 'rgba(0,0,0,0.5)', padding: '2px' }}
                                                                         />
                                                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                                                            <div style={{ fontSize: '12px', fontWeight: 700, color: 'white', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                            <div style={{ fontSize: '12px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                                                 {member.card_logo.name}
                                                                             </div>
-                                                                            <div style={{ fontSize: '10px', color: '#34d399' }}>Logo ready for card printing</div>
+                                                                            <div style={{ fontSize: '10px', color: isDark ? '#34d399' : '#1e7e53', fontWeight: 600 }}>Logo ready for card printing</div>
                                                                         </div>
                                                                         <button
                                                                             type="button"
@@ -686,15 +732,15 @@ export default function Team({
                                                                         gap: '8px',
                                                                         padding: '9px 14px',
                                                                         borderRadius: '10px',
-                                                                        background: 'rgba(255,255,255,0.03)',
-                                                                        border: '1px dashed rgba(255,255,255,0.2)',
-                                                                        color: 'rgba(255,255,255,0.8)',
+                                                                        background: isDark ? '#151518' : '#FFFFFF',
+                                                                        border: isDark ? '1px dashed rgba(255,255,255,0.2)' : '1px dashed #D8D3C8',
+                                                                        color: isDark ? '#B5B1A8' : '#5F5D57',
                                                                         fontSize: '12px',
                                                                         fontWeight: 600,
                                                                         cursor: 'pointer',
                                                                         transition: 'all 0.2s'
                                                                     }}>
-                                                                        <Upload className="w-4 h-4 text-purple-400 shrink-0" />
+                                                                        <Upload className="w-4 h-4 text-[#D4AF5A] shrink-0" />
                                                                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Upload Logo or Photo (PNG/JPG)</span>
                                                                         <input
                                                                             type="file"
@@ -716,8 +762,8 @@ export default function Team({
                                                     <div style={{ marginBottom: '10px' }}>
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
                                                             <div>
-                                                                <InputLabel value="Select Card Design" style={{ fontSize: '13px', fontWeight: 700, color: 'white' }} />
-                                                                <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>
+                                                                <InputLabel value="Select Card Design" />
+                                                                <div style={{ fontSize: '11px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
                                                                     Click any template to select for this team member:
                                                                 </div>
                                                             </div>
@@ -728,13 +774,19 @@ export default function Team({
                                                                     type="button"
                                                                     onClick={() => setDesignCategoryFilter('all')}
                                                                     style={{
-                                                                        padding: '3px 10px',
-                                                                        borderRadius: '6px',
+                                                                        padding: '4px 12px',
+                                                                        borderRadius: '8px',
                                                                         fontSize: '11px',
                                                                         fontWeight: 700,
-                                                                        border: designCategoryFilter === 'all' ? '1px solid rgba(255,255,255,0.3)' : '1px solid rgba(255,255,255,0.08)',
-                                                                        background: designCategoryFilter === 'all' ? 'rgba(255,255,255,0.12)' : 'transparent',
-                                                                        color: designCategoryFilter === 'all' ? 'white' : 'rgba(255,255,255,0.5)',
+                                                                        border: designCategoryFilter === 'all' 
+                                                                            ? `1px solid ${isDark ? '#D4AF5A' : '#C9A227'}` 
+                                                                            : `1px solid ${isDark ? '#2A2A2F' : '#E5E1D8'}`,
+                                                                        background: designCategoryFilter === 'all' 
+                                                                            ? (isDark ? 'rgba(212,175,90,0.15)' : 'rgba(201,162,39,0.1)') 
+                                                                            : (isDark ? '#151518' : '#FFFFFF'),
+                                                                        color: designCategoryFilter === 'all' 
+                                                                            ? (isDark ? '#D4AF5A' : '#A98225') 
+                                                                            : (isDark ? '#77746D' : '#858179'),
                                                                         cursor: 'pointer'
                                                                     }}
                                                                 >
@@ -744,13 +796,19 @@ export default function Team({
                                                                     type="button"
                                                                     onClick={() => setDesignCategoryFilter('business')}
                                                                     style={{
-                                                                        padding: '3px 10px',
-                                                                        borderRadius: '6px',
+                                                                        padding: '4px 12px',
+                                                                        borderRadius: '8px',
                                                                         fontSize: '11px',
                                                                         fontWeight: 700,
-                                                                        border: designCategoryFilter === 'business' ? '1px solid #7c3aed' : '1px solid rgba(255,255,255,0.08)',
-                                                                        background: designCategoryFilter === 'business' ? 'rgba(124,58,237,0.25)' : 'transparent',
-                                                                        color: designCategoryFilter === 'business' ? '#c4b5fd' : 'rgba(255,255,255,0.5)',
+                                                                        border: designCategoryFilter === 'business' 
+                                                                            ? `1px solid ${isDark ? '#D4AF5A' : '#C9A227'}` 
+                                                                            : `1px solid ${isDark ? '#2A2A2F' : '#E5E1D8'}`,
+                                                                        background: designCategoryFilter === 'business' 
+                                                                            ? (isDark ? 'rgba(212,175,90,0.15)' : 'rgba(201,162,39,0.1)') 
+                                                                            : (isDark ? '#151518' : '#FFFFFF'),
+                                                                        color: designCategoryFilter === 'business' 
+                                                                            ? (isDark ? '#D4AF5A' : '#A98225') 
+                                                                            : (isDark ? '#77746D' : '#858179'),
                                                                         cursor: 'pointer'
                                                                     }}
                                                                 >
@@ -760,13 +818,19 @@ export default function Team({
                                                                     type="button"
                                                                     onClick={() => setDesignCategoryFilter('personal')}
                                                                     style={{
-                                                                        padding: '3px 10px',
-                                                                        borderRadius: '6px',
+                                                                        padding: '4px 12px',
+                                                                        borderRadius: '8px',
                                                                         fontSize: '11px',
                                                                         fontWeight: 700,
-                                                                        border: designCategoryFilter === 'personal' ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.08)',
-                                                                        background: designCategoryFilter === 'personal' ? 'rgba(59,130,246,0.2)' : 'transparent',
-                                                                        color: designCategoryFilter === 'personal' ? '#93c5fd' : 'rgba(255,255,255,0.5)',
+                                                                        border: designCategoryFilter === 'personal' 
+                                                                            ? `1px solid ${isDark ? '#60A5FA' : '#3B82F6'}` 
+                                                                            : `1px solid ${isDark ? '#2A2A2F' : '#E5E1D8'}`,
+                                                                        background: designCategoryFilter === 'personal' 
+                                                                            ? 'rgba(59,130,246,0.15)' 
+                                                                            : (isDark ? '#151518' : '#FFFFFF'),
+                                                                        color: designCategoryFilter === 'personal' 
+                                                                            ? (isDark ? '#93C5FD' : '#2563EB') 
+                                                                            : (isDark ? '#77746D' : '#858179'),
                                                                         cursor: 'pointer'
                                                                     }}
                                                                 >
@@ -792,9 +856,13 @@ export default function Team({
                                                                             style={{
                                                                                 cursor: 'pointer',
                                                                                 borderRadius: '14px',
-                                                                                border: isSelected ? '2px solid #7c3aed' : '1px solid rgba(255,255,255,0.08)',
-                                                                                background: isSelected ? 'rgba(124,58,237,0.15)' : 'rgba(255,255,255,0.02)',
-                                                                                boxShadow: isSelected ? '0 0 0 2px rgba(124,58,237,0.3), 0 8px 24px rgba(124,58,237,0.2)' : 'none',
+                                                                                border: isSelected 
+                                                                                    ? `2px solid ${isDark ? '#D4AF5A' : '#C9A227'}` 
+                                                                                    : `1px solid ${isDark ? '#2A2A2F' : '#E5E1D8'}`,
+                                                                                background: isSelected 
+                                                                                    ? (isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)') 
+                                                                                    : (isDark ? '#151518' : '#FFFFFF'),
+                                                                                boxShadow: isSelected ? `0 0 0 2px ${isDark ? 'rgba(212,175,90,0.3)' : 'rgba(201,162,39,0.2)'}, 0 8px 20px rgba(0,0,0,0.06)` : 'none',
                                                                                 padding: '12px',
                                                                                 transition: 'all 0.2s',
                                                                                 position: 'relative'
@@ -806,8 +874,8 @@ export default function Team({
                                                                                     position: 'absolute',
                                                                                     top: '8px',
                                                                                     right: '8px',
-                                                                                    background: '#7c3aed',
-                                                                                    color: 'white',
+                                                                                    background: isDark ? '#D4AF5A' : '#C9A227',
+                                                                                    color: '#0D0D0F',
                                                                                     width: '22px',
                                                                                     height: '22px',
                                                                                     borderRadius: '50%',
@@ -815,9 +883,9 @@ export default function Team({
                                                                                     alignItems: 'center',
                                                                                     justifyContent: 'center',
                                                                                     fontSize: '12px',
-                                                                                    fontWeight: 800,
+                                                                                    fontWeight: 900,
                                                                                     zIndex: 10,
-                                                                                    boxShadow: '0 2px 8px rgba(0,0,0,0.5)'
+                                                                                    boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
                                                                                 }}>
                                                                                     ✓
                                                                                 </div>
@@ -829,8 +897,8 @@ export default function Team({
                                                                                 aspectRatio: '1.586 / 1',
                                                                                 borderRadius: '10px',
                                                                                 overflow: 'hidden',
-                                                                                background: '#090d16',
-                                                                                border: '1px solid rgba(255,255,255,0.08)',
+                                                                                background: isDark ? '#090d16' : '#F5F3EE',
+                                                                                border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8',
                                                                                 marginBottom: '10px'
                                                                             }}>
                                                                                 <img
@@ -843,14 +911,14 @@ export default function Team({
                                                                             {/* Card Details */}
                                                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
                                                                                 <div>
-                                                                                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>
+                                                                                    <div style={{ fontSize: '13px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A' }}>
                                                                                         {d.name}
                                                                                     </div>
-                                                                                    <div style={{ fontSize: '10px', color: d.account_type === 'business' ? '#c4b5fd' : '#93c5fd', textTransform: 'uppercase', fontWeight: 700, marginTop: '2px' }}>
+                                                                                    <div style={{ fontSize: '10px', color: d.account_type === 'business' ? (isDark ? '#D4AF5A' : '#A98225') : (isDark ? '#93c5fd' : '#2563eb'), textTransform: 'uppercase', fontWeight: 700, marginTop: '2px' }}>
                                                                                         {d.account_type || 'standard'}
                                                                                     </div>
                                                                                 </div>
-                                                                                <div style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', textAlign: 'right' }}>
+                                                                                <div style={{ fontSize: '13px', fontWeight: 800, color: isDark ? '#D4AF5A' : '#A98225', textAlign: 'right' }}>
                                                                                     ₱{Number(d.price).toLocaleString()}
                                                                                 </div>
                                                                             </div>
@@ -866,9 +934,9 @@ export default function Team({
                                                                                     width: '100%',
                                                                                     padding: '6px',
                                                                                     borderRadius: '8px',
-                                                                                    background: 'rgba(255,255,255,0.06)',
-                                                                                    border: '1px solid rgba(255,255,255,0.1)',
-                                                                                    color: 'white',
+                                                                                    background: isDark ? '#1B1B1F' : '#F8F6F1',
+                                                                                    border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8',
+                                                                                    color: isDark ? '#F8F7F2' : '#17171A',
                                                                                     fontSize: '11px',
                                                                                     fontWeight: 700,
                                                                                     cursor: 'pointer',
@@ -878,7 +946,7 @@ export default function Team({
                                                                                     gap: '6px'
                                                                                 }}
                                                                             >
-                                                                                <Eye className="w-3.5 h-3.5 text-purple-300" /> Preview 3D Card
+                                                                                <Eye className={`w-3.5 h-3.5 ${isDark ? 'text-[#D4AF5A]' : 'text-[#C9A227]'}`} /> Preview 3D Card
                                                                             </button>
                                                                         </div>
                                                                     );
@@ -895,7 +963,7 @@ export default function Team({
                             {/* STEP 3: PAYMENT & DELIVERY (Only if purchasing new cards) */}
                             {step === 3 && hasNewCardOrders && (
                                 <div>
-                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '20px', color: '#a78bfa' }}>Step 3: Shipping & Payment</h4>
+                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '20px', color: isDark ? '#D4AF5A' : '#A98225' }}>Step 3: Shipping & Payment</h4>
 
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '20px' }}>
                                         <div>
@@ -912,8 +980,8 @@ export default function Team({
 
                                     {/* Rates Info Notice Banner */}
                                     <div style={{
-                                        background: 'rgba(124,58,237,0.1)',
-                                        border: '1px solid rgba(139,92,246,0.3)',
+                                        background: isDark ? 'rgba(212,175,90,0.1)' : 'rgba(201,162,39,0.08)',
+                                        border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : 'rgba(201,162,39,0.2)'}`,
                                         borderRadius: '14px',
                                         padding: '14px 18px',
                                         marginBottom: '20px',
@@ -921,14 +989,14 @@ export default function Team({
                                         alignItems: 'flex-start',
                                         gap: '12px'
                                     }}>
-                                        <Truck className="w-5 h-5 text-purple-300 shrink-0 mt-0.5" />
-                                        <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'rgba(255,255,255,0.85)' }}>
-                                            <strong style={{ color: 'white' }}>Shipping Rates Notice:</strong> Delivery rates differ between{' '}
-                                            <span style={{ color: '#c4b5fd', fontWeight: 700 }}>
+                                        <Truck className={`w-5 h-5 ${isDark ? 'text-[#D4AF5A]' : 'text-[#C9A227]'} shrink-0 mt-0.5`} />
+                                        <div style={{ fontSize: '13px', lineHeight: 1.5, color: isDark ? '#F8F7F2' : '#17171A' }}>
+                                            <strong style={{ color: isDark ? '#F8F7F2' : '#17171A' }}>Shipping Rates Notice:</strong> Delivery rates differ between{' '}
+                                            <span style={{ color: isDark ? '#D4AF5A' : '#A98225', fontWeight: 700 }}>
                                                 Inside Metro Manila (₱{Number(shipping_rates?.metro_manila ?? 100).toLocaleString(undefined, { minimumFractionDigits: 2 })})
                                             </span>{' '}
                                             and{' '}
-                                            <span style={{ color: '#6ee7b7', fontWeight: 700 }}>
+                                            <span style={{ color: isDark ? '#34d399' : '#1e7e53', fontWeight: 700 }}>
                                                 Outside Metro Manila / Provincial (₱{Number(shipping_rates?.provincial ?? 180).toLocaleString(undefined, { minimumFractionDigits: 2 })})
                                             </span>.
                                             Our system will automatically detect your delivery region from the address you enter below.
@@ -950,7 +1018,7 @@ export default function Team({
                                                 }));
                                             }} 
                                             required 
-                                            className="w-full mt-1 t-bg-overlay border t-border-faint rounded-lg px-3 py-2 text-sm t-text-primary focus:border-violet-500" 
+                                            className="w-full mt-1 bg-[#FFFFFF] border border-[#D8D3C8] rounded-xl px-4 py-3 text-[#17171A] placeholder-[#858179] focus:outline-none focus:border-[#C9A227] focus:ring-2 focus:ring-[#C9A227]/15 dark:bg-[#151518] dark:border-[#303036] dark:text-[#F8F7F2] dark:placeholder-[#77746D] dark:focus:border-[#D4AF5A] dark:focus:ring-2 dark:focus:ring-[#D4AF5A]/15 transition-all" 
                                             rows={3} 
                                             placeholder="House/Unit/Floor No., Building Name, Street, Barangay, City/Municipality, Province, Postal Code" 
                                         />
@@ -967,30 +1035,38 @@ export default function Team({
                                                     borderRadius: '8px',
                                                     fontSize: '12px',
                                                     fontWeight: 700,
-                                                    background: data.shipping_region === 'metro_manila' ? 'rgba(124,58,237,0.2)' : 'rgba(16,185,129,0.2)',
-                                                    border: data.shipping_region === 'metro_manila' ? '1px solid rgba(139,92,246,0.4)' : '1px solid rgba(16,185,129,0.4)',
-                                                    color: data.shipping_region === 'metro_manila' ? '#c4b5fd' : '#6ee7b7'
+                                                    background: data.shipping_region === 'metro_manila' 
+                                                        ? (isDark ? 'rgba(212,175,90,0.15)' : 'rgba(201,162,39,0.12)') 
+                                                        : (isDark ? 'rgba(52,211,153,0.15)' : 'rgba(52,168,120,0.12)'),
+                                                    border: `1px solid ${data.shipping_region === 'metro_manila' ? (isDark ? 'rgba(212,175,90,0.3)' : 'rgba(201,162,39,0.25)') : (isDark ? 'rgba(52,211,153,0.3)' : 'rgba(52,168,120,0.25)')}`,
+                                                    color: data.shipping_region === 'metro_manila' ? (isDark ? '#D4AF5A' : '#A98225') : (isDark ? '#34d399' : '#1e7e53')
                                                 }}>
                                                     {data.shipping_region === 'metro_manila' ? <Building className="w-4 h-4" /> : <Truck className="w-4 h-4" />}
                                                     Auto-Detected: {data.shipping_region === 'metro_manila' ? 'Inside Metro Manila' : 'Outside Metro Manila / Provincial'} 
                                                     {' • '}
                                                     ₱{Number(data.shipping_region === 'metro_manila' ? (shipping_rates?.metro_manila ?? 100) : (shipping_rates?.provincial ?? 180)).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                                 </span>
-                                                <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.45)' }}>
+                                                <span style={{ fontSize: '11px', color: isDark ? '#77746D' : '#858179' }}>
                                                     (Shipping fee calculated automatically)
                                                 </span>
                                             </div>
                                         ) : (
-                                            <div style={{ marginTop: '6px', fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>
+                                            <div style={{ marginTop: '6px', fontSize: '11px', color: isDark ? '#77746D' : '#858179' }}>
                                                 💡 Enter your City and Province to auto-detect your delivery shipping fee.
                                             </div>
                                         )}
                                     </div>
 
                                     {/* Payment Method & QR Section */}
-                                    <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '16px', padding: '20px', marginBottom: '20px' }}>
-                                        <div style={{ fontWeight: 700, marginBottom: '12px', color: 'white', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <CreditCard className="w-4 h-4 text-purple-400" /> Payment Account
+                                    <div style={{ 
+                                        background: isDark ? '#1B1B1F' : '#F8F6F1', 
+                                        border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', 
+                                        borderRadius: '16px', 
+                                        padding: '20px', 
+                                        marginBottom: '20px' 
+                                    }}>
+                                        <div style={{ fontWeight: 700, marginBottom: '12px', color: isDark ? '#F8F7F2' : '#17171A', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <CreditCard className={`w-4 h-4 ${isDark ? 'text-[#D4AF5A]' : 'text-[#C9A227]'}`} /> Payment Account
                                         </div>
 
                                         {payment_accounts.length > 0 ? (
@@ -1011,24 +1087,29 @@ export default function Team({
                                                                 cursor: 'pointer',
                                                                 padding: '10px 14px',
                                                                 borderRadius: '10px',
-                                                                border: `1.5px solid ${isSelected ? '#7c3aed' : 'rgba(255,255,255,0.08)'}`,
-                                                                background: isSelected ? 'rgba(124,58,237,0.15)' : 'rgba(255,255,255,0.02)',
+                                                                border: isSelected 
+                                                                    ? `1.5px solid ${isDark ? '#D4AF5A' : '#C9A227'}` 
+                                                                    : `1px solid ${isDark ? '#2A2A2F' : '#E5E1D8'}`,
+                                                                background: isSelected 
+                                                                    ? (isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)') 
+                                                                    : (isDark ? '#151518' : '#FFFFFF'),
                                                                 display: 'flex',
                                                                 alignItems: 'center',
                                                                 justifyContent: 'space-between',
-                                                                gap: '8px'
+                                                                gap: '8px',
+                                                                transition: 'all 0.2s'
                                                             }}
                                                         >
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                                    <QrCode className="w-4 h-4 text-purple-400" />
+                                                                <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                                    <QrCode className={`w-4 h-4 ${isDark ? 'text-[#D4AF5A]' : 'text-[#C9A227]'}`} />
                                                                 </div>
                                                                 <div>
-                                                                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>{acc.label}</div>
-                                                                    <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>{acc.account_name}</div>
+                                                                    <div style={{ fontSize: '13px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A' }}>{acc.label}</div>
+                                                                    <div style={{ fontSize: '11px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>{acc.account_name}</div>
                                                                 </div>
                                                             </div>
-                                                            {isSelected && <span style={{ color: '#a78bfa', fontWeight: 800 }}>✓</span>}
+                                                            {isSelected && <span style={{ color: isDark ? '#D4AF5A' : '#C9A227', fontWeight: 900 }}>✓</span>}
                                                         </div>
                                                     );
                                                 })}
@@ -1037,11 +1118,11 @@ export default function Team({
                                             <div style={{ display: 'flex', gap: '16px', marginBottom: '16px' }}>
                                                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                                                     <input type="radio" name="payment_method" value="gcash" checked={data.payment_method === 'gcash'} onChange={e => setData('payment_method', e.target.value)} />
-                                                    <span style={{ fontSize: '14px', color: 'white' }}>GCash</span>
+                                                    <span style={{ fontSize: '14px', color: isDark ? '#F8F7F2' : '#17171A' }}>GCash</span>
                                                 </label>
                                                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                                                     <input type="radio" name="payment_method" value="bank_transfer" checked={data.payment_method === 'bank_transfer'} onChange={e => setData('payment_method', e.target.value)} />
-                                                    <span style={{ fontSize: '14px', color: 'white' }}>Bank Transfer (BDO / BPI)</span>
+                                                    <span style={{ fontSize: '14px', color: isDark ? '#F8F7F2' : '#17171A' }}>Bank Transfer (BDO / BPI)</span>
                                                 </label>
                                             </div>
                                         )}
@@ -1049,8 +1130,8 @@ export default function Team({
                                         {/* QR Code and Account details display */}
                                         {selectedAccount && (
                                             <div style={{
-                                                background: 'rgba(124,58,237,0.08)',
-                                                border: '1px solid rgba(124,58,237,0.25)',
+                                                background: isDark ? 'rgba(212,175,90,0.08)' : 'rgba(201,162,39,0.06)',
+                                                border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : 'rgba(201,162,39,0.2)'}`,
                                                 borderRadius: '14px',
                                                 padding: '16px',
                                                 marginBottom: '16px',
@@ -1070,7 +1151,7 @@ export default function Team({
                                                             display: 'flex',
                                                             alignItems: 'center',
                                                             justifyContent: 'center',
-                                                            boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
+                                                            boxShadow: '0 8px 24px rgba(0,0,0,0.2)'
                                                         }}>
                                                             <img
                                                                 src={selectedAccount.qr_image_url}
@@ -1078,25 +1159,25 @@ export default function Team({
                                                                 style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                                             />
                                                         </div>
-                                                        <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)', marginTop: '4px', fontWeight: 600 }}>
+                                                        <div style={{ fontSize: '10px', color: isDark ? '#B5B1A8' : '#5F5D57', marginTop: '4px', fontWeight: 600 }}>
                                                             Scan to Pay
                                                         </div>
                                                     </div>
                                                 )}
 
                                                 <div style={{ flex: 1, minWidth: '180px' }}>
-                                                    <div style={{ fontSize: '11px', color: '#a78bfa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                    <div style={{ fontSize: '11px', color: isDark ? '#D4AF5A' : '#A98225', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                                                         Send payment to:
                                                     </div>
-                                                    <div style={{ fontSize: '16px', fontWeight: 800, color: 'white', marginTop: '2px' }}>
+                                                    <div style={{ fontSize: '16px', fontWeight: 800, color: isDark ? '#F8F7F2' : '#17171A', marginTop: '2px' }}>
                                                         {selectedAccount.label}
                                                     </div>
-                                                    <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.7)', marginTop: '4px' }}>
-                                                        Account Name: <strong style={{ color: 'white' }}>{selectedAccount.account_name}</strong>
+                                                    <div style={{ fontSize: '13px', color: isDark ? '#B5B1A8' : '#5F5D57', marginTop: '4px' }}>
+                                                        Account Name: <strong style={{ color: isDark ? '#F8F7F2' : '#17171A' }}>{selectedAccount.account_name}</strong>
                                                     </div>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-                                                        <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.7)' }}>
-                                                            Account No: <strong style={{ color: '#34d399', letterSpacing: '0.05em' }}>{selectedAccount.account_number}</strong>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
+                                                        <span style={{ fontSize: '13px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
+                                                            Account No: <strong style={{ color: isDark ? '#D4AF5A' : '#A98225', letterSpacing: '0.05em' }}>{selectedAccount.account_number}</strong>
                                                         </span>
                                                         <button
                                                             type="button"
@@ -1106,9 +1187,11 @@ export default function Team({
                                                                 setTimeout(() => setCopiedAccount(false), 2000);
                                                             }}
                                                             style={{
-                                                                background: copiedAccount ? 'rgba(52,211,153,0.2)' : 'rgba(255,255,255,0.08)',
-                                                                border: `1px solid ${copiedAccount ? 'rgba(52,211,153,0.4)' : 'rgba(255,255,255,0.1)'}`,
-                                                                color: copiedAccount ? '#34d399' : 'white',
+                                                                background: copiedAccount 
+                                                                    ? (isDark ? 'rgba(52,211,153,0.2)' : 'rgba(52,168,120,0.15)') 
+                                                                    : (isDark ? '#151518' : '#FFFFFF'),
+                                                                border: `1px solid ${copiedAccount ? (isDark ? 'rgba(52,211,153,0.4)' : 'rgba(52,168,120,0.3)') : (isDark ? '#2A2A2F' : '#D8D3C8')}`,
+                                                                color: copiedAccount ? (isDark ? '#34d399' : '#1e7e53') : (isDark ? '#F8F7F2' : '#17171A'),
                                                                 borderRadius: '6px',
                                                                 padding: '2px 8px',
                                                                 fontSize: '11px',
@@ -1133,7 +1216,7 @@ export default function Team({
                                             ref={fileInputRef} 
                                             onChange={e => setData('payment_proof', e.target.files ? e.target.files[0] : null)} 
                                             required 
-                                            className="mt-1 text-sm t-text-on-dark-soft" 
+                                            className="mt-1 text-sm text-[#17171A] dark:text-[#B5B1A8]" 
                                         />
                                         <InputError message={errors.payment_proof} className="mt-1" />
                                     </div>
@@ -1143,23 +1226,29 @@ export default function Team({
                             {/* STEP 4: SUMMARY */}
                             {step === 4 && (
                                 <div>
-                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '16px', color: '#a78bfa' }}>Step 4: Review & Finalize</h4>
+                                    <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '16px', color: isDark ? '#D4AF5A' : '#A98225' }}>Step 4: Review & Finalize</h4>
 
-                                    <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '16px', padding: '20px', marginBottom: '20px' }}>
-                                        <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px', color: 'white' }}>Representatives to Provision:</div>
+                                    <div style={{ 
+                                        background: isDark ? '#1B1B1F' : '#F8F6F1', 
+                                        border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', 
+                                        borderRadius: '16px', 
+                                        padding: '20px', 
+                                        marginBottom: '20px' 
+                                    }}>
+                                        <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px', color: isDark ? '#F8F7F2' : '#17171A' }}>Representatives to Provision:</div>
                                         {data.members.map((m, i) => (
-                                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: i < data.members.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none', fontSize: '13px' }}>
+                                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: i < data.members.length - 1 ? (isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8') : 'none', fontSize: '13px' }}>
                                                 <div>
-                                                    <div style={{ fontWeight: 600, color: 'white' }}>{m.name} (@{m.username})</div>
-                                                    <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>{m.job_title ? `${m.job_title} • ` : ''}{m.email}</div>
+                                                    <div style={{ fontWeight: 600, color: isDark ? '#F8F7F2' : '#17171A' }}>{m.name} (@{m.username})</div>
+                                                    <div style={{ fontSize: '11px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>{m.job_title ? `${m.job_title} • ` : ''}{m.email}</div>
                                                 </div>
                                                 <div>
                                                     {m.card_source === 'existing' ? (
-                                                        <span style={{ fontSize: '11px', color: '#34d399', fontWeight: 700, background: 'rgba(52,211,153,0.1)', padding: '4px 10px', borderRadius: '99px' }}>
+                                                        <span style={{ fontSize: '11px', color: isDark ? '#34d399' : '#1e7e53', fontWeight: 700, background: isDark ? 'rgba(52,211,153,0.1)' : 'rgba(52,168,120,0.1)', padding: '4px 10px', borderRadius: '99px' }}>
                                                             Existing Card (Free)
                                                         </span>
                                                     ) : (
-                                                        <span style={{ fontSize: '12px', color: '#c4b5fd', fontWeight: 700 }}>
+                                                        <span style={{ fontSize: '12px', color: isDark ? '#D4AF5A' : '#A98225', fontWeight: 700 }}>
                                                             New Card (₱{designs.find(d => d.id == m.nfc_design_id)?.price || 0})
                                                         </span>
                                                     )}
@@ -1169,24 +1258,30 @@ export default function Team({
                                     </div>
 
                                     {hasNewCardOrders && (
-                                        <div style={{ background: 'rgba(124,58,237,0.08)', borderRadius: '16px', border: '1px solid rgba(139,92,246,0.25)', padding: '18px', marginBottom: '24px' }}>
+                                        <div style={{ 
+                                            background: isDark ? 'rgba(212,175,90,0.1)' : 'rgba(201,162,39,0.08)', 
+                                            borderRadius: '16px', 
+                                            border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : 'rgba(201,162,39,0.2)'}`, 
+                                            padding: '18px', 
+                                            marginBottom: '24px' 
+                                        }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px' }}>
-                                                <span style={{ color: 'rgba(255,255,255,0.6)' }}>Printed NFC Cards Subtotal:</span>
-                                                <span style={{ fontWeight: 600, color: 'white' }}>₱{cardsTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                                <span style={{ color: isDark ? '#B5B1A8' : '#5F5D57' }}>Printed NFC Cards Subtotal:</span>
+                                                <span style={{ fontWeight: 600, color: isDark ? '#F8F7F2' : '#17171A' }}>₱{cardsTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                                             </div>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px' }}>
-                                                <span style={{ color: 'rgba(255,255,255,0.6)' }}>
+                                                <span style={{ color: isDark ? '#B5B1A8' : '#5F5D57' }}>
                                                     Batch Shipping Fee ({data.shipping_region === 'metro_manila' ? 'Metro Manila' : 'Outside Metro Manila / Provincial'}):
                                                 </span>
                                                 {isFreeShipping ? (
-                                                    <span style={{ color: '#34d399', fontWeight: 700 }}>FREE (Qualified)</span>
+                                                    <span style={{ color: isDark ? '#34d399' : '#1e7e53', fontWeight: 700 }}>FREE (Qualified)</span>
                                                 ) : (
-                                                    <span style={{ fontWeight: 600, color: 'white' }}>₱{shippingFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                                    <span style={{ fontWeight: 600, color: isDark ? '#F8F7F2' : '#17171A' }}>₱{shippingFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                                                 )}
                                             </div>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: '1px dashed rgba(255,255,255,0.15)', marginTop: '8px' }}>
-                                                <span style={{ fontWeight: 700, fontSize: '15px', color: 'white' }}>Total Order Due:</span>
-                                                <span style={{ fontSize: '22px', fontWeight: 900, color: '#34d399' }}>₱{totalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px', borderTop: `1px dashed ${isDark ? 'rgba(255,255,255,0.15)' : '#D8D3C8'}`, marginTop: '8px' }}>
+                                                <span style={{ fontWeight: 700, fontSize: '15px', color: isDark ? '#F8F7F2' : '#17171A' }}>Total Order Due:</span>
+                                                <span style={{ fontSize: '22px', fontWeight: 900, color: isDark ? '#D4AF5A' : '#A98225' }}>₱{totalPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                                             </div>
                                         </div>
                                     )}
@@ -1194,13 +1289,13 @@ export default function Team({
                             )}
 
                             {/* NAVIGATION BUTTONS */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '24px', paddingTop: '16px', borderTop: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8' }}>
                                 {step === 1 ? (
-                                    <button type="button" onClick={() => { setShowWizard(false); reset(); }} style={{ background: 'transparent', color: 'rgba(255,255,255,0.6)', border: 'none', fontWeight: 600, cursor: 'pointer', fontSize: '13px' }}>
+                                    <button type="button" onClick={() => { setShowWizard(false); reset(); }} style={{ background: 'transparent', color: isDark ? '#B5B1A8' : '#5F5D57', border: 'none', fontWeight: 600, cursor: 'pointer', fontSize: '13px' }}>
                                         Cancel
                                     </button>
                                 ) : (
-                                    <button type="button" onClick={prevStep} style={{ background: 'rgba(255,255,255,0.06)', color: 'white', border: '1px solid rgba(255,255,255,0.1)', padding: '8px 20px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', fontSize: '13px' }}>
+                                    <button type="button" onClick={prevStep} style={{ background: isDark ? '#1B1B1F' : '#F5F3EE', color: isDark ? '#F8F7F2' : '#17171A', border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8', padding: '8px 20px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', fontSize: '13px' }}>
                                         ← Back
                                     </button>
                                 )}
@@ -1211,16 +1306,17 @@ export default function Team({
                                         onClick={nextStep} 
                                         disabled={!isCurrentStepValid}
                                         style={{ 
-                                            background: isCurrentStepValid ? 'white' : 'rgba(255,255,255,0.2)', 
-                                            color: isCurrentStepValid ? 'black' : 'rgba(255,255,255,0.4)', 
+                                            background: isCurrentStepValid ? 'linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%)' : (isDark ? 'rgba(255,255,255,0.08)' : '#EAE7DF'), 
+                                            color: isCurrentStepValid ? '#0D0D0F' : (isDark ? 'rgba(255,255,255,0.3)' : '#AAA69D'), 
                                             border: 'none', 
                                             padding: '10px 24px', 
                                             borderRadius: '8px', 
-                                            fontWeight: 700, 
+                                            fontWeight: 800, 
                                             cursor: isCurrentStepValid ? 'pointer' : 'not-allowed', 
                                             fontSize: '13px',
                                             transition: 'all 0.2s',
-                                            opacity: isCurrentStepValid ? 1 : 0.5
+                                            boxShadow: isCurrentStepValid ? '0 4px 16px rgba(212,175,90,0.25)' : 'none',
+                                            opacity: isCurrentStepValid ? 1 : 0.6
                                         }}
                                     >
                                         Next Step →
@@ -1244,45 +1340,54 @@ export default function Team({
                 )}
 
                 {/* SUB-ACCOUNTS LIST TABLE */}
-                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '16px', overflow: 'hidden' }}>
-                    <table className="responsive-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
-                        <thead>
-                            <tr style={{ background: 'rgba(255,255,255,0.04)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                                <th style={{ padding: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Representative</th>
-                                <th style={{ padding: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Role / Dept</th>
-                                <th style={{ padding: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Account Status</th>
-                                <th style={{ padding: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Hardware Smart Card</th>
-                                <th style={{ padding: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em', textAlign: 'right' }}>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {sub_accounts.length === 0 ? (
-                                <tr>
-                                    <td colSpan={5} style={{ padding: '40px 16px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
-                                        No team members provisioned yet. Click "+ Add Team Members" to start.
-                                    </td>
+                {sub_accounts.length === 0 ? (
+                    <EmptyState
+                        icon={<Users className="w-8 h-8" />}
+                        title="No Team Representatives Yet"
+                        description="Manage your organization's representatives, digital business cards, and hardware assignments. Click '+ Add Team Members' to start."
+                        actionLabel="+ Add Team Members"
+                        onAction={() => setShowWizard(true)}
+                    />
+                ) : (
+                    <div style={{ 
+                        background: isDark ? '#151518' : '#FFFFFF', 
+                        border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8', 
+                        borderRadius: '16px', 
+                        overflow: 'hidden',
+                        boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.04)'
+                    }}>
+                        <table className="responsive-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+                            <thead>
+                                <tr style={{ background: isDark ? '#1B1B1F' : '#F8F6F1', borderBottom: isDark ? '1px solid #2A2A2F' : '1px solid #E5E1D8' }}>
+                                    <th style={{ padding: '16px', fontWeight: 700, color: isDark ? '#77746D' : '#5F5D57', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Representative</th>
+                                    <th style={{ padding: '16px', fontWeight: 700, color: isDark ? '#77746D' : '#5F5D57', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Role / Dept</th>
+                                    <th style={{ padding: '16px', fontWeight: 700, color: isDark ? '#77746D' : '#5F5D57', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Account Status</th>
+                                    <th style={{ padding: '16px', fontWeight: 700, color: isDark ? '#77746D' : '#5F5D57', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>Hardware Smart Card</th>
+                                    <th style={{ padding: '16px', fontWeight: 700, color: isDark ? '#77746D' : '#5F5D57', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em', textAlign: 'right' }}>Actions</th>
                                 </tr>
-                            ) : (
-                                sub_accounts.map((member) => {
+                            </thead>
+                            <tbody>
+                                {sub_accounts.map((member) => {
                                     const card = member.nfc_cards?.[0];
                                     const isActive = member.is_active !== false;
 
                                     return (
-                                        <tr key={member.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', opacity: isActive ? 1 : 0.65 }}>
-                                            <td data-label="Representative" style={{ padding: '16px' }}>
+                                        <tr key={member.id} style={{ borderBottom: isDark ? '1px solid #222226' : '1px solid #EAE7DF', opacity: isActive ? 1 : 0.65 }}>
+                                            <td data-label="Representative" data-primary="true" style={{ padding: '16px' }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                                     <div style={{ 
                                                         width: '38px', 
                                                         height: '38px', 
                                                         borderRadius: '50%', 
-                                                        background: 'linear-gradient(135deg, #7c3aed, #db2777)', 
+                                                        background: 'linear-gradient(135deg, #D4AF5A, #A98225)', 
                                                         display: 'flex', 
                                                         alignItems: 'center', 
-                                                        justifyContent: 'center',
-                                                        fontWeight: 800,
-                                                        color: 'white',
-                                                        fontSize: '14px',
-                                                        overflow: 'hidden'
+                                                        justifyContent: 'center', 
+                                                        fontWeight: 900, 
+                                                        color: '#0D0D0F', 
+                                                        fontSize: '14px', 
+                                                        overflow: 'hidden',
+                                                        flexShrink: 0
                                                     }}>
                                                         {member.profile_data?.avatar ? (
                                                             <img src={member.profile_data.avatar} alt={member.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -1291,18 +1396,18 @@ export default function Team({
                                                         )}
                                                     </div>
                                                     <div>
-                                                        <div style={{ fontWeight: 700, color: 'white', fontSize: '14px' }}>{member.name}</div>
-                                                        <div style={{ fontSize: '12px', color: '#a78bfa' }}>@{member.username}</div>
-                                                        <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>{member.email}</div>
+                                                        <div style={{ fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A', fontSize: '14px' }}>{member.name}</div>
+                                                        <div style={{ fontSize: '12px', color: isDark ? '#D4AF5A' : '#A98225' }}>@{member.username}</div>
+                                                        <div style={{ fontSize: '11px', color: isDark ? '#77746D' : '#77746D' }}>{member.email}</div>
                                                     </div>
                                                 </div>
                                             </td>
 
                                             <td data-label="Role / Dept" style={{ padding: '16px' }}>
-                                                <div style={{ fontWeight: 600, color: 'white' }}>
+                                                <div style={{ fontWeight: 600, color: isDark ? '#F8F7F2' : '#17171A' }}>
                                                     {member.profile_data?.job_title || 'Representative'}
                                                 </div>
-                                                <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.45)' }}>
+                                                <div style={{ fontSize: '11px', color: isDark ? '#77746D' : '#77746D' }}>
                                                     {member.profile_data?.department || 'General Staff'}
                                                 </div>
                                             </td>
@@ -1312,9 +1417,9 @@ export default function Team({
                                                     onClick={() => toggleStatus(member)}
                                                     title="Click to toggle Active/Inactive"
                                                     style={{
-                                                        background: isActive ? 'rgba(52,211,153,0.1)' : 'rgba(239,68,68,0.1)',
-                                                        color: isActive ? '#34d399' : '#f87171',
-                                                        border: `1px solid ${isActive ? 'rgba(52,211,153,0.25)' : 'rgba(239,68,68,0.25)'}`,
+                                                        background: isActive ? (isDark ? 'rgba(52,211,153,0.1)' : 'rgba(52,168,120,0.1)') : 'rgba(239,68,68,0.1)',
+                                                        color: isActive ? (isDark ? '#34d399' : '#1e7e53') : '#f87171',
+                                                        border: `1px solid ${isActive ? (isDark ? 'rgba(52,211,153,0.25)' : 'rgba(52,168,120,0.25)') : 'rgba(239,68,68,0.25)'}`,
                                                         padding: '4px 10px',
                                                         borderRadius: '99px',
                                                         fontSize: '11px',
@@ -1336,23 +1441,32 @@ export default function Team({
                                             <td data-label="Hardware Smart Card" style={{ padding: '16px' }}>
                                                 {card ? (
                                                     <div>
-                                                        <span style={{ color: '#34d399', fontWeight: 700, fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                                        <span style={{ color: isDark ? '#34d399' : '#1e7e53', fontWeight: 700, fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                                                             <CheckCircle className="w-3.5 h-3.5" /> Linked: #{card.activation_code}
                                                         </span>
-                                                        <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>
+                                                        <div style={{ fontSize: '11px', color: isDark ? '#77746D' : '#77746D', marginTop: '2px' }}>
                                                             {card.card_label || 'Active Smart Card'}
                                                         </div>
                                                     </div>
                                                 ) : member.nfc_active ? (
-                                                    <span style={{ color: '#34d399', fontWeight: 600, fontSize: '12px' }}>● NFC Active</span>
+                                                    <span style={{ color: isDark ? '#34d399' : '#1e7e53', fontWeight: 600, fontSize: '12px' }}>● NFC Active</span>
                                                 ) : (
                                                     <div>
-                                                        <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>No Card Assigned</span>
+                                                        <span style={{ color: isDark ? '#77746D' : '#858179', fontSize: '12px' }}>No Card Assigned</span>
                                                         {availablePoolCards.length > 0 && (
                                                             <div style={{ marginTop: '4px' }}>
                                                                 <button 
                                                                     onClick={() => { setAssigningMember(member); setSelectedPoolCardId(String(availablePoolCards[0].id)); }}
-                                                                    style={{ background: 'rgba(124,58,237,0.15)', color: '#c4b5fd', border: '1px solid rgba(139,92,246,0.3)', padding: '2px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                                                                    style={{ 
+                                                                        background: isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)', 
+                                                                        color: isDark ? '#D4AF5A' : '#A98225', 
+                                                                        border: `1px solid ${isDark ? 'rgba(212,175,90,0.3)' : 'rgba(201,162,39,0.25)'}`, 
+                                                                        padding: '2px 8px', 
+                                                                        borderRadius: '6px', 
+                                                                        fontSize: '11px', 
+                                                                        fontWeight: 700, 
+                                                                        cursor: 'pointer' 
+                                                                    }}
                                                                 >
                                                                     + Assign Card
                                                                 </button>
@@ -1366,7 +1480,19 @@ export default function Team({
                                                 <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
                                                     <button
                                                         onClick={() => openEditModal(member)}
-                                                        style={{ background: 'rgba(255,255,255,0.06)', color: 'white', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                                                        style={{ 
+                                                            background: isDark ? '#1B1B1F' : '#F5F3EE', 
+                                                            color: isDark ? '#F8F7F2' : '#17171A', 
+                                                            border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8', 
+                                                            borderRadius: '8px', 
+                                                            padding: '6px 12px', 
+                                                            fontSize: '12px', 
+                                                            fontWeight: 600, 
+                                                            cursor: 'pointer', 
+                                                            display: 'inline-flex', 
+                                                            alignItems: 'center', 
+                                                            gap: '5px' 
+                                                        }}
                                                     >
                                                         <Edit className="w-3.5 h-3.5" /> Edit
                                                     </button>
@@ -1380,23 +1506,34 @@ export default function Team({
                                             </td>
                                         </tr>
                                     );
-                                })
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
 
             </div>
 
             {/* ── EDIT MEMBER MODAL ────────────────────────────────────────── */}
             {editingMember && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-                    <div style={{ background: '#0b1120', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '24px', width: '100%', maxWidth: '540px', padding: '28px', position: 'relative' }}>
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                    <div style={{ 
+                        background: isDark ? '#151518' : '#FFFFFF', 
+                        border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E0D8', 
+                        borderRadius: '24px', 
+                        width: '100%', 
+                        maxWidth: '540px', 
+                        maxHeight: '90dvh',
+                        overflowY: 'auto',
+                        padding: '24px', 
+                        position: 'relative',
+                        boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.6)' : '0 25px 60px rgba(0,0,0,0.12)'
+                    }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'white', margin: 0 }}>
+                            <h3 style={{ fontSize: '18px', fontWeight: 800, color: isDark ? '#F8F7F2' : '#17171A', margin: 0 }}>
                                 Edit Representative Details
                             </h3>
-                            <button onClick={() => setEditingMember(null)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer' }}>
+                            <button onClick={() => setEditingMember(null)} style={{ background: 'none', border: 'none', color: isDark ? '#B5B1A8' : '#77746D', cursor: 'pointer' }}>
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
@@ -1437,14 +1574,27 @@ export default function Team({
                                 <TextInput className="w-full mt-1" value={editForm.phone} onChange={e => setEditForm({ ...editForm, phone: e.target.value })} placeholder="e.g. +63 917 123 4567" />
                             </div>
 
-                            <div style={{ marginBottom: '24px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div style={{ marginBottom: '24px', paddingTop: '14px', borderTop: isDark ? '1px solid #2A2A2F' : '1px solid #EAE6DF' }}>
                                 <InputLabel value="Reset Password (Optional)" />
                                 <TextInput type="password" className="w-full mt-1" value={editForm.password} onChange={e => setEditForm({ ...editForm, password: e.target.value })} placeholder="Leave blank to keep existing password" />
                                 {editErrors.password && <div style={{ color: '#f87171', fontSize: '11px', marginTop: '4px' }}>{editErrors.password}</div>}
                             </div>
 
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                                <button type="button" onClick={() => setEditingMember(null)} style={{ background: 'rgba(255,255,255,0.06)', color: 'white', border: 'none', padding: '8px 18px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', fontSize: '13px' }}>
+                                <button 
+                                    type="button" 
+                                    onClick={() => setEditingMember(null)} 
+                                    style={{ 
+                                        background: isDark ? '#1B1B1F' : '#F5F3EE', 
+                                        color: isDark ? '#F8F7F2' : '#17171A', 
+                                        border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8', 
+                                        padding: '8px 18px', 
+                                        borderRadius: '8px', 
+                                        fontWeight: 600, 
+                                        cursor: 'pointer', 
+                                        fontSize: '13px' 
+                                    }}
+                                >
                                     Cancel
                                 </button>
                                 <PrimaryButton 
@@ -1466,17 +1616,28 @@ export default function Team({
 
             {/* ── SAFE OFFBOARDING MODAL ────────────────────────────────────── */}
             {offboardingMember && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-                    <div style={{ background: '#0b1120', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '24px', width: '100%', maxWidth: '580px', padding: '28px', position: 'relative', boxShadow: '0 25px 60px rgba(0,0,0,0.6)' }}>
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                    <div style={{ 
+                        background: isDark ? '#151518' : '#FFFFFF', 
+                        border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E0D8', 
+                        borderRadius: '24px', 
+                        width: '100%', 
+                        maxWidth: '580px', 
+                        maxHeight: '90dvh',
+                        overflowY: 'auto',
+                        padding: '24px', 
+                        position: 'relative', 
+                        boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.6)' : '0 25px 60px rgba(0,0,0,0.12)' 
+                    }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                             <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f87171' }}>
                                 <AlertTriangle className="w-5 h-5" />
                             </div>
                             <div>
-                                <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'white', margin: 0 }}>
+                                <h3 style={{ fontSize: '18px', fontWeight: 800, color: isDark ? '#F8F7F2' : '#17171A', margin: 0 }}>
                                     Offboard Representative
                                 </h3>
-                                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>
+                                <div style={{ fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
                                     Choose how to handle <strong>{offboardingMember.name}</strong> (@{offboardingMember.username})
                                 </div>
                             </div>
@@ -1488,8 +1649,8 @@ export default function Team({
                             style={{ 
                                 padding: '16px', 
                                 borderRadius: '14px', 
-                                background: offboardAction === 'deactivate' ? 'rgba(124,58,237,0.12)' : 'rgba(255,255,255,0.02)',
-                                border: `1px solid ${offboardAction === 'deactivate' ? '#7c3aed' : 'rgba(255,255,255,0.08)'}`,
+                                background: offboardAction === 'deactivate' ? (isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)') : (isDark ? '#1B1B1F' : '#F8F6F1'),
+                                border: `1px solid ${offboardAction === 'deactivate' ? (isDark ? '#D4AF5A' : '#C9A227') : (isDark ? '#2A2A2F' : '#E5E0D8')}`,
                                 cursor: 'pointer',
                                 marginBottom: '12px',
                                 transition: 'all 0.2s'
@@ -1497,9 +1658,9 @@ export default function Team({
                         >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                                 <input type="radio" checked={offboardAction === 'deactivate'} onChange={() => setOffboardAction('deactivate')} />
-                                <span style={{ fontWeight: 800, color: 'white', fontSize: '14px' }}>Option 1: Deactivate & Reclaim Card (Recommended)</span>
+                                <span style={{ fontWeight: 800, color: isDark ? '#F8F7F2' : '#17171A', fontSize: '14px' }}>Option 1: Deactivate & Reclaim Card (Recommended)</span>
                             </div>
-                            <ul style={{ margin: '0 0 0 24px', padding: 0, fontSize: '12px', color: 'rgba(255,255,255,0.6)', lineHeight: 1.6 }}>
+                            <ul style={{ margin: '0 0 0 24px', padding: 0, fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57', lineHeight: 1.6 }}>
                                 <li>Account is immediately locked and login access is revoked.</li>
                                 <li>Physical NFC card is returned to your <strong>Company Card Pool</strong> for your next hire (₱0 free reuse).</li>
                                 <li>All captured leads, store quotes, and performance metrics stay with your business.</li>
@@ -1512,8 +1673,8 @@ export default function Team({
                             style={{ 
                                 padding: '16px', 
                                 borderRadius: '14px', 
-                                background: offboardAction === 'convert_to_personal' ? 'rgba(124,58,237,0.12)' : 'rgba(255,255,255,0.02)',
-                                border: `1px solid ${offboardAction === 'convert_to_personal' ? '#7c3aed' : 'rgba(255,255,255,0.08)'}`,
+                                background: offboardAction === 'convert_to_personal' ? (isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)') : (isDark ? '#1B1B1F' : '#F8F6F1'),
+                                border: `1px solid ${offboardAction === 'convert_to_personal' ? (isDark ? '#D4AF5A' : '#C9A227') : (isDark ? '#2A2A2F' : '#E5E0D8')}`,
                                 cursor: 'pointer',
                                 marginBottom: '20px',
                                 transition: 'all 0.2s'
@@ -1521,9 +1682,9 @@ export default function Team({
                         >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                                 <input type="radio" checked={offboardAction === 'convert_to_personal'} onChange={() => setOffboardAction('convert_to_personal')} />
-                                <span style={{ fontWeight: 800, color: 'white', fontSize: '14px' }}>Option 2: Release to Independent Personal Account</span>
+                                <span style={{ fontWeight: 800, color: isDark ? '#F8F7F2' : '#17171A', fontSize: '14px' }}>Option 2: Release to Independent Personal Account</span>
                             </div>
-                            <ul style={{ margin: '0 0 0 24px', padding: 0, fontSize: '12px', color: 'rgba(255,255,255,0.6)', lineHeight: 1.6 }}>
+                            <ul style={{ margin: '0 0 0 24px', padding: 0, fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57', lineHeight: 1.6 }}>
                                 <li>Member retains their personal login as an independent Personal user.</li>
                                 <li>Company details (department, company hours, store access, company portfolio) are stripped.</li>
                                 <li>All leads previously captured by this representative are automatically transferred to your business.</li>
@@ -1531,10 +1692,10 @@ export default function Team({
                         </div>
 
                         {/* Card Reclaim Option */}
-                        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '12px 16px', marginBottom: '24px' }}>
+                        <div style={{ background: isDark ? '#1B1B1F' : '#F8F6F1', border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E0D8', borderRadius: '12px', padding: '12px 16px', marginBottom: '24px' }}>
                             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
                                 <input type="checkbox" checked={reclaimCard} onChange={e => setReclaimCard(e.target.checked)} />
-                                <span style={{ fontSize: '13px', fontWeight: 600, color: 'white' }}>
+                                <span style={{ fontSize: '13px', fontWeight: 600, color: isDark ? '#F8F7F2' : '#17171A' }}>
                                     Reclaim physical NFC card back to Company Hardware Pool
                                 </span>
                             </label>
@@ -1542,7 +1703,20 @@ export default function Team({
 
                         {/* Actions */}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                            <button type="button" onClick={() => setOffboardingMember(null)} style={{ background: 'rgba(255,255,255,0.06)', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '10px', fontWeight: 600, cursor: 'pointer', fontSize: '13px' }}>
+                            <button 
+                                type="button" 
+                                onClick={() => setOffboardingMember(null)} 
+                                style={{ 
+                                    background: isDark ? '#1B1B1F' : '#F5F3EE', 
+                                    color: isDark ? '#F8F7F2' : '#17171A', 
+                                    border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8', 
+                                    padding: '10px 20px', 
+                                    borderRadius: '10px', 
+                                    fontWeight: 600, 
+                                    cursor: 'pointer', 
+                                    fontSize: '13px' 
+                                }}
+                            >
                                 Cancel
                             </button>
                             <button onClick={submitOffboard} style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', color: 'white', border: 'none', padding: '10px 24px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer', fontSize: '13px' }}>
@@ -1555,18 +1729,29 @@ export default function Team({
 
             {/* ── ASSIGN CARD MODAL ────────────────────────────────────────── */}
             {assigningMember && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-                    <div style={{ background: '#0b1120', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '24px', width: '100%', maxWidth: '480px', padding: '28px', position: 'relative' }}>
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                    <div style={{ 
+                        background: isDark ? '#151518' : '#FFFFFF', 
+                        border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E0D8', 
+                        borderRadius: '24px', 
+                        width: '100%', 
+                        maxWidth: '480px', 
+                        maxHeight: '90dvh',
+                        overflowY: 'auto',
+                        padding: '24px', 
+                        position: 'relative',
+                        boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.6)' : '0 25px 60px rgba(0,0,0,0.12)'
+                    }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                            <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'white', margin: 0 }}>
+                            <h3 style={{ fontSize: '18px', fontWeight: 800, color: isDark ? '#F8F7F2' : '#17171A', margin: 0 }}>
                                 Assign Card from Company Pool
                             </h3>
-                            <button onClick={() => setAssigningMember(null)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer' }}>
+                            <button onClick={() => setAssigningMember(null)} style={{ background: 'none', border: 'none', color: isDark ? '#B5B1A8' : '#77746D', cursor: 'pointer' }}>
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)', marginBottom: '20px' }}>
+                        <p style={{ fontSize: '13px', color: isDark ? '#B5B1A8' : '#5F5D57', marginBottom: '20px' }}>
                             Assign an available physical card from your company hardware pool to <strong>{assigningMember.name}</strong>. This activates immediately without checkout.
                         </p>
 
@@ -1575,7 +1760,12 @@ export default function Team({
                             <select 
                                 value={selectedPoolCardId} 
                                 onChange={e => setSelectedPoolCardId(e.target.value)}
-                                className="w-full mt-1 t-bg-overlay border t-border-faint rounded-lg px-3 py-2.5 text-sm t-text-primary focus:border-violet-500"
+                                className="w-full mt-1 rounded-lg px-3 py-2.5 text-sm focus:outline-none"
+                                style={{
+                                    background: isDark ? '#1B1B1F' : '#F8F6F1',
+                                    color: isDark ? '#F8F7F2' : '#17171A',
+                                    border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8'
+                                }}
                             >
                                 {availablePoolCards.map(c => (
                                     <option key={c.id} value={c.id}>
@@ -1586,7 +1776,20 @@ export default function Team({
                         </div>
 
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                            <button type="button" onClick={() => setAssigningMember(null)} style={{ background: 'rgba(255,255,255,0.06)', color: 'white', border: 'none', padding: '8px 18px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', fontSize: '13px' }}>
+                            <button 
+                                type="button" 
+                                onClick={() => setAssigningMember(null)} 
+                                style={{ 
+                                    background: isDark ? '#1B1B1F' : '#F5F3EE', 
+                                    color: isDark ? '#F8F7F2' : '#17171A', 
+                                    border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8', 
+                                    padding: '8px 18px', 
+                                    borderRadius: '8px', 
+                                    fontWeight: 600, 
+                                    cursor: 'pointer', 
+                                    fontSize: '13px' 
+                                }}
+                            >
                                 Cancel
                             </button>
                             <PrimaryButton 

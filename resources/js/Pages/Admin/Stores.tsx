@@ -4,9 +4,18 @@ import Pagination from '@/Components/Pagination';
 import { Package, ShoppingBag, Target, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 
-export default function AdminStores({ products, reports }: { products: any; reports?: any }) {
+export default function AdminStores({ products, reports, filters }: { products: any; reports?: any; filters?: { search?: string; type?: string } }) {
     const [activeTab, setActiveTab] = useState<'listings' | 'reports'>('listings');
+    const [searchQuery, setSearchQuery] = useState(filters?.search || '');
+    const [typeFilter, setTypeFilter] = useState(filters?.type || 'all');
     const reportsList = reports?.data || [];
+
+    const handleToggleActive = (productId: number, currentHidden: boolean) => {
+        const action = currentHidden ? 'unhide and publish' : 'hide from store view';
+        if (confirm(`Are you sure you want to ${action} this listing?`)) {
+            router.patch(`/admin/stores/${productId}/toggle-active`, {}, { preserveScroll: true });
+        }
+    };
 
     const handleDelete = (productId: number) => {
         if (confirm('Are you sure you want to delete this listing? This will remove it from the user\'s store.')) {
@@ -55,6 +64,48 @@ export default function AdminStores({ products, reports }: { products: any; repo
                 
                 {activeTab === 'listings' && (
                     <>
+                    {/* Search & Filter Bar */}
+                    <div className="p-4 rounded-2xl t-bg-card border t-border flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                router.get('/admin/stores', {
+                                    search: searchQuery || undefined,
+                                    type: typeFilter !== 'all' ? typeFilter : undefined,
+                                }, { preserveState: true });
+                            }}
+                            className="w-full sm:w-80 relative"
+                        >
+                            <input
+                                type="text"
+                                placeholder="Search listing, description, seller..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full px-4 py-2 rounded-xl t-bg-surface border t-border text-xs t-text-primary focus:outline-none focus:border-[#D4AF5A]"
+                            />
+                        </form>
+
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <label className="text-xs font-bold t-text-muted whitespace-nowrap">Filter Type:</label>
+                            <select
+                                value={typeFilter}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setTypeFilter(val);
+                                    router.get('/admin/stores', {
+                                        search: searchQuery || undefined,
+                                        type: val !== 'all' ? val : undefined,
+                                    }, { preserveState: true });
+                                }}
+                                className="px-3 py-2 rounded-xl t-bg-surface border t-border text-xs t-text-primary focus:outline-none focus:border-[#D4AF5A] cursor-pointer"
+                            >
+                                <option value="all">All Types</option>
+                                <option value="product">Products Only</option>
+                                <option value="service">Services Only</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div className="t-bg-card border t-border rounded-2xl overflow-hidden shadow-sm">
                         <div className="overflow-x-auto">
                             <table className="w-full border-collapse text-left">
@@ -62,6 +113,7 @@ export default function AdminStores({ products, reports }: { products: any; repo
                                     <tr className="border-b t-border t-bg-surface">
                                         <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Item</th>
                                         <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Type</th>
+                                        <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Status</th>
                                         <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Price (₱)</th>
                                         <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider">Seller</th>
                                         <th className="p-4 text-xs font-bold t-text-muted uppercase tracking-wider text-right">Actions</th>
@@ -79,7 +131,12 @@ export default function AdminStores({ products, reports }: { products: any; repo
                                                             <Package className="w-5 h-5" />
                                                         </div>
                                                     )}
-                                                    <div className="font-bold t-text-primary text-sm">{p.name}</div>
+                                                    <div>
+                                                        <div className="font-bold t-text-primary text-sm">{p.name}</div>
+                                                        {p.description && (
+                                                            <div className="text-xs t-text-muted line-clamp-1 max-w-xs">{p.description}</div>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </td>
                                             <td className="p-4">
@@ -90,6 +147,17 @@ export default function AdminStores({ products, reports }: { products: any; repo
                                                 ) : (
                                                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30">
                                                         <Target className="w-3.5 h-3.5" /> Service
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="p-4">
+                                                {p.is_hidden_by_admin ? (
+                                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                                        Hidden by Admin
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                                        Active
                                                     </span>
                                                 )}
                                             </td>
@@ -109,19 +177,32 @@ export default function AdminStores({ products, reports }: { products: any; repo
                                                 )}
                                             </td>
                                             <td className="p-4 text-right">
-                                                <button 
-                                                    onClick={() => handleDelete(p.id)} 
-                                                    className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-xl text-xs font-bold cursor-pointer transition-all"
-                                                >
-                                                    Delete
-                                                </button>
+                                                <div className="inline-flex items-center gap-2 justify-end">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleToggleActive(p.id, !!p.is_hidden_by_admin)}
+                                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all border ${
+                                                            p.is_hidden_by_admin
+                                                                ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                                                                : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30'
+                                                        }`}
+                                                    >
+                                                        {p.is_hidden_by_admin ? 'Publish' : 'Hide'}
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleDelete(p.id)} 
+                                                        className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-xl text-xs font-bold cursor-pointer transition-all"
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
                                     {products.data.length === 0 && (
                                         <tr>
-                                            <td colSpan={5} className="p-8 text-center text-sm t-text-muted">
-                                                No listings found.
+                                            <td colSpan={6} className="p-8 text-center text-sm t-text-muted">
+                                                No listings found matching criteria.
                                             </td>
                                         </tr>
                                     )}

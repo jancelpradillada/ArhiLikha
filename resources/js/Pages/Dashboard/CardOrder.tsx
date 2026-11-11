@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, usePage, router, useForm } from '@inertiajs/react';
+import { Head, usePage, router, useForm, Link } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { PageProps } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -28,7 +28,8 @@ import {
     AlertCircle, 
     CheckCircle2, 
     ShieldCheck, 
-    QrCode
+    QrCode,
+    SmartphoneNfc
 } from 'lucide-react';
 
 interface PaymentAccount {
@@ -437,22 +438,26 @@ export default function CardOrder({
                                                 <div className="absolute inset-0 bg-gradient-to-br from-[#0D0D0F] via-[#151518] to-[#1B1B1F]" />
                                             )}
 
-                                            {/* Magnetic Stripe simulation */}
-                                            <div className="absolute top-6 left-0 right-0 h-9 bg-black/90 border-y t-border-faint" />
+                                            {/* Magnetic Stripe simulation - only shown on default blank/single-sided cards */}
+                                            {!selectedDesign?.back_image_path && (
+                                                <>
+                                                    <div className="absolute top-6 left-0 right-0 h-9 bg-black/90 border-y t-border-faint" />
 
-                                            <div className="relative z-10 mt-16 flex items-center justify-between">
-                                                <div className="p-1.5 rounded-lg bg-white/90 shadow-md">
-                                                    <QrCode className="w-8 h-8 text-black" />
-                                                </div>
-                                                <div className="text-right">
-                                                    <div className="text-[9px] uppercase tracking-wider t-text-on-dark-muted font-mono">Serial Protocol</div>
-                                                    <div className="text-xs font-mono font-bold t-text-gold-label">NTAG216-PRO</div>
-                                                </div>
-                                            </div>
+                                                    <div className="relative z-10 mt-16 flex items-center justify-between">
+                                                        <div className="p-1.5 rounded-lg bg-white/90 shadow-md">
+                                                            <QrCode className="w-8 h-8 text-black" />
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <div className="text-[9px] uppercase tracking-wider t-text-on-dark-muted font-mono">Serial Protocol</div>
+                                                            <div className="text-xs font-mono font-bold t-text-gold-label">NTAG216-PRO</div>
+                                                        </div>
+                                                    </div>
 
-                                            <div className="relative z-10 text-[9px] t-text-on-dark-muted tracking-wider font-mono">
-                                                ArhiLikha Contactless Ecosystem • Tap to Exchange
-                                            </div>
+                                                    <div className="relative z-10 text-[9px] t-text-on-dark-muted tracking-wider font-mono">
+                                                        ArhiLikha Contactless Ecosystem • Tap to Exchange
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                     </motion.div>
                                 </div>
@@ -1292,6 +1297,19 @@ export default function CardOrder({
                                         </div>
                                     )}
 
+                                    {/* Admin Fulfillment Notes Callout */}
+                                    {selectedDetailOrder.admin_notes && (
+                                        <div className="p-3.5 rounded-2xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/30 text-xs space-y-1">
+                                            <div className="flex items-center gap-2 font-bold text-[#D4AF5A]">
+                                                <AlertCircle className="w-4 h-4 shrink-0" />
+                                                <span>Note from Fulfillment Team</span>
+                                            </div>
+                                            <p className="t-text-primary leading-relaxed pl-6 whitespace-pre-wrap">
+                                                {selectedDetailOrder.admin_notes}
+                                            </p>
+                                        </div>
+                                    )}
+
                                     {/* Physical Card / Design Preview */}
                                     <div className="p-4 rounded-2xl t-bg-surface border t-border flex items-center gap-4">
                                         <div className="w-20 h-13 rounded-xl overflow-hidden bg-black/60 border t-border shrink-0">
@@ -1368,6 +1386,69 @@ export default function CardOrder({
                                                     <ExternalLink className="w-3.5 h-3.5" />
                                                     <span>View Uploaded Payment Receipt ↗</span>
                                                 </a>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Order Lifecycle & Activation Stepper */}
+                                    <div className="p-4 rounded-2xl bg-[#0D0D15] border border-[#D4AF5A]/30 space-y-3.5">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-[11px] font-bold text-[#D4AF5A] uppercase tracking-wider">
+                                                Order &amp; Activation Lifecycle
+                                            </span>
+                                            <span className="text-xs font-mono font-bold text-white">
+                                                {selectedDetailOrder.nfc_card?.status === 'active' ? (
+                                                    <span className="text-emerald-400">✓ Card Active</span>
+                                                ) : selectedDetailOrder.status === 'shipped' ? (
+                                                    <span className="text-[#C4B5FD]">In Transit</span>
+                                                ) : (
+                                                    <span className="text-amber-400">Awaiting Activation</span>
+                                                )}
+                                            </span>
+                                        </div>
+
+                                        {/* Stepper items */}
+                                        <div className="space-y-2 text-xs">
+                                            <div className="flex items-center gap-2 text-emerald-400">
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                <span>Order Confirmed</span>
+                                            </div>
+                                            <div className={`flex items-center gap-2 ${selectedDetailOrder.payment_status === 'paid' ? 'text-emerald-400' : 'text-white/40'}`}>
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                <span>Payment Received {selectedDetailOrder.payment_status === 'paid' ? '✓' : '(Pending)'}</span>
+                                            </div>
+                                            <div className={`flex items-center gap-2 ${selectedDetailOrder.nfc_card || selectedDetailOrder.status === 'processing' || selectedDetailOrder.status === 'shipped' || selectedDetailOrder.status === 'completed' ? 'text-emerald-400' : 'text-white/40'}`}>
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                <span>Card Provisioned &amp; Prepared</span>
+                                            </div>
+                                            <div className={`flex items-center gap-2 ${selectedDetailOrder.status === 'shipped' || selectedDetailOrder.status === 'completed' ? 'text-emerald-400' : 'text-white/40'}`}>
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                <span>Shipped {selectedDetailOrder.tracking_number ? `(${selectedDetailOrder.tracking_number})` : ''}</span>
+                                            </div>
+                                            <div className={`flex items-center gap-2 ${selectedDetailOrder.delivered_at || selectedDetailOrder.status === 'completed' ? 'text-emerald-400' : 'text-white/40'}`}>
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                <span>Delivered</span>
+                                            </div>
+                                            <div className={`flex items-center gap-2 ${selectedDetailOrder.nfc_card?.status === 'active' ? 'text-emerald-400 font-bold' : 'text-[#D4AF5A]'}`}>
+                                                {selectedDetailOrder.nfc_card?.status === 'active' ? (
+                                                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                ) : (
+                                                    <Sparkles className="w-4 h-4 shrink-0 animate-pulse" />
+                                                )}
+                                                <span>{selectedDetailOrder.nfc_card?.status === 'active' ? 'Card Activated & Connected' : 'Customer Self-Activation'}</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Self-Activation Action */}
+                                        {selectedDetailOrder.nfc_card?.status !== 'active' && (
+                                            <div className="pt-2 border-t border-white/[0.08]">
+                                                <Link
+                                                    href={(selectedDetailOrder.nfc_card?.activation_token || selectedDetailOrder.nfc_card?.activation_code) ? `/activate-card/${selectedDetailOrder.nfc_card.activation_token || selectedDetailOrder.nfc_card.activation_code}` : '/dashboard/card-orders'}
+                                                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#D4AF5A] to-[#E8CB87] text-[#0D0D12] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.98]"
+                                                >
+                                                    <SmartphoneNfc className="w-4 h-4" />
+                                                    <span>Activate My Card</span>
+                                                </Link>
                                             </div>
                                         )}
                                     </div>

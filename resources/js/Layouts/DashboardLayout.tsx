@@ -2,17 +2,18 @@ import { Link, usePage } from '@inertiajs/react';
 import { PropsWithChildren, useState, useEffect, useCallback } from 'react';
 import { PageProps } from '@/types';
 import Toast from '@/Components/Toast';
+import ErrorModal from '@/Components/ErrorModal';
 import NotificationDropdown from '@/Components/NotificationDropdown';
 import ThemeSwitcher from '@/Components/ThemeSwitcher';
 import { useTheme } from '@/Contexts/ThemeContext';
-import { CreditCard, FolderOpen, ShoppingBag, Globe, MessageCircle, Target, ShoppingCart, FileText, BarChart, Users, Package, Settings, Palette, Banknote, Flame, AlertTriangle, Calendar } from 'lucide-react';
+import { LayoutDashboard, CreditCard, FolderOpen, ShoppingBag, Globe, MessageCircle, Target, ShoppingCart, FileText, BarChart, Users, Package, Settings, Palette, Banknote, Flame, AlertTriangle, Calendar, LifeBuoy, Star } from 'lucide-react';
 
 interface DashboardLayoutProps {
     title?: string;
 }
 
 const userNavItems = [
-    { category: 'Main',           label: 'Overview',        icon: '⊞',                                                                        href: '/dashboard',           routeKey: 'dashboard' },
+    { category: 'Main',           label: 'Overview',        icon: <LayoutDashboard className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: '/dashboard',           routeKey: 'dashboard' },
     { category: 'Digital Brand',  label: 'Portfolio',       icon: <FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/dashboard/portfolio',  routeKey: 'dashboard.portfolio' },
     { category: 'Digital Brand',  label: 'QR Vault',         icon: <CreditCard className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/dashboard/qr-vault',   routeKey: 'dashboard.qrvault' },
     { category: 'E-Commerce',     label: 'Store',           icon: <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/dashboard/store',      routeKey: 'store.index', businessOnly: true },
@@ -25,19 +26,20 @@ const userNavItems = [
     { category: 'Network & CRM',  label: 'Leads',           icon: <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" />,          href: '/dashboard/leads',      routeKey: 'dashboard.leads.index', businessOnly: true },
     { category: 'Network & CRM',  label: 'Analytics',       icon: <BarChart className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/dashboard/analytics',  routeKey: 'dashboard.analytics' },
     { category: 'NFC Hardware',   label: 'Order NFC Card',  icon: <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />,         href: '/dashboard/card-orders', routeKey: 'dashboard.card-orders' },
+    { category: 'Support & Help', label: 'Customer Support', icon: <LifeBuoy className="inline-block w-5 h-5 mr-1 align-text-bottom" />,       href: '/dashboard/chat?support=1', routeKey: 'chat.support' },
     { category: 'Account',        label: 'Team',            icon: <Users className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/dashboard/team',       routeKey: 'dashboard.team.index', businessOnly: true },
     { category: 'Account',        label: 'Settings',        icon: <Settings className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/profile',              routeKey: 'profile.edit' },
 ];
 
 const adminNavItems = [
-    { category: 'Overview',      label: 'Platform Overview', icon: '⊞',                                                                        href: '/admin/dashboard',           routeKey: 'admin.dashboard' },
+    { category: 'Overview',      label: 'Platform Overview', icon: <LayoutDashboard className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: '/admin/dashboard',           routeKey: 'admin.dashboard' },
     { category: 'User CRM',      label: 'Users CRM',         icon: <Users className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/admin/users',               routeKey: 'admin.users.index' },
-    { category: 'User CRM',      label: 'Meetings',          icon: <Calendar className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/admin/meetings',            routeKey: 'admin.meetings.index' },
-    { category: 'User CRM',      label: 'Portfolios Review', icon: <FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/admin/portfolios',          routeKey: 'admin.portfolios.index' },
-    { category: 'User CRM',      label: 'Messages',          icon: <MessageCircle className="inline-block w-5 h-5 mr-1 align-text-bottom" />,    href: '/dashboard/chat',            routeKey: 'chat.index' },
+    { category: 'User CRM',      label: 'Support Inquiries', icon: <LifeBuoy className="inline-block w-5 h-5 mr-1 align-text-bottom" />,       href: '/dashboard/chat?support=1',  routeKey: 'chat.index' },
+    { category: 'User CRM',      label: 'Staff CSAT Ratings', icon: <Star className="inline-block w-5 h-5 mr-1 align-text-bottom" />,          href: '/admin/support/ratings',     routeKey: 'admin.support.ratings' },
     { category: 'Fulfillment',   label: 'Card Orders',       icon: <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />,         href: '/admin/card-orders',         routeKey: 'admin.card-orders.index' },
     { category: 'Fulfillment',   label: 'NFC Designs',       icon: <CreditCard className="inline-block w-5 h-5 mr-1 align-text-bottom" />,      href: '/admin/nfc-designs',         routeKey: 'admin.nfc-designs.index' },
     { category: 'Marketplace',   label: 'Stores & Products', icon: <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />,     href: '/admin/stores',              routeKey: 'admin.stores.index' },
+    { category: 'Marketplace',   label: 'Store Orders',      icon: <ShoppingCart className="inline-block w-5 h-5 mr-1 align-text-bottom" />,  href: '/admin/store-orders',        routeKey: 'admin.store-orders.index' },
     { category: 'Marketplace',   label: 'Issue Reports',     icon: <AlertTriangle className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: '/admin/reports',             routeKey: 'admin.reports.index' },
     { category: 'CMS & Growth',  label: 'Landing Content',   icon: <Globe className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/admin/landing/features',    routeKey: 'admin.landing.features.index' },
     { category: 'CMS & Growth',  label: 'Pricing Plans',     icon: <Banknote className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/admin/landing/pricing',     routeKey: 'admin.landing.pricing.index' },
@@ -46,7 +48,7 @@ const adminNavItems = [
 ];
 
 export default function DashboardLayout({ children, title = 'Dashboard' }: PropsWithChildren<DashboardLayoutProps>) {
-    const { auth, unread_messages_count, platform_settings } = usePage<PageProps>().props as any;
+    const { auth, unread_messages_count, platform_settings, errors, flash } = usePage<PageProps>().props as any;
     const user = auth.user as any;
     const { resolvedTheme } = useTheme();
     const isDark = resolvedTheme === 'dark';
@@ -55,7 +57,42 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [isMobile, setIsMobile] = useState(window.innerWidth < 769);
     const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+    const [globalErrorModal, setGlobalErrorModal] = useState<{
+        isOpen: boolean;
+        title?: string;
+        message: string;
+        details?: string[];
+    }>({
+        isOpen: false,
+        message: '',
+    });
     const currentPath = window.location.pathname;
+
+    useEffect(() => {
+        const serverError = errors?.error || flash?.error;
+        if (serverError) {
+            setGlobalErrorModal({
+                isOpen: true,
+                title: 'Action Prohibited',
+                message: typeof serverError === 'string' ? serverError : String(serverError),
+            });
+        }
+    }, [errors?.error, flash?.error]);
+
+    useEffect(() => {
+        const handleShowErrorModal = (e: any) => {
+            if (e.detail?.message) {
+                setGlobalErrorModal({
+                    isOpen: true,
+                    title: e.detail.title || 'Action Prohibited',
+                    message: e.detail.message,
+                    details: e.detail.details || [],
+                });
+            }
+        };
+        window.addEventListener('show-error-modal' as any, handleShowErrorModal);
+        return () => window.removeEventListener('show-error-modal' as any, handleShowErrorModal);
+    }, []);
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth < 769);
@@ -91,7 +128,14 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
         ? user.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
         : '?';
 
-    const baseItems = user?.system_role === 'admin' ? adminNavItems : userNavItems;
+    const baseItems = user?.system_role === 'admin'
+        ? adminNavItems
+        : (user?.system_role === 'staff'
+            ? [
+                { category: 'Support Desk', label: 'Support Inquiries', icon: <LifeBuoy className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: '/dashboard/chat?support=1', routeKey: 'chat.index' },
+                ...userNavItems
+              ]
+            : userNavItems);
     
     const visibleItems = baseItems.filter(item => {
         if (!isStoreEnabled) {
@@ -125,26 +169,40 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
     };
 
     const canvasBg = isDark
-        ? 'radial-gradient(circle at 85% 0%, rgba(212,175,90,0.04) 0%, transparent 45%), radial-gradient(circle at 18% 20%, rgba(124,58,237,0.04) 0%, transparent 35%), #0D0D0F'
-        : 'linear-gradient(180deg, #F5F3EE 0%, #F8F6F1 100%)';
+        ? 'radial-gradient(circle at 85% 0%, rgba(212,175,90,0.05) 0%, transparent 50%), #000000'
+        : '#F4F1EA';
 
     return (
-        <div style={{ fontFamily: "'Outfit', sans-serif", background: canvasBg, color: isDark ? '#F8F7F2' : '#17171A', height: '100dvh', overflow: 'hidden', display: 'flex' }} className="theme-transition">
+        <div style={{ fontFamily: "'Outfit', sans-serif", background: canvasBg, color: isDark ? '#FFFFFF' : '#111111', height: '100dvh', overflow: 'hidden', display: 'flex' }} className="theme-transition">
             <Toast />
+            <ErrorModal
+                isOpen={globalErrorModal.isOpen}
+                title={globalErrorModal.title}
+                message={globalErrorModal.message}
+                details={globalErrorModal.details}
+                onClose={() => setGlobalErrorModal(prev => ({ ...prev, isOpen: false }))}
+            />
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
                 * { box-sizing: border-box; }
-                .sidebar-nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; font-size: 15px; font-weight: 500; color: #B5B1A8; transition: all 0.2s ease; cursor: pointer; text-decoration: none; position: relative; border: 1px solid transparent; }
-                .sidebar-nav-item:hover { background: rgba(201,162,39,0.07); color: #F8F7F2; border-color: rgba(201,162,39,0.15); }
-                .sidebar-nav-item.active { background: rgba(201,162,39,0.12); color: #F4D58D; border-color: rgba(201,162,39,0.35); box-shadow: 0 4px 20px rgba(0,0,0,0.25); font-weight: 600; }
-                .sidebar-nav-item.active::before { content: ''; position: absolute; left: -1px; top: 20%; bottom: 20%; width: 3px; border-radius: 0 3px 3px 0; background: #C9A227; box-shadow: 0 0 8px rgba(201,162,39,0.6); }
+                .sidebar-nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; font-size: 15px; font-weight: 500; color: ${isDark ? '#8E8B82' : '#5F5D57'}; transition: all 0.2s ease; cursor: pointer; text-decoration: none; position: relative; border: 1px solid transparent; }
+                .sidebar-nav-item svg { color: ${isDark ? '#8E8B82' : '#77746D'}; stroke: ${isDark ? '#8E8B82' : '#77746D'}; transition: all 0.2s ease; }
+                .sidebar-nav-item:hover { background: ${isDark ? 'rgba(212,175,90,0.08)' : 'rgba(201,166,107,0.12)'}; color: ${isDark ? '#FFFFFF' : '#171717'}; border-color: ${isDark ? 'rgba(212,175,90,0.25)' : 'rgba(201,166,107,0.35)'}; }
+                .sidebar-nav-item:hover svg { color: ${isDark ? '#F4D58D' : '#C9A66B'}; stroke: ${isDark ? '#F4D58D' : '#C9A66B'}; }
+                .sidebar-nav-item.active { background: ${isDark ? 'rgba(212,175,90,0.14)' : 'rgba(201,166,107,0.16)'}; color: ${isDark ? '#FFFFFF' : '#171717'}; border-color: ${isDark ? 'rgba(212,175,90,0.40)' : '#C9A66B'}; box-shadow: ${isDark ? '0 4px 20px rgba(0,0,0,0.60), 0 0 15px rgba(212,175,90,0.15)' : '0 2px 10px rgba(201,166,107,0.18)'}; font-weight: 600; }
+                .sidebar-nav-item.active svg { color: #D4AF5A; stroke: #D4AF5A; }
+                .sidebar-nav-item.active::before { content: ''; position: absolute; left: -1px; top: 20%; bottom: 20%; width: 3px; border-radius: 0 3px 3px 0; background: #D4AF5A; box-shadow: 0 0 10px rgba(212,175,90,0.6); }
                 .glass { background: var(--bg-card); backdrop-filter: blur(20px); border: 1px solid var(--border-primary); }
                 .main-content { flex: 1; overflow-y: auto; background-color: var(--bg-canvas); color: var(--text-primary); }
-                .top-bar { position: sticky; top: 0; z-index: 30; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; background: var(--bg-topbar); backdrop-filter: blur(24px); border-bottom: 1px solid var(--border-primary); box-shadow: ${isDark ? '0 4px 24px rgba(0,0,0,0.4)' : '0 4px 20px rgba(20,20,20,0.04)'}; }
-                @media (max-width: 768px) { .sidebar { transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); position: fixed; z-index: 9999; height: 100dvh; } .sidebar.open { transform: translateX(0); } }
+                .top-bar { position: sticky; top: 0; z-index: 30; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; background: var(--bg-topbar); backdrop-filter: blur(24px); border-bottom: 1px solid var(--border-primary); box-shadow: ${isDark ? '0 4px 24px rgba(0,0,0,0.5)' : '0 4px 20px rgba(0,0,0,0.03)'}; }
+                @media (max-width: 768px) { 
+                    .sidebar { transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); position: fixed; z-index: 9999; height: 100dvh; } 
+                    .sidebar.open { transform: translateX(0); }
+                    .top-bar { padding: 10px 14px; gap: 8px; }
+                }
                 @media (min-width: 769px) { .hamburger-btn { display: none !important; } }
                 .sub-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.03em; }
-                .nav-section-label { font-size: 11px; font-weight: 700; color: #77746D; letter-spacing: 0.12em; text-transform: uppercase; padding: 0 16px; margin-bottom: 8px; }
+                .nav-section-label { font-size: 11px; font-weight: 700; color: ${isDark ? '#77746D' : '#8E8B82'}; letter-spacing: 0.14em; text-transform: uppercase; padding: 0 16px; margin-bottom: 8px; }
                 
                 /* Custom scrollbar for smooth UI */
                 ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -165,46 +223,92 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                     .responsive-table tr {
                         margin-bottom: 1rem;
                         border: 1px solid var(--border-primary);
-                        border-radius: 12px;
+                        border-radius: 14px;
                         background: var(--bg-card);
-                        padding: 10px;
+                        padding: 12px 14px;
                         box-shadow: var(--shadow-card);
                     }
                     .responsive-table td {
                         border: none !important;
                         position: relative;
-                        padding-left: 50% !important;
+                        padding-left: 45% !important;
                         text-align: right !important;
-                        min-height: 40px;
+                        min-height: 38px;
                         display: flex;
                         justify-content: flex-end;
                         align-items: center;
+                        padding-top: 6px !important;
+                        padding-bottom: 6px !important;
                     }
                     .responsive-table td:before {
                         position: absolute;
                         top: 50%;
                         transform: translateY(-50%);
-                        left: 15px;
-                        width: 45%;
-                        padding-right: 10px;
+                        left: 10px;
+                        width: 40%;
+                        padding-right: 8px;
                         white-space: nowrap;
                         text-align: left;
                         font-weight: 700;
+                        font-size: 11px;
                         color: var(--text-muted);
                         content: attr(data-label);
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    }
+                    /* Primary / Identity card header in mobile view */
+                    .responsive-table td:first-child,
+                    .responsive-table td[data-primary="true"] {
+                        padding-left: 0 !important;
+                        justify-content: flex-start !important;
+                        text-align: left !important;
+                        border-bottom: 1px solid var(--border-primary) !important;
+                        padding-bottom: 10px !important;
+                        margin-bottom: 6px !important;
+                    }
+                    .responsive-table td:first-child:before,
+                    .responsive-table td[data-primary="true"]:before {
+                        display: none !important;
+                        content: '' !important;
+                    }
+                    /* Empty state rows or colspan cells */
+                    .responsive-table td[colspan],
+                    .responsive-table td.empty-state {
+                        padding-left: 16px !important;
+                        padding-right: 16px !important;
+                        padding-top: 24px !important;
+                        padding-bottom: 24px !important;
+                        justify-content: center !important;
+                        text-align: center !important;
+                        width: 100% !important;
+                    }
+                    .responsive-table td[colspan]:before,
+                    .responsive-table td.empty-state:before {
+                        display: none !important;
+                        content: '' !important;
                     }
                 }
             `}</style>
 
-            {/* ── SIDEBAR (Intentionally Charcoal Dark across both modes) ────────── */}
+            {/* ── SIDEBAR (Deep Obsidian Black & Champagne Gold Hairline) ────────── */}
             <aside
                 className={`sidebar ${sidebarOpen ? 'open' : ''}`}
-                style={{ width: '248px', borderRight: '1px solid #2A2A2F', background: '#151518', display: 'flex', flexDirection: 'column', flexShrink: 0, padding: '20px 12px', boxShadow: '4px 0 32px rgba(0,0,0,0.5)' }}
+                style={{
+                    width: '248px',
+                    borderRight: isDark ? '1px solid rgba(212,175,90,0.16)' : '1px solid #DDD9D0',
+                    background: isDark ? '#020203' : '#FFFFFF',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flexShrink: 0,
+                    padding: '20px 12px',
+                    boxShadow: isDark ? '4px 0 32px rgba(0,0,0,0.85)' : '4px 0 24px rgba(0,0,0,0.04)',
+                    transition: 'background 0.2s ease, border-color 0.2s ease'
+                }}
             >
                 {/* Logo */}
                 <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 10px', marginBottom: '28px', textDecoration: 'none' }}>
-                    <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: '#1B1B1F', border: '1px solid rgba(212,175,90,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '15px', color: '#D4AF5A', boxShadow: '0 4px 14px rgba(0,0,0,0.4)' }}>A</div>
-                    <span style={{ fontWeight: 800, fontSize: '16px', color: '#F8F7F2', letterSpacing: '-0.01em' }}>ArhiLikha</span>
+                    <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: isDark ? '#050508' : '#F8F6F1', border: isDark ? '1px solid rgba(212,175,90,0.38)' : '1px solid rgba(212,175,90,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '15px', color: '#D4AF5A', boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.8), 0 0 12px rgba(212,175,90,0.2)' : '0 2px 8px rgba(0,0,0,0.05)' }}>A</div>
+                    <span style={{ fontWeight: 800, fontSize: '16px', color: isDark ? '#FFFFFF' : '#171717', letterSpacing: '-0.01em' }}>ArhiLikha</span>
                 </Link>
 
                 {/* Nav items */}
@@ -239,44 +343,44 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                 </nav>
 
                 {/* Gradient divider */}
-                <div style={{ height: '1px', background: 'linear-gradient(90deg, transparent, #2A2A2F, transparent)', margin: '16px 0 12px' }} />
+                <div style={{ height: '1px', background: isDark ? 'linear-gradient(90deg, transparent, #292929, transparent)' : 'linear-gradient(90deg, transparent, #DDD9D0, transparent)', margin: '16px 0 12px' }} />
 
                 {/* User card */}
-                <div style={{ borderRadius: '16px', padding: '14px', background: '#1B1B1F', border: '1px solid #2A2A2F' }}>
+                <div style={{ borderRadius: '16px', padding: '14px', background: isDark ? '#151515' : '#F8F6F1', border: isDark ? '1px solid #292929' : '1px solid #DDD9D0', transition: 'background 0.2s, border-color 0.2s' }}>
                     {/* System Access status */}
                     <div style={{ marginBottom: '10px' }}>
                         {user?.has_system_access !== false
-                            ? <span className="sub-badge" style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399', border: '1px solid rgba(52,211,153,0.25)' }}>● Access Active</span>
-                            : <span className="sub-badge" style={{ background: 'rgba(248,113,113,0.12)', color: '#F87171', border: '1px solid rgba(248,113,113,0.25)' }}>○ No Access</span>
+                            ? <span className="sub-badge" style={{ background: 'rgba(201,166,107,0.10)', color: '#C9A66B', border: '1px solid rgba(201,166,107,0.25)' }}>● Access Active</span>
+                            : <span className="sub-badge" style={{ background: 'rgba(239,68,68,0.10)', color: '#EF4444', border: '1px solid rgba(239,68,68,0.25)' }}>○ No Access</span>
                         }
                         {user?.account_type === 'business' && (
-                            <span className="sub-badge" style={{ marginLeft: '4px', background: 'rgba(212,175,90,0.12)', color: '#D4AF5A', border: '1px solid rgba(212,175,90,0.30)' }}>BIZ</span>
+                            <span className="sub-badge" style={{ marginLeft: '4px', background: 'rgba(201,166,107,0.15)', color: '#C9A66B', border: '1px solid rgba(201,166,107,0.30)' }}>BIZ</span>
                         )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                        <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: '#151518', border: '1px solid rgba(212,175,90,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '13px', color: '#D4AF5A', flexShrink: 0, boxShadow: '0 4px 10px rgba(0,0,0,0.3)', overflow: 'hidden' }}>
+                        <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: isDark ? '#111111' : '#EFECE6', border: '1px solid rgba(201,166,107,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '13px', color: '#C9A66B', flexShrink: 0, boxShadow: isDark ? '0 4px 10px rgba(0,0,0,0.3)' : '0 1px 3px rgba(0,0,0,0.06)', overflow: 'hidden' }}>
                             {user?.avatar ? <img src={user.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}
                         </div>
                         <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: '13px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#F8F7F2' }}>{user?.name}</div>
-                            <div style={{ fontSize: '11px', color: '#77746D', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.email}</div>
+                            <div style={{ fontWeight: 700, fontSize: '13px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: isDark ? '#FFFFFF' : '#171717' }}>{user?.name}</div>
+                            <div style={{ fontSize: '11px', color: isDark ? '#9B9891' : '#6F6B63', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.email}</div>
                         </div>
                     </div>
                     {user?.username && (
                         <a
                             href={`/p/${user.username}`} target="_blank" rel="noopener noreferrer"
-                            style={{ width: '100%', background: 'rgba(212,175,90,0.10)', border: '1px solid rgba(212,175,90,0.35)', borderRadius: '10px', padding: '8px', fontSize: '12px', color: '#D4AF5A', cursor: 'pointer', textAlign: 'center', display: 'block', textDecoration: 'none', transition: 'all 0.2s', marginBottom: '8px', fontWeight: 600 }}
-                            onMouseOver={e => { e.currentTarget.style.background = 'rgba(212,175,90,0.18)'; e.currentTarget.style.color = '#F4D58D'; }}
-                            onMouseOut={e => { e.currentTarget.style.background = 'rgba(212,175,90,0.10)'; e.currentTarget.style.color = '#D4AF5A'; }}
+                            style={{ width: '100%', background: isDark ? 'rgba(212,175,90,0.10)' : 'rgba(212,175,90,0.12)', border: isDark ? '1px solid rgba(212,175,90,0.30)' : '1px solid rgba(212,175,90,0.40)', borderRadius: '10px', padding: '8px', fontSize: '12px', color: isDark ? '#F4D58D' : '#8A6D24', cursor: 'pointer', textAlign: 'center', display: 'block', textDecoration: 'none', transition: 'all 0.2s', marginBottom: '8px', fontWeight: 600 }}
+                            onMouseOver={e => { e.currentTarget.style.background = isDark ? 'rgba(212,175,90,0.18)' : 'rgba(212,175,90,0.22)'; e.currentTarget.style.color = isDark ? '#FFFFFF' : '#6B5215'; }}
+                            onMouseOut={e => { e.currentTarget.style.background = isDark ? 'rgba(212,175,90,0.10)' : 'rgba(212,175,90,0.12)'; e.currentTarget.style.color = isDark ? '#F4D58D' : '#8A6D24'; }}
                         >
                             View Public Profile ↗
                         </a>
                     )}
                     <Link
                         href="/logout" method="post" as="button"
-                        style={{ width: '100%', background: 'rgba(255,255,255,0.03)', border: '1px solid #2A2A2F', borderRadius: '10px', padding: '7px', fontSize: '12px', color: '#B5B1A8', cursor: 'pointer', textAlign: 'center', display: 'block', textDecoration: 'none', transition: 'all 0.2s' }}
-                        onMouseOver={e => (e.currentTarget.style.color = '#F8F7F2')}
-                        onMouseOut={e => (e.currentTarget.style.color = '#B5B1A8')}
+                        style={{ width: '100%', background: isDark ? '#050508' : '#FFFFFF', border: isDark ? '1px solid rgba(212,175,90,0.16)' : '1px solid #DDD9D0', borderRadius: '10px', padding: '7px', fontSize: '12px', color: isDark ? '#8E8B82' : '#5F5D57', cursor: 'pointer', textAlign: 'center', display: 'block', textDecoration: 'none', transition: 'all 0.2s' }}
+                        onMouseOver={e => (e.currentTarget.style.color = isDark ? '#FFFFFF' : '#171717')}
+                        onMouseOut={e => (e.currentTarget.style.color = isDark ? '#8E8B82' : '#5F5D57')}
                     >
                         Sign Out
                     </Link>
@@ -292,19 +396,19 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
             <div className="main-content" style={title === 'Messages' ? { overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100dvh', maxHeight: '100dvh' } : undefined}>
                 {/* Top bar */}
                 <div className="top-bar" style={isMobile && title === 'Messages' ? { display: 'none' } : undefined}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '12px', minWidth: 0, flex: 1 }}>
                         {/* Mobile hamburger */}
                         {isMobile && (
                             <button
                                 className="hamburger-btn"
                                 onClick={() => setSidebarOpen(!sidebarOpen)}
                                 style={{
-                                    background: isDark ? '#1B1B1F' : '#FFFFFF',
-                                    border: `1px solid ${isDark ? '#303036' : '#E5E1D8'}`,
-                                    color: isDark ? '#D4AF5A' : '#C9A227',
+                                    background: isDark ? '#050508' : '#FFFFFF',
+                                    border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : '#DDD9D0'}`,
+                                    color: isDark ? '#D4AF5A' : '#9C7A43',
                                     cursor: 'pointer',
-                                    width: '42px',
-                                    height: '42px',
+                                    width: '38px',
+                                    height: '38px',
                                     borderRadius: '10px',
                                     display: 'flex',
                                     flexDirection: 'column',
@@ -314,23 +418,37 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                                     flexShrink: 0
                                 }}
                             >
-                                <div style={{ width: '22px', height: '2px', background: 'currentColor', marginBottom: '5px', transition: 'all 0.3s', transform: sidebarOpen ? 'translateY(7px) rotate(45deg)' : 'none' }} />
-                                <div style={{ width: '22px', height: '2px', background: 'currentColor', marginBottom: '5px', transition: 'all 0.3s', opacity: sidebarOpen ? 0 : 1 }} />
-                                <div style={{ width: '22px', height: '2px', background: 'currentColor', transition: 'all 0.3s', transform: sidebarOpen ? 'translateY(-7px) rotate(-45deg)' : 'none' }} />
+                                <div style={{ width: '18px', height: '2px', background: 'currentColor', marginBottom: '4px', transition: 'all 0.3s', transform: sidebarOpen ? 'translateY(6px) rotate(45deg)' : 'none' }} />
+                                <div style={{ width: '18px', height: '2px', background: 'currentColor', marginBottom: '4px', transition: 'all 0.3s', opacity: sidebarOpen ? 0 : 1 }} />
+                                <div style={{ width: '18px', height: '2px', background: 'currentColor', transition: 'all 0.3s', transform: sidebarOpen ? 'translateY(-6px) rotate(-45deg)' : 'none' }} />
                             </button>
                         )}
-                        <h1 style={{ fontWeight: 800, fontSize: '20px', margin: 0, letterSpacing: '-0.01em', color: isDark ? '#F8F7F2' : '#17171A' }}>{title}</h1>
+                        <h1 
+                            style={{ 
+                                fontWeight: 800, 
+                                fontSize: isMobile ? '16px' : '20px', 
+                                margin: 0, 
+                                letterSpacing: '-0.01em', 
+                                color: isDark ? '#FFFFFF' : '#111111',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis'
+                            }}
+                            title={title}
+                        >
+                            {title}
+                        </h1>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '10px', flexShrink: 0 }}>
                         {/* Top bar Message shortcut button */}
                         <Link
                             href="/dashboard/chat"
                             title="Direct Messages"
                             style={{
                                 position: 'relative',
-                                background: isDark ? '#1B1B1F' : '#FFFFFF',
-                                border: `1px solid ${isDark ? '#303036' : '#E5E1D8'}`,
-                                color: isDark ? '#D4AF5A' : '#C9A227',
+                                background: isDark ? '#050508' : '#FFFFFF',
+                                border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : '#DDD9D0'}`,
+                                color: isDark ? '#D4AF5A' : '#9C7A43',
                                 width: '40px',
                                 height: '40px',
                                 borderRadius: '12px',
@@ -339,12 +457,12 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                                 justifyContent: 'center',
                                 textDecoration: 'none',
                                 transition: 'all 0.2s',
-                                boxShadow: isDark ? 'none' : '0 2px 8px rgba(20,20,20,0.04)'
+                                boxShadow: isDark ? 'none' : '0 2px 8px rgba(0,0,0,0.03)'
                             }}
                         >
                             <MessageCircle className="w-5 h-5" />
                             {unreadCount > 0 && (
-                                <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#F87171', color: '#0D0D0F', fontSize: '10px', fontWeight: 800, minWidth: '18px', height: '18px', borderRadius: '99px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${isDark ? '#0D0D0F' : '#FFFFFF'}`, boxShadow: '0 0 8px rgba(248,113,113,0.6)', padding: '0 4px' }}>
+                                <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#EF4444', color: '#FFFFFF', fontSize: '10px', fontWeight: 800, minWidth: '18px', height: '18px', borderRadius: '99px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${isDark ? '#000000' : '#FFFFFF'}`, boxShadow: '0 0 8px rgba(239,68,68,0.5)', padding: '0 4px' }}>
                                     {unreadCount > 99 ? '99+' : unreadCount}
                                 </span>
                             )}
@@ -356,7 +474,7 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                         <ThemeSwitcher />
 
                         {deferredPrompt && (
-                            <button onClick={installPWA} style={{ background: 'linear-gradient(135deg, #10b981, #059669)', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '99px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', transition: 'filter 0.2s', boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}>
+                            <button onClick={installPWA} style={{ background: '#D4AF5A', color: '#000000', border: 'none', padding: '7px 14px', borderRadius: '99px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(212,175,90,0.35)' }}>
                                 ↓ Install App
                             </button>
                         )}

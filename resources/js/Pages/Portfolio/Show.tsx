@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { Portfolio, LayoutConfig } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { Hammer, Target, Eye, Trophy, MapPin, Clock, Building, Mail, Phone, User, Handshake, FolderOpen, ShoppingBag, Sparkles, FileText, ExternalLink, Calendar, TrendingUp, Quote, LayoutGrid, Rows3, ChevronDown } from 'lucide-react';
+import { Hammer, Target, Eye, Trophy, MapPin, Clock, Building, Mail, Phone, User, Handshake, FolderOpen, ShoppingBag, Sparkles, FileText, ExternalLink, Calendar, TrendingUp, Quote, LayoutGrid, Rows3, ChevronDown, Globe, Languages, Cpu } from 'lucide-react';
 import PublicCardPromoModal from '@/Components/PublicCardPromoModal';
 import NfcTapBadge from '@/Components/NfcTapBadge';
 
@@ -77,6 +77,36 @@ export default function PortfolioShow({ profile, representative, business, team_
     const [portfolioTab, setPortfolioTab]       = useState<'works' | 'about' | 'experience'>('works');
     const [viewMode, setViewMode]               = useState<'signature' | 'editorial' | 'grid'>(initialViewMode);
     const dataSectionRef                        = useRef<HTMLDivElement>(null);
+    const portfolioTabsContainerRef             = useRef<HTMLDivElement>(null);
+    const portfolioTabRefs                      = useRef<Record<string, HTMLButtonElement | null>>({});
+    const tagsContainerRef                      = useRef<HTMLDivElement>(null);
+    const tagRefs                               = useRef<Record<string, HTMLButtonElement | null>>({});
+
+    const scrollPortfolioTabToCenter = (tabKey: string) => {
+        const tabEl = portfolioTabRefs.current[tabKey];
+        const container = portfolioTabsContainerRef.current;
+        if (tabEl && container) {
+            const scrollLeft = tabEl.offsetLeft - (container.clientWidth / 2) + (tabEl.clientWidth / 2);
+            container.scrollTo({ left: Math.max(0, scrollLeft), behavior: 'smooth' });
+        }
+    };
+
+    const scrollTagToCenter = (tagKey: string) => {
+        const tagEl = tagRefs.current[tagKey];
+        const container = tagsContainerRef.current;
+        if (tagEl && container) {
+            const scrollLeft = tagEl.offsetLeft - (container.clientWidth / 2) + (tagEl.clientWidth / 2);
+            container.scrollTo({ left: Math.max(0, scrollLeft), behavior: 'smooth' });
+        }
+    };
+
+    useEffect(() => {
+        scrollPortfolioTabToCenter(portfolioTab);
+    }, [portfolioTab]);
+
+    useEffect(() => {
+        scrollTagToCenter(activeTag || '__all__');
+    }, [activeTag]);
 
     const scrollToData = (smooth = true) => {
         if (dataSectionRef.current) {
@@ -95,6 +125,7 @@ export default function PortfolioShow({ profile, representative, business, team_
 
     const handleTabSwitch = (tab: 'works' | 'about' | 'experience') => {
         setPortfolioTab(tab);
+        setTimeout(() => scrollPortfolioTabToCenter(tab), 50);
         if (typeof window !== 'undefined' && window.innerWidth < 1024) {
             setTimeout(() => scrollToData(true), 60);
         }
@@ -204,6 +235,8 @@ export default function PortfolioShow({ profile, representative, business, team_
             company_mission: parentData.company_mission || ownData.company_mission,
             company_vision: parentData.company_vision || ownData.company_vision,
             skills: (parentData.skills && parentData.skills.length > 0) ? parentData.skills : (ownData.skills || []),
+            skill_proficiencies: (parentData.skill_proficiencies && parentData.skill_proficiencies.length > 0) ? parentData.skill_proficiencies : (ownData.skill_proficiencies || []),
+            languages: (parentData.languages && parentData.languages.length > 0) ? parentData.languages : (ownData.languages || []),
             experiences: (parentData.experiences && parentData.experiences.length > 0) ? parentData.experiences : (ownData.experiences || []),
             certifications: (parentData.certifications && parentData.certifications.length > 0) ? parentData.certifications : (ownData.certifications || []),
         }
@@ -215,6 +248,8 @@ export default function PortfolioShow({ profile, representative, business, team_
     const highlights     = data.highlights || [];
     const projects       = data.projects || [];
     const skills         = data.skills || [];
+    const skillProficiencies: Array<{ id: string; name: string; level: number; category?: string }> = data.skill_proficiencies || [];
+    const languages: Array<{ id: string; language: string; fluency: string; level: number }> = data.languages || [];
     const experiences    = [...(data.experiences || [])].sort((a: any, b: any) => {
         const getYear = (str: string) => {
             if (!str) return 0;
@@ -280,13 +315,31 @@ export default function PortfolioShow({ profile, representative, business, team_
 
     const TagFilterBar = () => (
         allTags.length > 1 ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', marginBottom: '40px' }}>
+            <div 
+                ref={tagsContainerRef}
+                style={{ 
+                    display: 'flex', 
+                    flexWrap: 'nowrap', 
+                    overflowX: 'auto', 
+                    gap: '8px', 
+                    justifyContent: 'flex-start', 
+                    marginBottom: '40px',
+                    padding: '4px 8px 12px',
+                    scrollbarWidth: 'none',
+                    msOverflowStyle: 'none'
+                }}
+                className="no-scrollbar scroll-smooth sm:justify-center"
+            >
                 <button
+                    ref={el => { tagRefs.current['__all__'] = el; }}
                     onClick={() => {
                         setActiveTag(null);
+                        setTimeout(() => scrollTagToCenter('__all__'), 50);
                         if (typeof window !== 'undefined' && window.innerWidth < 1024) setTimeout(() => scrollToData(true), 60);
                     }}
                     style={{
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap',
                         padding: '8px 20px',
                         borderRadius: '99px',
                         fontWeight: 700,
@@ -306,11 +359,16 @@ export default function PortfolioShow({ profile, representative, business, team_
                 {allTags.map(tag => (
                     <button
                         key={tag}
+                        ref={el => { tagRefs.current[tag] = el; }}
                         onClick={() => {
-                            setActiveTag(activeTag === tag ? null : tag);
+                            const newTag = activeTag === tag ? null : tag;
+                            setActiveTag(newTag);
+                            setTimeout(() => scrollTagToCenter(newTag || '__all__'), 50);
                             if (typeof window !== 'undefined' && window.innerWidth < 1024) setTimeout(() => scrollToData(true), 60);
                         }}
                         style={{
+                            flexShrink: 0,
+                            whiteSpace: 'nowrap',
                             padding: '8px 20px',
                             borderRadius: '99px',
                             fontWeight: 700,
@@ -339,10 +397,10 @@ export default function PortfolioShow({ profile, representative, business, team_
                 <motion.div 
                     key={i} 
                     whileHover={{ y: -4 }} 
-                    style={{ padding: '28px 20px', background: isDark ? 'rgba(255,255,255,0.03)' : '#fff', borderRadius: '24px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`, textAlign: 'center', boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.2)' : '0 10px 30px rgba(0,0,0,0.04)' }}
+                    style={{ padding: '28px 20px', background: isDark ? 'linear-gradient(180deg, rgba(20,23,33,0.85) 0%, rgba(12,14,21,0.92) 100%)' : '#fff', borderRadius: '24px', border: `1px solid ${isDark ? 'rgba(201,162,39,0.18)' : 'rgba(0,0,0,0.08)'}`, textAlign: 'center', boxShadow: isDark ? '0 12px 35px rgba(0,0,0,0.3)' : '0 10px 30px rgba(0,0,0,0.04)' }}
                 >
-                    <div style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, color: accentColor, lineHeight: 1, marginBottom: '8px' }}>{h.value}</div>
-                    <div style={{ fontSize: '12px', fontWeight: 800, color: mutedColor, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{h.label}</div>
+                    <div className="font-display" style={{ fontSize: 'clamp(2.2rem, 4vw, 3.2rem)', fontWeight: 800, color: accentColor, lineHeight: 1, marginBottom: '8px', letterSpacing: '-0.02em' }}>{h.value}</div>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: mutedColor, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{h.label}</div>
                 </motion.div>
             ))}
         </div>
@@ -390,29 +448,199 @@ export default function PortfolioShow({ profile, representative, business, team_
     ) : null;
 
     // Common Sections
-    const SkillsSection = () => (showSkills && skills.length > 0) ? (
-        <div style={{ marginBottom: '60px', overflow: 'hidden' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '24px', color: isDark ? 'white' : '#111', display: 'flex', alignItems: 'center', gap: '12px' }}>
+    const SkillsSection = () => (showSkills && (skills.length > 0 || skillProficiencies.length > 0 || languages.length > 0)) ? (
+        <div style={{ marginBottom: '60px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '28px', color: isDark ? 'white' : '#111', display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <span style={{ width: '32px', height: '2px', background: `linear-gradient(90deg, ${accentColor}, transparent)` }}></span>
-                {isBusinessAccount ? 'Core Services & Capabilities' : 'Core Competencies & Skills'}
+                {isBusinessAccount ? 'Specialized Capabilities & Technical Stack' : 'Core Disciplines & Technical Proficiency'}
             </h3>
-            <style>{`
-                @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-                .marquee-container { display: flex; width: max-content; animation: marquee 25s linear infinite; gap: 16px; padding: 10px 0; }
-                .marquee-container:hover { animation-play-state: paused; }
-            `}</style>
-            <div style={{ position: 'relative', width: '100%', overflow: 'hidden', maskImage: 'linear-gradient(to right, transparent, black 10%, black 90%, transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, black 10%, black 90%, transparent)' }}>
-                <div className="marquee-container">
-                    {[...skills, ...skills, ...skills, ...skills].map((skill: string, i: number) => (
-                        <div
-                            key={i}
-                            style={{ padding: '16px 32px', background: isDark ? `${accentColor}12` : '#fff', color: isDark ? 'white' : '#111', borderRadius: '99px', fontSize: '15px', fontWeight: 800, border: `1px solid ${isDark ? `${accentColor}30` : '#e5e7eb'}`, whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0.1em' }}
-                        >
-                            {skill}
+
+            {/* ── Visual Graph: Technical Stack & Software Proficiency ──── */}
+            {skillProficiencies.length > 0 && (
+                <div style={{ marginBottom: '44px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', flexWrap: 'wrap', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: isDark ? '#F5D061' : '#B88E18' }}>
+                            <Cpu style={{ width: '16px', height: '16px', color: accentColor }} />
+                            <span>{isBusinessAccount ? 'Software & Tool Stack' : 'Software Mastery & Technical Depth'}</span>
                         </div>
-                    ))}
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: mutedColor, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                            {skillProficiencies.length} Disciplines Calibrated
+                        </span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: '14px' }}>
+                        {skillProficiencies.map((item, idx) => {
+                            const level = Math.min(100, Math.max(0, item.level || 0));
+                            const getTierBadge = (lvl: number) => {
+                                if (lvl >= 90) return { label: 'Master', color: '#10B981', bg: 'rgba(16,185,129,0.12)' };
+                                if (lvl >= 75) return { label: 'Advanced', color: '#D4AF37', bg: 'rgba(212,175,55,0.12)' };
+                                if (lvl >= 60) return { label: 'Proficient', color: '#60A5FA', bg: 'rgba(96,165,250,0.12)' };
+                                return { label: 'Working Knowledge', color: '#A1A1AA', bg: 'rgba(161,161,170,0.12)' };
+                            };
+                            const tier = getTierBadge(level);
+
+                            return (
+                                <div
+                                    key={item.id || idx}
+                                    style={{
+                                        padding: '16px 20px',
+                                        borderRadius: '20px',
+                                        background: isDark ? 'linear-gradient(180deg, rgba(20,23,33,0.85) 0%, rgba(12,14,21,0.92) 100%)' : '#FFFFFF',
+                                        border: `1px solid ${isDark ? 'rgba(201,162,39,0.2)' : 'rgba(0,0,0,0.08)'}`,
+                                        boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.04)',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                                            <span style={{ fontSize: '14px', fontWeight: 800, color: textColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                {item.name}
+                                            </span>
+                                            {item.category && (
+                                                <span style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '2px 8px', borderRadius: '99px', background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)', color: mutedColor }}>
+                                                    {item.category}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                                            <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '99px', color: tier.color, background: tier.bg, border: `1px solid ${tier.color}33`, letterSpacing: '0.04em' }}>
+                                                {tier.label}
+                                            </span>
+                                            <span style={{ fontSize: '12px', fontWeight: 900, color: accentColor, fontFamily: 'monospace' }}>
+                                                {level}%
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Progress track */}
+                                    <div style={{ width: '100%', height: '8px', borderRadius: '99px', background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', overflow: 'hidden', position: 'relative' }}>
+                                        <motion.div
+                                            initial={{ width: 0 }}
+                                            whileInView={{ width: `${level}%` }}
+                                            viewport={{ once: true }}
+                                            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+                                            style={{
+                                                height: '100%',
+                                                borderRadius: '99px',
+                                                background: 'linear-gradient(90deg, #D4AF37 0%, #F59E0B 50%, #10B981 100%)',
+                                                boxShadow: '0 0 12px rgba(212,175,90,0.45)',
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
-            </div>
+            )}
+
+            {/* ── Visual Graph: Language Expertise & Fluency ────────────── */}
+            {languages.length > 0 && (
+                <div style={{ marginBottom: '44px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', flexWrap: 'wrap', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: isDark ? '#F5D061' : '#B88E18' }}>
+                            <Globe style={{ width: '16px', height: '16px', color: accentColor }} />
+                            <span>Language Expertise & Fluency</span>
+                        </div>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: mutedColor, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                            Multilingual Capability
+                        </span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '14px' }}>
+                        {languages.map((item, idx) => {
+                            const level = Math.min(100, Math.max(0, item.level || 0));
+                            const pips = Math.max(1, Math.round((level / 100) * 5));
+                            const getFluencyBadge = (fluency: string) => {
+                                switch (fluency) {
+                                    case 'native': return { label: 'Native / Bilingual', color: '#10B981' };
+                                    case 'fluent': return { label: 'Full Professional', color: '#D4AF37' };
+                                    case 'conversational': return { label: 'Conversational', color: '#60A5FA' };
+                                    case 'basic': return { label: 'Elementary', color: '#A1A1AA' };
+                                    default: return { label: fluency, color: '#D4AF37' };
+                                }
+                            };
+                            const badge = getFluencyBadge(item.fluency);
+
+                            return (
+                                <div
+                                    key={item.id || idx}
+                                    style={{
+                                        padding: '16px 20px',
+                                        borderRadius: '20px',
+                                        background: isDark ? 'linear-gradient(180deg, rgba(20,23,33,0.85) 0%, rgba(12,14,21,0.92) 100%)' : '#FFFFFF',
+                                        border: `1px solid ${isDark ? 'rgba(201,162,39,0.2)' : 'rgba(0,0,0,0.08)'}`,
+                                        boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.04)',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'rgba(201,162,39,0.12)', border: '1px solid rgba(201,162,39,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: accentColor }}>
+                                                <Languages style={{ width: '16px', height: '16px' }} />
+                                            </div>
+                                            <div>
+                                                <div style={{ fontSize: '15px', fontWeight: 800, color: textColor }}>{item.language}</div>
+                                                <div style={{ fontSize: '11px', fontWeight: 700, color: badge.color }}>{badge.label}</div>
+                                            </div>
+                                        </div>
+                                        <span style={{ fontSize: '12px', fontWeight: 900, color: accentColor, fontFamily: 'monospace' }}>
+                                            {level}%
+                                        </span>
+                                    </div>
+
+                                    {/* Segmented pip indicator */}
+                                    <div style={{ display: 'flex', gap: '5px', marginTop: '14px' }}>
+                                        {[1, 2, 3, 4, 5].map(step => (
+                                            <div
+                                                key={step}
+                                                style={{
+                                                    flex: 1,
+                                                    height: '6px',
+                                                    borderRadius: '99px',
+                                                    background: step <= pips 
+                                                        ? 'linear-gradient(90deg, #D4AF37, #10B981)' 
+                                                        : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'),
+                                                    boxShadow: step <= pips ? '0 0 8px rgba(212,175,90,0.3)' : 'none',
+                                                    transition: 'all 0.3s'
+                                                }}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {/* ── Core Competencies Marquee Pill Ticker ──────────────────── */}
+            {skills.length > 0 && (
+                <div style={{ overflow: 'hidden' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: isDark ? '#F5D061' : '#B88E18' }}>
+                            <Sparkles style={{ width: '14px', height: '14px', color: accentColor }} />
+                            <span>{isBusinessAccount ? 'Core Services & Capabilities' : 'Core Competencies & Focus Areas'}</span>
+                        </div>
+                    </div>
+                    <style>{`
+                        @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+                        .marquee-container { display: flex; width: max-content; animation: marquee 25s linear infinite; gap: 14px; padding: 6px 0; }
+                        .marquee-container:hover { animation-play-state: paused; }
+                    `}</style>
+                    <div style={{ position: 'relative', width: '100%', overflow: 'hidden', maskImage: 'linear-gradient(to right, transparent, black 10%, black 90%, transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, black 10%, black 90%, transparent)' }}>
+                        <div className="marquee-container">
+                            {[...skills, ...skills, ...skills, ...skills].map((skill: string, i: number) => (
+                                <div
+                                    key={i}
+                                    style={{ padding: '12px 26px', background: isDark ? `${accentColor}12` : '#fff', color: isDark ? 'white' : '#111', borderRadius: '99px', fontSize: '13px', fontWeight: 800, border: `1px solid ${isDark ? `${accentColor}30` : '#e5e7eb'}`, whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0.08em' }}
+                                >
+                                    {skill}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     ) : null;
 
@@ -713,13 +941,13 @@ export default function PortfolioShow({ profile, representative, business, team_
                         )}
 
                         {/* Business Name */}
-                        <h1 style={{
+                        <h1 className="font-display" style={{
                             fontSize: 'clamp(2.4rem, 5.5vw, 4rem)',
-                            fontWeight: 900,
+                            fontWeight: 800,
                             margin: '0 0 10px',
                             color: textColor,
-                            letterSpacing: '-0.03em',
-                            lineHeight: 1.1
+                            letterSpacing: '-0.025em',
+                            lineHeight: 1.15
                         }}>
                             {firmName}
                         </h1>
@@ -748,15 +976,16 @@ export default function PortfolioShow({ profile, representative, business, team_
                                 margin: '0 auto 36px',
                                 padding: '18px 24px',
                                 borderRadius: '22px',
-                                background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'}`,
+                                background: isDark ? 'linear-gradient(180deg, rgba(20,23,33,0.7) 0%, rgba(12,14,21,0.85) 100%)' : '#f8fafc',
+                                border: `1px solid ${isDark ? 'rgba(201,162,39,0.18)' : '#e2e8f0'}`,
+                                backdropFilter: 'blur(12px)'
                             }}>
                                 {highlights.map((h: any, i: number) => (
                                     <div key={i} style={{ textAlign: 'center' }}>
-                                        <div style={{ fontSize: 'clamp(1.6rem, 3.2vw, 2.3rem)', fontWeight: 900, color: accentColor, lineHeight: 1.1 }}>
+                                        <div className="font-display" style={{ fontSize: 'clamp(1.7rem, 3.2vw, 2.4rem)', fontWeight: 800, color: accentColor, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
                                             {h.value}
                                         </div>
-                                        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: mutedColor, marginTop: '4px' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: mutedColor, marginTop: '4px' }}>
                                             {h.label}
                                         </div>
                                     </div>
@@ -1034,13 +1263,13 @@ export default function PortfolioShow({ profile, representative, business, team_
                         )}
 
                         {/* Representative Name */}
-                        <h1 style={{
-                            fontSize: 'clamp(2.2rem, 5vw, 3.6rem)',
-                            fontWeight: 900,
+                        <h1 className="font-display" style={{
+                            fontSize: 'clamp(2.2rem, 5vw, 3.8rem)',
+                            fontWeight: 800,
                             margin: '0 0 6px',
                             color: textColor,
-                            letterSpacing: '-0.03em',
-                            lineHeight: 1.1
+                            letterSpacing: '-0.025em',
+                            lineHeight: 1.15
                         }}>
                             {repName}
                         </h1>
@@ -1063,8 +1292,8 @@ export default function PortfolioShow({ profile, representative, business, team_
                             margin: '0 auto 32px',
                             padding: '16px 20px',
                             borderRadius: '20px',
-                            background: isDark ? 'rgba(124,58,237,0.08)' : 'rgba(124,58,237,0.04)',
-                            border: `1px solid ${isDark ? 'rgba(124,58,237,0.25)' : 'rgba(124,58,237,0.15)'}`,
+                            background: isDark ? 'linear-gradient(135deg, rgba(201,162,39,0.08) 0%, rgba(20,23,33,0.8) 100%)' : 'rgba(124,58,237,0.04)',
+                            border: `1px solid ${isDark ? 'rgba(201,162,39,0.25)' : 'rgba(124,58,237,0.15)'}`,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
@@ -1112,12 +1341,13 @@ export default function PortfolioShow({ profile, representative, business, team_
                                 margin: '0 auto 32px',
                                 padding: '16px 20px',
                                 borderRadius: '20px',
-                                background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'}`,
+                                background: isDark ? 'linear-gradient(180deg, rgba(20,23,33,0.7) 0%, rgba(12,14,21,0.85) 100%)' : '#f8fafc',
+                                border: `1px solid ${isDark ? 'rgba(201,162,39,0.18)' : '#e2e8f0'}`,
+                                backdropFilter: 'blur(12px)'
                             }}>
                                 {highlights.map((h: any, i: number) => (
                                     <div key={i} style={{ textAlign: 'center' }}>
-                                        <div style={{ fontSize: 'clamp(1.5rem, 3vw, 2.2rem)', fontWeight: 900, color: accentColor, lineHeight: 1.1 }}>
+                                        <div className="font-display" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.3rem)', fontWeight: 800, color: accentColor, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
                                             {h.value}
                                         </div>
                                         <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: mutedColor, marginTop: '4px' }}>
@@ -1375,12 +1605,12 @@ export default function PortfolioShow({ profile, representative, business, team_
                     </div>
 
                     {/* Name */}
-                    <h1 style={{
-                        fontSize: 'clamp(1.9rem, 4.5vw, 3.2rem)',
-                        fontWeight: 900,
+                    <h1 className="font-display" style={{
+                        fontSize: 'clamp(2.1rem, 5vw, 3.6rem)',
+                        fontWeight: 800,
                         margin: '0 0 8px',
                         color: textColor,
-                        letterSpacing: '-0.03em',
+                        letterSpacing: '-0.025em',
                         lineHeight: 1.15
                     }}>
                         {actualRepresentative.name}
@@ -1409,12 +1639,13 @@ export default function PortfolioShow({ profile, representative, business, team_
                             margin: '0 auto 30px',
                             padding: '16px 20px',
                             borderRadius: '20px',
-                            background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'}`,
+                            background: isDark ? 'linear-gradient(180deg, rgba(20,23,33,0.7) 0%, rgba(12,14,21,0.85) 100%)' : '#f8fafc',
+                            border: `1px solid ${isDark ? 'rgba(201,162,39,0.18)' : '#e2e8f0'}`,
+                            backdropFilter: 'blur(12px)'
                         }}>
                             {highlights.map((h: any, i: number) => (
                                 <div key={i} style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: 'clamp(1.5rem, 3vw, 2.2rem)', fontWeight: 900, color: accentColor, lineHeight: 1.1 }}>
+                                    <div className="font-display" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.3rem)', fontWeight: 800, color: accentColor, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
                                         {h.value}
                                     </div>
                                     <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: mutedColor, marginTop: '4px' }}>
@@ -1590,36 +1821,37 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                 cursor: 'pointer',
                                                 position: 'relative',
                                                 background: isDark
-                                                    ? 'linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.015) 100%)'
+                                                    ? 'linear-gradient(180deg, rgba(20, 23, 33, 0.95) 0%, rgba(12, 14, 21, 0.98) 100%)'
                                                     : '#fff',
-                                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+                                                border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0,0,0,0.08)'}`,
                                                 boxShadow: isDark
-                                                    ? '0 16px 40px rgba(0,0,0,0.4)'
+                                                    ? '0 16px 45px rgba(0,0,0,0.5)'
                                                     : '0 10px 30px rgba(0,0,0,0.05)',
                                                 transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
                                             }}
                                             onMouseEnter={(e) => {
-                                                e.currentTarget.style.borderColor = `${accentColor}77`;
+                                                e.currentTarget.style.borderColor = `${accentColor}`;
                                                 e.currentTarget.style.boxShadow = isDark
-                                                    ? `0 20px 45px -10px rgba(0,0,0,0.6), 0 0 30px ${accentColor}22`
+                                                    ? `0 24px 50px -10px rgba(0,0,0,0.7), 0 0 30px ${accentColor}28`
                                                     : `0 20px 45px -10px rgba(0,0,0,0.1), 0 0 25px ${accentColor}22`;
                                             }}
                                             onMouseLeave={(e) => {
-                                                e.currentTarget.style.borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-                                                e.currentTarget.style.boxShadow = isDark ? '0 16px 40px rgba(0,0,0,0.4)' : '0 10px 30px rgba(0,0,0,0.05)';
+                                                e.currentTarget.style.borderColor = isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0,0,0,0.08)';
+                                                e.currentTarget.style.boxShadow = isDark ? '0 16px 45px rgba(0,0,0,0.5)' : '0 10px 30px rgba(0,0,0,0.05)';
                                             }}
                                         >
                                             {/* Watermark Index Number */}
-                                            <span style={{
+                                            <span className="font-display" style={{
                                                 position: 'absolute',
                                                 top: '16px',
                                                 right: '20px',
-                                                fontSize: '34px',
-                                                fontWeight: 900,
-                                                color: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                                                fontSize: '36px',
+                                                fontWeight: 700,
+                                                fontStyle: 'italic',
+                                                color: isDark ? 'rgba(201, 162, 39, 0.22)' : 'rgba(0,0,0,0.06)',
                                                 zIndex: 3,
                                                 userSelect: 'none',
-                                                letterSpacing: '-0.03em',
+                                                letterSpacing: '-0.02em',
                                             }}>
                                                 {String(idx + 1).padStart(2, '0')}
                                             </span>
@@ -1640,7 +1872,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                     </div>
                                                 )}
 
-                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.6) 0%, transparent 60%)', pointerEvents: 'none' }} />
+                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.65) 0%, transparent 60%)', pointerEvents: 'none' }} />
 
                                                 {/* Floating Metric Pill */}
                                                 {p.metric && (
@@ -1658,7 +1890,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                         display: 'inline-flex',
                                                         alignItems: 'center',
                                                         gap: '4px',
-                                                        boxShadow: '0 4px 12px rgba(16,185,129,0.3)',
+                                                        boxShadow: '0 4px 12px rgba(16,185,129,0.35)',
                                                         zIndex: 2,
                                                     }}>
                                                         <TrendingUp style={{ width: '12px', height: '12px' }} /> {p.metric}
@@ -1670,7 +1902,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                         position: 'absolute',
                                                         bottom: '12px',
                                                         right: '12px',
-                                                        background: 'rgba(0,0,0,0.65)',
+                                                        background: 'rgba(0,0,0,0.7)',
                                                         backdropFilter: 'blur(8px)',
                                                         color: 'rgba(255,255,255,0.9)',
                                                         padding: '3px 10px',
@@ -1690,26 +1922,31 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                         <Handshake style={{ width: '13px', height: '13px' }} /> {p.client_name}
                                                     </div>
                                                 )}
-                                                <div style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '6px' }}>
+                                                <div style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '6px' }}>
                                                     {p.subtitle || 'Case Study'}
                                                 </div>
-                                                <h4 style={{ fontSize: '19px', fontWeight: 900, color: textColor, margin: '0 0 10px', lineHeight: 1.25 }}>
+                                                <h4 className="font-display" style={{ fontSize: '20px', fontWeight: 800, color: textColor, margin: '0 0 10px', lineHeight: 1.3, letterSpacing: '-0.015em' }}>
                                                     {p.title}
                                                 </h4>
                                                 {p.challenge && (
-                                                    <p style={{ fontSize: '13px', color: mutedColor, margin: '0 0 14px', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                    <p style={{ fontSize: '13px', color: mutedColor, margin: '0 0 14px', lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                                                         {p.challenge}
                                                     </p>
                                                 )}
-                                                {p.tags && p.tags.length > 0 && (
-                                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                                                        {p.tags.slice(0, 3).map((t: string) => (
-                                                            <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.75)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '99px' }}>
-                                                                {t}
-                                                            </span>
-                                                        ))}
-                                                    </div>
-                                                )}
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px' }}>
+                                                    {p.tags && p.tags.length > 0 && (
+                                                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                                            {p.tags.slice(0, 3).map((t: string) => (
+                                                                <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.75)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '99px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'transparent'}` }}>
+                                                                    {t}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                    <span style={{ fontSize: '12px', fontWeight: 800, color: accentColor, display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
+                                                        Explore →
+                                                    </span>
+                                                </div>
                                             </div>
                                         </motion.div>
                                     );
@@ -1737,21 +1974,21 @@ export default function PortfolioShow({ profile, representative, business, team_
                                             overflow: 'hidden',
                                             cursor: 'pointer',
                                             background: isDark
-                                                ? 'linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)'
+                                                ? 'linear-gradient(135deg, rgba(20, 23, 33, 0.95) 0%, rgba(12, 14, 21, 0.98) 100%)'
                                                 : '#fff',
-                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
-                                            boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.4)' : '0 12px 36px rgba(0,0,0,0.05)',
+                                            border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0,0,0,0.08)'}`,
+                                            boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.45)' : '0 12px 36px rgba(0,0,0,0.05)',
                                             transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
                                         }}
                                         onMouseEnter={(e) => {
-                                            e.currentTarget.style.borderColor = `${accentColor}66`;
+                                            e.currentTarget.style.borderColor = `${accentColor}`;
                                             e.currentTarget.style.boxShadow = isDark
-                                                ? `0 24px 60px -10px rgba(0,0,0,0.7), 0 0 35px ${accentColor}22`
+                                                ? `0 24px 60px -10px rgba(0,0,0,0.7), 0 0 35px ${accentColor}28`
                                                 : `0 20px 50px -10px rgba(0,0,0,0.1), 0 0 25px ${accentColor}18`;
                                         }}
                                         onMouseLeave={(e) => {
-                                            e.currentTarget.style.borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-                                            e.currentTarget.style.boxShadow = isDark ? '0 20px 50px rgba(0,0,0,0.4)' : '0 12px 36px rgba(0,0,0,0.05)';
+                                            e.currentTarget.style.borderColor = isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0,0,0,0.08)';
+                                            e.currentTarget.style.boxShadow = isDark ? '0 20px 50px rgba(0,0,0,0.45)' : '0 12px 36px rgba(0,0,0,0.05)';
                                         }}
                                     >
                                         {/* Left: Media & Metric */}
@@ -1820,12 +2057,12 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                         <Handshake style={{ width: '13px', height: '13px' }} /> Client: {p.client_name}
                                                     </span>
                                                 )}
-                                                <span style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                                                <span style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em' }}>
                                                     {p.subtitle || 'Commercial Showcase'}
                                                 </span>
                                             </div>
 
-                                            <h4 style={{ fontSize: 'clamp(1.4rem, 2.8vw, 1.9rem)', fontWeight: 900, color: textColor, margin: '0 0 14px', lineHeight: 1.25 }}>
+                                            <h4 className="font-display" style={{ fontSize: 'clamp(1.5rem, 3vw, 2.1rem)', fontWeight: 800, color: textColor, margin: '0 0 14px', lineHeight: 1.25, letterSpacing: '-0.02em' }}>
                                                 {p.title}
                                             </h4>
 
@@ -1839,7 +2076,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                             {p.tags && p.tags.length > 0 && (
                                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '22px' }}>
                                                     {p.tags.map((t: string) => (
-                                                        <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.75)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '4px 12px', borderRadius: '99px' }}>
+                                                        <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.75)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '4px 12px', borderRadius: '99px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'transparent'}` }}>
                                                             {t}
                                                         </span>
                                                     ))}
@@ -1884,7 +2121,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                             overflow: 'hidden',
                                             cursor: 'pointer',
                                             background: isDark ? '#050811' : '#fff',
-                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
+                                            border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0,0,0,0.06)'}`,
                                             boxShadow: isDark ? '0 24px 60px rgba(0,0,0,0.5)' : '0 16px 40px rgba(0,0,0,0.06)',
                                         }}
                                     >
@@ -1901,7 +2138,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                             ) : (
                                                 <div style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))` }} />
                                             )}
-                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 60%)', pointerEvents: 'none' }} />
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 60%)', pointerEvents: 'none' }} />
 
                                             <div style={{ position: 'absolute', bottom: '24px', left: '24px', right: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
                                                 <div>
@@ -1910,7 +2147,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                             {p.client_name}
                                                         </div>
                                                     )}
-                                                    <h3 style={{ fontSize: 'clamp(1.6rem, 3.5vw, 2.4rem)', fontWeight: 900, color: 'white', margin: 0, letterSpacing: '-0.02em' }}>
+                                                    <h3 className="font-display" style={{ fontSize: 'clamp(1.7rem, 3.8vw, 2.6rem)', fontWeight: 800, color: 'white', margin: 0, letterSpacing: '-0.02em' }}>
                                                         {p.title}
                                                     </h3>
                                                 </div>
@@ -1951,10 +2188,11 @@ export default function PortfolioShow({ profile, representative, business, team_
                                 viewport={{ once: true, margin: "-100px" }}
                                 transition={{ duration: 0.6, type: 'spring' }}
                                 style={{ 
-                                    position: 'relative', height: 'clamp(380px, 58vh, 680px)', minHeight: '340px', 
+                                    position: 'relative', height: 'clamp(400px, 60vh, 700px)', minHeight: '360px', 
                                     borderRadius: '28px', overflow: 'hidden', cursor: 'pointer',
-                                    background: isDark ? '#000' : '#fff',
-                                    boxShadow: isDark ? '0 30px 60px rgba(0,0,0,0.5)' : '0 30px 60px rgba(0,0,0,0.1)'
+                                    background: isDark ? '#06070a' : '#fff',
+                                    border: `1px solid ${isDark ? 'rgba(201,162,39,0.22)' : 'rgba(0,0,0,0.08)'}`,
+                                    boxShadow: isDark ? '0 30px 60px rgba(0,0,0,0.6), 0 0 30px rgba(201,162,39,0.1)' : '0 30px 60px rgba(0,0,0,0.1)'
                                 }}
                             >
                                 <motion.div 
@@ -1973,9 +2211,9 @@ export default function PortfolioShow({ profile, representative, business, team_
                                         <motion.div layoutId={`project-image-${p.id}`} style={{ width: '100%', height: '100%', background: `linear-gradient(135deg, ${accentColor}22, rgba(219,39,119,0.1))` }} />
                                     )}
                                 </motion.div>
-                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.3) 50%, transparent 100%)', pointerEvents: 'none' }} />
-                                <motion.div layoutId={`project-content-${p.id}`} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: 'clamp(20px, 4vw, 48px)', zIndex: 10 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(7,8,12,0.96) 0%, rgba(7,8,12,0.45) 50%, transparent 100%)', pointerEvents: 'none' }} />
+                                <motion.div layoutId={`project-content-${p.id}`} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: 'clamp(24px, 5vw, 56px)', zIndex: 10 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
                                         {p.client_name && (
                                             <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
                                                 <Handshake className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Client: {p.client_name}
@@ -1992,11 +2230,11 @@ export default function PortfolioShow({ profile, representative, business, team_
                                             </span>
                                         )}
                                     </div>
-                                    <div style={{ color: accentColor, fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '8px' }}>{p.subtitle}</div>
-                                    <h3 style={{ fontSize: 'clamp(1.6rem, 4vw, 2.8rem)', fontWeight: 900, color: 'white', margin: '0 0 16px', lineHeight: 1.15, letterSpacing: '-0.02em' }}>{p.title}</h3>
+                                    <div style={{ color: accentColor, fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: '8px' }}>{p.subtitle}</div>
+                                    <h3 className="font-display" style={{ fontSize: 'clamp(1.8rem, 4.5vw, 3.2rem)', fontWeight: 800, color: 'white', margin: '0 0 16px', lineHeight: 1.15, letterSpacing: '-0.02em' }}>{p.title}</h3>
                                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                                         {p.tags?.map((t: string) => (
-                                            <span key={t} style={{ background: 'rgba(255,255,255,0.15)', color: 'white', fontSize: '13px', fontWeight: 700, padding: '6px 16px', borderRadius: '99px', backdropFilter: 'blur(8px)' }}>{t}</span>
+                                            <span key={t} style={{ background: 'rgba(255,255,255,0.15)', color: 'white', fontSize: '13px', fontWeight: 700, padding: '6px 16px', borderRadius: '99px', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.2)' }}>{t}</span>
                                         ))}
                                     </div>
                                 </motion.div>
@@ -2004,7 +2242,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                         ))}
                     </motion.div>
                 ) : (
-                    <motion.div key={`grid-${activeTag || 'all'}`} variants={containerVariants} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
+                    <motion.div key={`grid-${activeTag || 'all'}`} variants={containerVariants} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '26px' }}>
                         {filteredProjects.map((p: any) => (
                             <motion.div
                                 key={p.id}
@@ -2016,11 +2254,20 @@ export default function PortfolioShow({ profile, representative, business, team_
                                 viewport={{ once: true }}
                                 transition={{ duration: 0.3 }}
                                 style={{
-                                    borderRadius: '24px', overflow: 'hidden', cursor: 'pointer',
-                                    background: isDark ? 'rgba(255,255,255,0.03)' : '#fff',
-                                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
-                                    boxShadow: isDark ? '0 12px 32px rgba(0,0,0,0.4)' : '0 10px 24px rgba(0,0,0,0.05)',
+                                    borderRadius: '26px', overflow: 'hidden', cursor: 'pointer',
+                                    background: isDark ? 'linear-gradient(180deg, rgba(20, 23, 33, 0.95) 0%, rgba(12, 14, 21, 0.98) 100%)' : '#fff',
+                                    border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0,0,0,0.08)'}`,
+                                    boxShadow: isDark ? '0 14px 36px rgba(0,0,0,0.45)' : '0 10px 24px rgba(0,0,0,0.05)',
                                     display: 'flex', flexDirection: 'column',
+                                    transition: 'border-color 0.25s, box-shadow 0.25s',
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.borderColor = accentColor;
+                                    e.currentTarget.style.boxShadow = isDark ? `0 20px 45px rgba(0,0,0,0.6), 0 0 25px ${accentColor}25` : '0 15px 30px rgba(0,0,0,0.1)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.borderColor = isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0,0,0,0.08)';
+                                    e.currentTarget.style.boxShadow = isDark ? '0 14px 36px rgba(0,0,0,0.45)' : '0 10px 24px rgba(0,0,0,0.05)';
                                 }}
                             >
                                 <div style={{ height: '220px', position: 'relative', overflow: 'hidden', background: isDark ? '#0a0f1d' : '#f3f4f6' }}>
@@ -2042,7 +2289,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                         </span>
                                     )}
                                 </div>
-                                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                                <div style={{ padding: '22px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                                     {p.client_name && (
                                         <div style={{ color: '#10b981', fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>
                                             Client: {p.client_name}
@@ -2051,18 +2298,23 @@ export default function PortfolioShow({ profile, representative, business, team_
                                     <div style={{ color: accentColor, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '6px' }}>
                                         {p.subtitle || 'Project'}
                                     </div>
-                                    <h4 style={{ fontSize: '18px', fontWeight: 900, color: textColor, margin: '0 0 10px', lineHeight: 1.3 }}>
+                                    <h4 className="font-display" style={{ fontSize: '19px', fontWeight: 800, color: textColor, margin: '0 0 10px', lineHeight: 1.3, letterSpacing: '-0.015em' }}>
                                         {p.title}
                                     </h4>
-                                    {p.tags && p.tags.length > 0 && (
-                                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: 'auto', paddingTop: '12px' }}>
-                                            {p.tags.slice(0, 3).map((t: string) => (
-                                                <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.7)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '99px' }}>
-                                                    {t}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '12px' }}>
+                                        {p.tags && p.tags.length > 0 && (
+                                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                                {p.tags.slice(0, 2).map((t: string) => (
+                                                    <span key={t} style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.7)' : '#4b5563', fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '99px' }}>
+                                                        {t}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                        <span style={{ fontSize: '12px', fontWeight: 800, color: accentColor, marginLeft: 'auto' }}>
+                                            View →
+                                        </span>
+                                    </div>
                                 </div>
                             </motion.div>
                         ))}
@@ -2082,9 +2334,14 @@ export default function PortfolioShow({ profile, representative, business, team_
         <>
             <Head title={pageTitle} />
             <style>{`
-                @import url('https://fonts.googleapis.com/css2?family=${fontFamily}:wght@300;400;600;700;800;900&display=swap');
-                * { font-family: '${fontFamily}', sans-serif; }
-                body { background: ${bgColor}; color: ${textColor}; min-height: 100vh; overflow-x: hidden; }
+                @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=${fontFamily}:wght@300;400;600;700;800;900&display=swap');
+                :root {
+                    --font-serif: 'Playfair Display', Georgia, serif;
+                    --font-sans: '${fontFamily}', 'Plus Jakarta Sans', sans-serif;
+                }
+                * { font-family: var(--font-sans); }
+                .font-display { font-family: var(--font-serif) !important; }
+                body { background: ${isDark ? '#08080A' : '#F8F7F2'}; color: ${textColor}; min-height: 100vh; overflow-x: hidden; position: relative; }
                 
                 @media (max-width: 900px) {
                     .masonry-grid { column-count: 1 !important; }
@@ -2093,16 +2350,16 @@ export default function PortfolioShow({ profile, representative, business, team_
                 /* Floating Dock Navigation — Exactly matching Public Profile */
                 .floating-dock {
                     position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-                    background: ${isDark ? 'rgba(17, 21, 43, 0.92)' : 'rgba(255, 255, 255, 0.92)'};
+                    background: ${isDark ? 'rgba(12, 14, 22, 0.94)' : 'rgba(255, 255, 255, 0.94)'};
                     backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
-                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(0,0,0,0.08)'};
+                    border: 1px solid ${isDark ? 'rgba(201, 162, 39, 0.22)' : 'rgba(0,0,0,0.08)'};
                     border-radius: 999px; padding: 6px; display: flex; gap: 4px; z-index: 100;
-                    box-shadow: ${isDark ? '0 16px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)' : '0 20px 48px -10px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,1)'};
+                    box-shadow: ${isDark ? '0 20px 50px rgba(0,0,0,0.65), 0 0 25px rgba(201,162,39,0.12), inset 0 1px 0 rgba(255,255,255,0.08)' : '0 20px 48px -10px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,1)'};
                 }
                 .dock-item {
                     display: flex; align-items: center; justify-content: center; gap: 8px;
                     padding: 10px 20px; border-radius: 999px; font-size: 13px; font-weight: 700;
-                    color: ${isDark ? '#77746D' : 'rgba(15,23,42,0.6)'};
+                    color: ${isDark ? '#8A8A93' : 'rgba(15,23,42,0.6)'};
                     cursor: pointer; transition: all 0.25s cubic-bezier(0.2,0.8,0.2,1);
                     position: relative; background: transparent; border: none; text-decoration: none;
                     white-space: nowrap;
@@ -2111,15 +2368,24 @@ export default function PortfolioShow({ profile, representative, business, team_
                 .dock-item.active { color: ${isDark ? '#FFFFFF' : '#17171A'}; }
                 .dock-indicator {
                     position: absolute; inset: 0; border-radius: 999px; z-index: -1;
-                    background: ${isDark ? 'rgba(201, 162, 39, 0.16)' : 'rgba(184, 142, 24, 0.12)'};
+                    background: ${isDark ? 'linear-gradient(135deg, rgba(201, 162, 39, 0.22), rgba(201, 162, 39, 0.08))' : 'rgba(184, 142, 24, 0.12)'};
                     border: 1px solid ${isDark ? '#C9A227' : '#B88E18'};
-                    box-shadow: inset 0 1px 1px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(255,255,255,0.8)'}, 0 2px 10px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(184, 142, 24, 0.2)'};
+                    box-shadow: inset 0 1px 1px ${isDark ? 'rgba(201, 162, 39, 0.35)' : 'rgba(255,255,255,0.8)'}, 0 2px 14px ${isDark ? 'rgba(201, 162, 39, 0.35)' : 'rgba(184, 142, 24, 0.2)'};
                 }
             `}</style>
 
+            {/* Ambient Background Aura Lights */}
+            {isDark && (
+                <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: '-15%', left: '50%', transform: 'translateX(-50%)', width: '1100px', height: '650px', background: 'radial-gradient(ellipse at center, rgba(201, 162, 39, 0.09) 0%, rgba(139, 92, 246, 0.03) 45%, transparent 70%)', filter: 'blur(90px)' }} />
+                    <div style={{ position: 'absolute', top: '35%', right: '-12%', width: '700px', height: '700px', background: 'radial-gradient(circle, rgba(201, 162, 39, 0.05) 0%, transparent 65%)', filter: 'blur(100px)' }} />
+                    <div style={{ position: 'absolute', bottom: '5%', left: '-10%', width: '700px', height: '700px', background: 'radial-gradient(circle, rgba(16, 185, 129, 0.04) 0%, transparent 65%)', filter: 'blur(100px)' }} />
+                </div>
+            )}
+
             <NfcTapBadge onOpenModal={() => setPromoOpen(true)} cardholderName={isMainBusiness ? businessName : actualRepresentative.name} theme={isDark ? 'dark' : 'light'} />
 
-            <div style={{ minHeight: '100vh', padding: '40px 0 140px' }}>
+            <div style={{ minHeight: '100vh', padding: '40px 0 140px', position: 'relative', zIndex: 1 }}>
                 
                 {/* ── UPPER PORTION: Representative Profile ─────────────────── */}
                 <RepresentativeUpperSection />
@@ -2129,33 +2395,34 @@ export default function PortfolioShow({ profile, representative, business, team_
                     
                     {/* Section Header Divider */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', margin: '20px 0 32px' }}>
-                        <div style={{ flex: 1, height: '1px', background: `linear-gradient(90deg, transparent, ${isDark ? 'rgba(201,162,39,0.35)' : 'rgba(184,142,24,0.3)'}, transparent)` }}></div>
+                        <div style={{ flex: 1, height: '1px', background: `linear-gradient(90deg, transparent, ${isDark ? 'rgba(201,162,39,0.45)' : 'rgba(184,142,24,0.3)'}, transparent)` }}></div>
                         <span style={{
                             fontSize: '11px',
                             fontWeight: 900,
-                            letterSpacing: '0.14em',
+                            letterSpacing: '0.16em',
                             textTransform: 'uppercase',
                             color: accentColor,
-                            background: isDark ? 'rgba(255,255,255,0.04)' : '#f3f4f6',
-                            padding: '6px 18px',
+                            background: isDark ? 'rgba(201,162,39,0.08)' : '#f3f4f6',
+                            padding: '7px 22px',
                             borderRadius: '99px',
-                            border: `1px solid ${isDark ? 'rgba(201,162,39,0.25)' : 'rgba(184,142,24,0.2)'}`,
-                            boxShadow: isDark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 6px rgba(0,0,0,0.03)'
+                            border: `1px solid ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(184,142,24,0.2)'}`,
+                            boxShadow: isDark ? '0 4px 18px rgba(0,0,0,0.3), 0 0 12px rgba(201,162,39,0.12)' : '0 2px 6px rgba(0,0,0,0.03)'
                         }}>
                             {isBusinessAccount ? <><Building className="inline-block w-3.5 h-3.5 mr-1.5 align-text-bottom" /> </> : <><FolderOpen className="inline-block w-3.5 h-3.5 mr-1.5 align-text-bottom" /> </>}{isMainBusiness ? `${businessName} Flagship Portfolio` : (isTeamMember ? `${businessName} Case Studies` : `${profile.name.split(' ')[0]}'s Portfolio`)}
                         </span>
-                        <div style={{ flex: 1, height: '1px', background: `linear-gradient(90deg, transparent, ${isDark ? 'rgba(201,162,39,0.35)' : 'rgba(184,142,24,0.3)'}, transparent)` }}></div>
+                        <div style={{ flex: 1, height: '1px', background: `linear-gradient(90deg, transparent, ${isDark ? 'rgba(201,162,39,0.45)' : 'rgba(184,142,24,0.3)'}, transparent)` }}></div>
                     </div>
 
                     {/* Business Hero Statement */}
                     {data.hero_statement && (
-                        <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 36px', padding: '0 16px' }}>
-                            <p style={{
-                                fontSize: 'clamp(1.15rem, 2.5vw, 1.65rem)',
-                                fontWeight: 700,
+                        <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 40px', padding: '0 16px' }}>
+                            <p className="font-display" style={{
+                                fontSize: 'clamp(1.3rem, 2.8vw, 1.95rem)',
+                                fontWeight: 600,
+                                fontStyle: 'italic',
                                 lineHeight: 1.45,
                                 margin: 0,
-                                color: isDark ? 'rgba(255, 255, 255, 0.92)' : '#1F2937',
+                                color: isDark ? 'rgba(255, 255, 255, 0.94)' : '#1F2937',
                                 letterSpacing: '-0.015em'
                             }}>
                                 “{data.hero_statement}”
@@ -2164,45 +2431,72 @@ export default function PortfolioShow({ profile, representative, business, team_
                     )}
 
                     {/* ── SEGMENTED PORTFOLIO TABS (Let the Work Lead) ── */}
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', margin: '0 auto 40px', flexWrap: 'wrap' }}>
+                    <div 
+                        ref={portfolioTabsContainerRef}
+                        style={{ 
+                            display: 'flex', 
+                            justifyContent: 'flex-start', 
+                            gap: '8px', 
+                            margin: '0 auto 40px', 
+                            overflowX: 'auto', 
+                            padding: '6px',
+                            borderRadius: '999px',
+                            background: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.03)',
+                            border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.18)' : 'rgba(0, 0, 0, 0.06)'}`,
+                            backdropFilter: 'blur(20px)',
+                            maxWidth: 'max-content',
+                            scrollbarWidth: 'none',
+                            msOverflowStyle: 'none'
+                        }}
+                        className="no-scrollbar scroll-smooth sm:justify-center"
+                    >
                         <button
+                            ref={el => { portfolioTabRefs.current['works'] = el; }}
                             type="button"
                             onClick={() => handleTabSwitch('works')}
                             style={{
-                                padding: '10px 22px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.2s',
-                                background: portfolioTab === 'works' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF'),
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap',
+                                padding: '10px 24px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                                background: portfolioTab === 'works' ? (isDark ? 'linear-gradient(135deg, #D4AF37 0%, #C9A227 60%, #9B6E16 100%)' : 'linear-gradient(135deg, #C9A227 0%, #B88E18 100%)') : 'transparent',
                                 color: portfolioTab === 'works' ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.7)' : '#374151'),
-                                border: `1px solid ${portfolioTab === 'works' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)')}`,
-                                boxShadow: portfolioTab === 'works' ? `0 4px 16px ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(184,142,24,0.25)'}` : (isDark ? 'none' : '0 2px 6px rgba(0,0,0,0.04)')
+                                border: `1px solid ${portfolioTab === 'works' ? (isDark ? '#D4AF37' : '#B88E18') : 'transparent'}`,
+                                boxShadow: portfolioTab === 'works' ? `0 6px 20px rgba(201,162,39,0.35), inset 0 1px 0 rgba(255,255,255,0.3)` : 'none'
                             }}
                         >
                             ✦ Selected Works ({projects.length})
                         </button>
                         <button
+                            ref={el => { portfolioTabRefs.current['about'] = el; }}
                             type="button"
                             onClick={() => handleTabSwitch('about')}
                             style={{
-                                padding: '10px 22px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.2s',
-                                background: portfolioTab === 'about' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF'),
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap',
+                                padding: '10px 24px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                                background: portfolioTab === 'about' ? (isDark ? 'linear-gradient(135deg, #D4AF37 0%, #C9A227 60%, #9B6E16 100%)' : 'linear-gradient(135deg, #C9A227 0%, #B88E18 100%)') : 'transparent',
                                 color: portfolioTab === 'about' ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.7)' : '#374151'),
-                                border: `1px solid ${portfolioTab === 'about' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)')}`,
-                                boxShadow: portfolioTab === 'about' ? `0 4px 16px ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(184,142,24,0.25)'}` : (isDark ? 'none' : '0 2px 6px rgba(0,0,0,0.04)')
+                                border: `1px solid ${portfolioTab === 'about' ? (isDark ? '#D4AF37' : '#B88E18') : 'transparent'}`,
+                                boxShadow: portfolioTab === 'about' ? `0 6px 20px rgba(201,162,39,0.35), inset 0 1px 0 rgba(255,255,255,0.3)` : 'none'
                             }}
                         >
                             About & Story
                         </button>
                         <button
+                            ref={el => { portfolioTabRefs.current['experience'] = el; }}
                             type="button"
                             onClick={() => handleTabSwitch('experience')}
                             style={{
-                                padding: '10px 22px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.2s',
-                                background: portfolioTab === 'experience' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF'),
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap',
+                                padding: '10px 24px', borderRadius: '99px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', transition: 'all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                                background: portfolioTab === 'experience' ? (isDark ? 'linear-gradient(135deg, #D4AF37 0%, #C9A227 60%, #9B6E16 100%)' : 'linear-gradient(135deg, #C9A227 0%, #B88E18 100%)') : 'transparent',
                                 color: portfolioTab === 'experience' ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.7)' : '#374151'),
-                                border: `1px solid ${portfolioTab === 'experience' ? (isDark ? '#C9A227' : '#B88E18') : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)')}`,
-                                boxShadow: portfolioTab === 'experience' ? `0 4px 16px ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(184,142,24,0.25)'}` : (isDark ? 'none' : '0 2px 6px rgba(0,0,0,0.04)')
+                                border: `1px solid ${portfolioTab === 'experience' ? (isDark ? '#D4AF37' : '#B88E18') : 'transparent'}`,
+                                boxShadow: portfolioTab === 'experience' ? `0 6px 20px rgba(201,162,39,0.35), inset 0 1px 0 rgba(255,255,255,0.3)` : 'none'
                             }}
                         >
-                            Experience & Team
+                            {isBusinessAccount ? 'Experience & Team' : 'Expertise & Experience'}
                         </button>
                     </div>
 
@@ -2212,29 +2506,37 @@ export default function PortfolioShow({ profile, representative, business, team_
                             {projects.length > 0 ? (
                                 <div style={{ marginBottom: '60px' }}>
                                     <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-                                        <h3 style={{ fontSize: '24px', fontWeight: 900, color: textColor, margin: '0 0 12px' }}>
-                                            {isBusinessAccount ? 'Featured Commercial Projects & Portfolio' : 'Selected Works & Projects'}
+                                        <h3 className="font-display" style={{ fontSize: 'clamp(1.6rem, 3.5vw, 2.4rem)', fontWeight: 800, color: textColor, margin: '0 0 14px', letterSpacing: '-0.02em' }}>
+                                            {isBusinessAccount ? 'Featured Commercial Projects & Portfolio' : 'Selected Works & Case Studies'}
                                         </h3>
                                         <TagFilterBar />
                                     </div>
 
                                     {/* View Mode Switcher: Signature Template vs Editorial Cards vs Compact Grid */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
-                                        <div style={{ fontSize: '13px', fontWeight: 700, color: mutedColor }}>
-                                            Showing {filteredProjects.length} {filteredProjects.length === 1 ? 'project' : 'projects'}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '14px' }}>
+                                        <div style={{ fontSize: '13px', fontWeight: 700, color: mutedColor, letterSpacing: '0.02em' }}>
+                                            Showing <span style={{ color: accentColor, fontWeight: 800 }}>{filteredProjects.length}</span> {filteredProjects.length === 1 ? 'project' : 'projects'}
                                             {activeTag ? ` in "${activeTag}"` : ''}
                                         </div>
-                                        <div style={{ display: 'inline-flex', padding: '4px', borderRadius: '12px', background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}` }}>
+                                        <div style={{
+                                            display: 'inline-flex',
+                                            padding: '4px',
+                                            borderRadius: '14px',
+                                            background: isDark ? 'rgba(15, 18, 26, 0.85)' : '#FFFFFF',
+                                            border: `1px solid ${isDark ? 'rgba(201,162,39,0.22)' : 'rgba(0,0,0,0.08)'}`,
+                                            boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.4)' : '0 4px 14px rgba(0,0,0,0.04)',
+                                            backdropFilter: 'blur(16px)'
+                                        }}>
                                             <button
                                                 type="button"
                                                 onClick={() => handleViewModeSwitch('signature')}
                                                 style={{
                                                     display: 'inline-flex', alignItems: 'center', gap: '6px',
-                                                    padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
+                                                    padding: '7px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 800,
                                                     border: 'none', cursor: 'pointer', transition: 'all 0.2s',
-                                                    background: viewMode === 'signature' ? (isDark ? '#1f2937' : '#fff') : 'transparent',
-                                                    color: viewMode === 'signature' ? textColor : mutedColor,
-                                                    boxShadow: viewMode === 'signature' ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
+                                                    background: viewMode === 'signature' ? (isDark ? 'linear-gradient(135deg, rgba(201,162,39,0.25), rgba(201,162,39,0.1))' : '#0f172a') : 'transparent',
+                                                    color: viewMode === 'signature' ? (isDark ? '#F5D061' : '#FFFFFF') : mutedColor,
+                                                    boxShadow: viewMode === 'signature' ? (isDark ? '0 2px 10px rgba(201,162,39,0.2)' : '0 2px 8px rgba(0,0,0,0.15)') : 'none',
                                                 }}
                                             >
                                                 <Sparkles style={{ width: '13px', height: '13px', color: '#f59e0b' }} /> Signature
@@ -2244,11 +2546,11 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                 onClick={() => handleViewModeSwitch('editorial')}
                                                 style={{
                                                     display: 'inline-flex', alignItems: 'center', gap: '6px',
-                                                    padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
+                                                    padding: '7px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 800,
                                                     border: 'none', cursor: 'pointer', transition: 'all 0.2s',
-                                                    background: viewMode === 'editorial' ? (isDark ? '#1f2937' : '#fff') : 'transparent',
-                                                    color: viewMode === 'editorial' ? textColor : mutedColor,
-                                                    boxShadow: viewMode === 'editorial' ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
+                                                    background: viewMode === 'editorial' ? (isDark ? 'linear-gradient(135deg, rgba(201,162,39,0.25), rgba(201,162,39,0.1))' : '#0f172a') : 'transparent',
+                                                    color: viewMode === 'editorial' ? (isDark ? '#F5D061' : '#FFFFFF') : mutedColor,
+                                                    boxShadow: viewMode === 'editorial' ? (isDark ? '0 2px 10px rgba(201,162,39,0.2)' : '0 2px 8px rgba(0,0,0,0.15)') : 'none',
                                                 }}
                                             >
                                                 <Rows3 style={{ width: '14px', height: '14px' }} /> Editorial
@@ -2258,11 +2560,11 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                 onClick={() => handleViewModeSwitch('grid')}
                                                 style={{
                                                     display: 'inline-flex', alignItems: 'center', gap: '6px',
-                                                    padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
+                                                    padding: '7px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 800,
                                                     border: 'none', cursor: 'pointer', transition: 'all 0.2s',
-                                                    background: viewMode === 'grid' ? (isDark ? '#1f2937' : '#fff') : 'transparent',
-                                                    color: viewMode === 'grid' ? textColor : mutedColor,
-                                                    boxShadow: viewMode === 'grid' ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
+                                                    background: viewMode === 'grid' ? (isDark ? 'linear-gradient(135deg, rgba(201,162,39,0.25), rgba(201,162,39,0.1))' : '#0f172a') : 'transparent',
+                                                    color: viewMode === 'grid' ? (isDark ? '#F5D061' : '#FFFFFF') : mutedColor,
+                                                    boxShadow: viewMode === 'grid' ? (isDark ? '0 2px 10px rgba(201,162,39,0.2)' : '0 2px 8px rgba(0,0,0,0.15)') : 'none',
                                                 }}
                                             >
                                                 <LayoutGrid style={{ width: '14px', height: '14px' }} /> Grid
@@ -2302,30 +2604,30 @@ export default function PortfolioShow({ profile, representative, business, team_
                     <CTASection />
 
                     {/* ArhiLikha Smart Card Conversion Banner */}
-                    <div style={{ textAlign: 'center', margin: '40px 0 80px', padding: '36px 24px', background: isDark ? 'rgba(255,255,255,0.02)' : '#FFFFFF', borderRadius: '28px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`, position: 'relative', overflow: 'hidden', boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.04)' }}>
-                        <div style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: '280px', height: '90px', background: 'radial-gradient(ellipse, rgba(201,162,39,0.20) 0%, transparent 70%)', pointerEvents: 'none' }} />
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 16px', borderRadius: '99px', background: 'rgba(201,162,39,0.12)', border: '1px solid rgba(201,162,39,0.28)', color: isDark ? '#C9A227' : '#B88E18', fontSize: '12px', fontWeight: 800, marginBottom: '16px' }}>
+                    <div style={{ textAlign: 'center', margin: '50px 0 80px', padding: '44px 28px', background: isDark ? 'linear-gradient(180deg, rgba(20,23,33,0.7) 0%, rgba(12,14,21,0.95) 100%)' : '#FFFFFF', borderRadius: '32px', border: `1px solid ${isDark ? 'rgba(201,162,39,0.22)' : 'rgba(0,0,0,0.08)'}`, position: 'relative', overflow: 'hidden', boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.5), 0 0 30px rgba(201,162,39,0.1)' : '0 10px 30px rgba(0,0,0,0.04)' }}>
+                        <div style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: '380px', height: '110px', background: 'radial-gradient(ellipse, rgba(201,162,39,0.25) 0%, transparent 70%)', pointerEvents: 'none' }} />
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 18px', borderRadius: '99px', background: 'rgba(201,162,39,0.12)', border: '1px solid rgba(201,162,39,0.3)', color: isDark ? '#F5D061' : '#B88E18', fontSize: '12px', fontWeight: 800, marginBottom: '18px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                             <Sparkles style={{ width: '14px', height: '14px' }} />
                             <span>Powered by ArhiLikha NFC</span>
                         </div>
-                        <h3 style={{ fontSize: 'clamp(1.25rem, 3vw, 1.6rem)', fontWeight: 900, margin: '0 0 10px', color: textColor, letterSpacing: '-0.01em' }}>
-                            Showcase your projects & services in one tap.
+                        <h3 className="font-display" style={{ fontSize: 'clamp(1.4rem, 3.2vw, 1.85rem)', fontWeight: 800, margin: '0 0 12px', color: textColor, letterSpacing: '-0.02em' }}>
+                            Showcase your projects & services in one smart tap.
                         </h3>
-                        <p style={{ fontSize: '14px', color: mutedColor, maxWidth: '520px', margin: '0 auto 22px', lineHeight: 1.6 }}>
-                            Get your own custom smart card with a full digital portfolio, bank QR vault, and storefront—no app required for anyone.
+                        <p style={{ fontSize: '15px', color: mutedColor, maxWidth: '540px', margin: '0 auto 26px', lineHeight: 1.65 }}>
+                            Get your own bespoke smart card with a full digital portfolio, bank QR vault, and storefront—zero apps required for anyone.
                         </p>
                         <button
                             onClick={() => setPromoOpen(true)}
                             style={{
-                                background: isDark ? 'linear-gradient(135deg, #C9A227, #9B6E16)' : 'linear-gradient(135deg, #B88E18, #8A5F12)',
+                                background: isDark ? 'linear-gradient(135deg, #D4AF37 0%, #C9A227 50%, #9B6E16 100%)' : 'linear-gradient(135deg, #C9A227 0%, #B88E18 100%)',
                                 color: '#FFFFFF',
                                 border: 'none',
-                                padding: '14px 32px',
+                                padding: '15px 36px',
                                 borderRadius: '99px',
                                 fontSize: '14px',
                                 fontWeight: 800,
                                 cursor: 'pointer',
-                                boxShadow: isDark ? '0 8px 25px rgba(201,162,39,0.3)' : '0 8px 20px rgba(184,142,24,0.25)',
+                                boxShadow: isDark ? '0 10px 30px rgba(201,162,39,0.35)' : '0 8px 20px rgba(184,142,24,0.25)',
                                 transition: 'transform 0.2s',
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -2451,19 +2753,19 @@ export default function PortfolioShow({ profile, representative, business, team_
                                     </div>
 
                                     {selectedProject.subtitle && (
-                                        <div style={{ color: accentColor, fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: '10px' }}>
-                                            {selectedProject.subtitle}
+                                        <div style={{ color: accentColor, fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '10px' }}>
+                                            ✦ {selectedProject.subtitle}
                                         </div>
                                     )}
 
-                                    <h1 style={{ fontSize: 'clamp(2.2rem, 5.5vw, 4rem)', fontWeight: 900, color: 'white', margin: '0 0 20px', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+                                    <h1 className="font-display" style={{ fontSize: 'clamp(2.4rem, 5.5vw, 4.2rem)', fontWeight: 800, color: 'white', margin: '0 0 20px', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
                                         {selectedProject.title}
                                     </h1>
 
                                     {selectedProject.tags && selectedProject.tags.length > 0 && (
                                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                                             {selectedProject.tags.map((tag: string) => (
-                                                <span key={tag} style={{ background: 'rgba(255,255,255,0.12)', color: 'white', fontSize: '12px', fontWeight: 700, padding: '5px 16px', borderRadius: '99px', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.15)' }}>
+                                                <span key={tag} style={{ background: 'rgba(255,255,255,0.12)', color: 'white', fontSize: '12px', fontWeight: 700, padding: '5px 16px', borderRadius: '99px', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.2)' }}>
                                                     {tag}
                                                 </span>
                                             ))}
@@ -2476,25 +2778,26 @@ export default function PortfolioShow({ profile, representative, business, team_
                             <div style={{ maxWidth: '960px', margin: '0 auto', padding: 'clamp(32px, 5vw, 64px) 24px 120px' }}>
                                 
                                 {/* ── Narrative Trilogy ── */}
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '44px' }}>
                                     
                                     {/* 01 / The Challenge */}
                                     {selectedProject.challenge && (
                                         <div style={{
-                                            padding: '32px clamp(20px, 4vw, 36px)',
-                                            background: isDark ? 'rgba(255,255,255,0.025)' : '#f8fafc',
-                                            borderRadius: '24px',
-                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+                                            padding: '36px clamp(22px, 4vw, 40px)',
+                                            background: isDark ? 'linear-gradient(180deg, rgba(20, 23, 33, 0.85) 0%, rgba(13, 16, 23, 0.9) 100%)' : '#f8fafc',
+                                            borderRadius: '26px',
+                                            border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.16)' : 'rgba(0,0,0,0.06)'}`,
+                                            boxShadow: isDark ? '0 12px 36px rgba(0,0,0,0.4)' : 'none',
                                         }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                                                <span style={{ fontSize: '11px', fontWeight: 900, color: accentColor, background: `${accentColor}22`, padding: '3px 10px', borderRadius: '6px', letterSpacing: '0.1em' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
+                                                <span className="font-display" style={{ fontSize: '15px', fontWeight: 800, fontStyle: 'italic', color: accentColor, background: `${accentColor}18`, padding: '4px 12px', borderRadius: '8px', border: `1px solid ${accentColor}33` }}>
                                                     01
                                                 </span>
-                                                <h3 style={{ fontSize: '16px', fontWeight: 900, textTransform: 'uppercase', color: textColor, margin: 0, letterSpacing: '0.08em' }}>
+                                                <h3 style={{ fontSize: '15px', fontWeight: 900, textTransform: 'uppercase', color: textColor, margin: 0, letterSpacing: '0.1em' }}>
                                                     The Challenge & Objectives
                                                 </h3>
                                             </div>
-                                            <div style={{ fontSize: '16px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.85)' : '#374151', whiteSpace: 'pre-wrap', fontWeight: 400 }}>
+                                            <div style={{ fontSize: '16px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.88)' : '#374151', whiteSpace: 'pre-wrap', fontWeight: 400 }}>
                                                 {selectedProject.challenge}
                                             </div>
                                         </div>
@@ -2503,20 +2806,21 @@ export default function PortfolioShow({ profile, representative, business, team_
                                     {/* 02 / The Strategic Process */}
                                     {selectedProject.process && (
                                         <div style={{
-                                            padding: '32px clamp(20px, 4vw, 36px)',
-                                            background: isDark ? 'rgba(255,255,255,0.025)' : '#f8fafc',
-                                            borderRadius: '24px',
-                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+                                            padding: '36px clamp(22px, 4vw, 40px)',
+                                            background: isDark ? 'linear-gradient(180deg, rgba(20, 23, 33, 0.85) 0%, rgba(13, 16, 23, 0.9) 100%)' : '#f8fafc',
+                                            borderRadius: '26px',
+                                            border: `1px solid ${isDark ? 'rgba(201, 162, 39, 0.16)' : 'rgba(0,0,0,0.06)'}`,
+                                            boxShadow: isDark ? '0 12px 36px rgba(0,0,0,0.4)' : 'none',
                                         }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                                                <span style={{ fontSize: '11px', fontWeight: 900, color: accentColor, background: `${accentColor}22`, padding: '3px 10px', borderRadius: '6px', letterSpacing: '0.1em' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
+                                                <span className="font-display" style={{ fontSize: '15px', fontWeight: 800, fontStyle: 'italic', color: accentColor, background: `${accentColor}18`, padding: '4px 12px', borderRadius: '8px', border: `1px solid ${accentColor}33` }}>
                                                     02
                                                 </span>
-                                                <h3 style={{ fontSize: '16px', fontWeight: 900, textTransform: 'uppercase', color: textColor, margin: 0, letterSpacing: '0.08em' }}>
+                                                <h3 style={{ fontSize: '15px', fontWeight: 900, textTransform: 'uppercase', color: textColor, margin: 0, letterSpacing: '0.1em' }}>
                                                     Strategy & Execution Process
                                                 </h3>
                                             </div>
-                                            <div style={{ fontSize: '16px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.85)' : '#374151', whiteSpace: 'pre-wrap', fontWeight: 400 }}>
+                                            <div style={{ fontSize: '16px', lineHeight: 1.8, color: isDark ? 'rgba(255,255,255,0.88)' : '#374151', whiteSpace: 'pre-wrap', fontWeight: 400 }}>
                                                 {selectedProject.process}
                                             </div>
                                         </div>
@@ -2525,17 +2829,17 @@ export default function PortfolioShow({ profile, representative, business, team_
                                     {/* 03 / Measurable Outcome & Result (Glowing Emerald Callout) */}
                                     {selectedProject.result && (
                                         <div style={{
-                                            padding: '36px clamp(24px, 4vw, 42px)',
-                                            background: isDark ? 'radial-gradient(ellipse at 0% 0%, rgba(16,185,129,0.15) 0%, rgba(255,255,255,0.02) 100%)' : '#ecfdf5',
-                                            borderRadius: '24px',
-                                            border: `1px solid ${isDark ? 'rgba(16,185,129,0.3)' : '#d1fae5'}`,
-                                            boxShadow: isDark ? '0 12px 36px rgba(16,185,129,0.1)' : 'none',
+                                            padding: '38px clamp(24px, 4vw, 44px)',
+                                            background: isDark ? 'radial-gradient(ellipse at 0% 0%, rgba(16,185,129,0.18) 0%, rgba(10,20,16,0.92) 100%)' : '#ecfdf5',
+                                            borderRadius: '26px',
+                                            border: `1px solid ${isDark ? 'rgba(16,185,129,0.35)' : '#d1fae5'}`,
+                                            boxShadow: isDark ? '0 16px 45px rgba(16,185,129,0.12)' : 'none',
                                         }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                                                <span style={{ fontSize: '11px', fontWeight: 900, color: '#10b981', background: 'rgba(16,185,129,0.2)', padding: '3px 10px', borderRadius: '6px', letterSpacing: '0.1em' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
+                                                <span className="font-display" style={{ fontSize: '15px', fontWeight: 800, fontStyle: 'italic', color: '#10b981', background: 'rgba(16,185,129,0.2)', padding: '4px 12px', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.35)' }}>
                                                     03
                                                 </span>
-                                                <h3 style={{ fontSize: '16px', fontWeight: 900, textTransform: 'uppercase', color: isDark ? '#34d399' : '#065f46', margin: 0, letterSpacing: '0.08em' }}>
+                                                <h3 style={{ fontSize: '15px', fontWeight: 900, textTransform: 'uppercase', color: isDark ? '#34d399' : '#065f46', margin: 0, letterSpacing: '0.1em' }}>
                                                     The Measurable Result & Impact
                                                 </h3>
                                             </div>
@@ -2557,21 +2861,21 @@ export default function PortfolioShow({ profile, representative, business, team_
                                 {selectedProject.testimonial_quote && (
                                     <div style={{
                                         margin: '56px 0',
-                                        padding: 'clamp(28px, 4vw, 40px)',
-                                        background: isDark ? 'radial-gradient(ellipse at 0% 0%, rgba(124,58,237,0.16), rgba(255,255,255,0.02))' : '#f8fafc',
-                                        borderRadius: '26px',
-                                        border: `1px solid ${isDark ? 'rgba(124,58,237,0.3)' : '#e2e8f0'}`,
+                                        padding: 'clamp(32px, 4.5vw, 44px)',
+                                        background: isDark ? 'linear-gradient(135deg, rgba(201,162,39,0.08) 0%, rgba(15,18,26,0.9) 100%)' : '#f8fafc',
+                                        borderRadius: '28px',
+                                        border: `1px solid ${isDark ? 'rgba(201,162,39,0.28)' : '#e2e8f0'}`,
                                         position: 'relative',
-                                        boxShadow: isDark ? '0 16px 40px rgba(0,0,0,0.35)' : '0 6px 24px rgba(0,0,0,0.04)'
+                                        boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.45)' : '0 6px 24px rgba(0,0,0,0.04)'
                                     }}>
-                                        <div style={{ display: 'flex', gap: '20px' }}>
-                                            <Quote style={{ width: '40px', height: '40px', color: accentColor, flexShrink: 0, opacity: 0.85 }} />
+                                        <div style={{ display: 'flex', gap: '22px' }}>
+                                            <Quote style={{ width: '44px', height: '44px', color: accentColor, flexShrink: 0, opacity: 0.9 }} />
                                             <div>
-                                                <blockquote style={{ margin: 0, fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)', fontStyle: 'italic', fontWeight: 500, lineHeight: 1.7, color: isDark ? 'rgba(255,255,255,0.95)' : '#1e293b' }}>
+                                                <blockquote className="font-display" style={{ margin: 0, fontSize: 'clamp(1.15rem, 2.8vw, 1.45rem)', fontStyle: 'italic', fontWeight: 600, lineHeight: 1.6, color: isDark ? '#FFFFFF' : '#1e293b' }}>
                                                     "{selectedProject.testimonial_quote}"
                                                 </blockquote>
                                                 {selectedProject.testimonial_author && (
-                                                    <div style={{ marginTop: '16px', fontSize: '13px', fontWeight: 800, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                                                    <div style={{ marginTop: '18px', fontSize: '13px', fontWeight: 800, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.12em' }}>
                                                         — {selectedProject.testimonial_author}
                                                     </div>
                                                 )}
@@ -2599,7 +2903,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                     style={{
                                                         borderRadius: '20px',
                                                         overflow: 'hidden',
-                                                        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)',
+                                                        border: isDark ? '1px solid rgba(201,162,39,0.2)' : '1px solid rgba(0,0,0,0.08)',
                                                         aspectRatio: '16/10',
                                                         cursor: 'zoom-in',
                                                         position: 'relative',
@@ -2627,7 +2931,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             style={{
-                                                background: isDark ? `linear-gradient(135deg, ${accentColor}, #db2777)` : '#111',
+                                                background: isDark ? 'linear-gradient(135deg, #D4AF37 0%, #C9A227 50%, #9B6E16 100%)' : '#111',
                                                 color: 'white',
                                                 textDecoration: 'none',
                                                 padding: '16px 36px',
@@ -2637,7 +2941,7 @@ export default function PortfolioShow({ profile, representative, business, team_
                                                 display: 'inline-flex',
                                                 alignItems: 'center',
                                                 gap: '10px',
-                                                boxShadow: `0 10px 30px ${accentColor}55`,
+                                                boxShadow: `0 10px 30px ${accentColor}44`,
                                                 transition: 'transform 0.2s',
                                             }}
                                             onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
@@ -2651,21 +2955,28 @@ export default function PortfolioShow({ profile, representative, business, team_
                                     <a
                                         href={business?.calendly_url || `/p/${profile.username}?tab=store` || `mailto:${actualRepresentative.email || profile.email}?subject=${encodeURIComponent(`Project Inquiry: ${selectedProject.title}`)}`}
                                         style={{
-                                            background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6',
+                                            background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6',
                                             color: textColor,
                                             textDecoration: 'none',
-                                            padding: '16px 32px',
+                                            padding: '16px 34px',
                                             borderRadius: '99px',
                                             fontWeight: 800,
                                             fontSize: '15px',
                                             display: 'inline-flex',
                                             alignItems: 'center',
                                             gap: '10px',
-                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)'}`,
-                                            transition: 'transform 0.2s',
+                                            border: `1px solid ${isDark ? 'rgba(201,162,39,0.3)' : 'rgba(0,0,0,0.12)'}`,
+                                            backdropFilter: 'blur(10px)',
+                                            transition: 'transform 0.2s, border-color 0.2s',
                                         }}
-                                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                        onMouseEnter={(e) => {
+                                            e.currentTarget.style.transform = 'translateY(-2px)';
+                                            e.currentTarget.style.borderColor = accentColor;
+                                        }}
+                                        onMouseLeave={(e) => {
+                                            e.currentTarget.style.transform = 'translateY(0)';
+                                            e.currentTarget.style.borderColor = isDark ? 'rgba(201,162,39,0.3)' : 'rgba(0,0,0,0.12)';
+                                        }}
                                     >
                                         <Sparkles style={{ width: '16px', height: '16px', color: '#f59e0b' }} /> Inquire About This Work →
                                     </a>

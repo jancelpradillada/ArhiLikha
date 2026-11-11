@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { PageProps } from '@/types';
@@ -163,6 +163,18 @@ export default function Network({
 
     const initials = (name: string) => name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
+    const scrollToContacts = (tab: 'all' | 'followers' | 'following' | 'mutual') => {
+        setActiveTab(tab);
+        if (typeof window !== 'undefined') {
+            setTimeout(() => {
+                const target = document.getElementById('network-contacts-section');
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }, 60);
+        }
+    };
+
     return (
         <DashboardLayout title="My Network">
             <Head title="My Network — ArhiLikha" />
@@ -217,10 +229,10 @@ export default function Network({
                 </div>
 
                 {/* ── 4-METRIC KPI TELEMETRY STRIP (INTERACTIVE FILTER TABS) ── */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Card 1: All Contacts */}
                     <div
-                        onClick={() => setActiveTab('all')}
+                        onClick={() => scrollToContacts('all')}
                         className={`rounded-2xl p-5 border cursor-pointer transition-all duration-200 relative overflow-hidden group ${
                             activeTab === 'all'
                                 ? 't-bg-elevated border-[#D4AF5A] shadow-[0_0_25px_rgba(212,175,90,0.2)] ring-1 ring-[var(--color-gold)]/50'
@@ -234,8 +246,9 @@ export default function Network({
                             </div>
                         </div>
                         <div className="text-3xl font-black t-text-primary tracking-tight mb-1">{allContacts.length}</div>
-                        <div className="text-xs t-text-secondary flex items-center gap-1">
+                        <div className="text-xs t-text-secondary flex items-center justify-between">
                             <span>All connected individuals</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#D4AF5A] opacity-70 group-hover:translate-x-1 group-hover:opacity-100 transition-all" />
                         </div>
                         {activeTab === 'all' && (
                             <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D]" />
@@ -244,7 +257,7 @@ export default function Network({
 
                     {/* Card 2: Inbound Followers */}
                     <div
-                        onClick={() => setActiveTab('followers')}
+                        onClick={() => scrollToContacts('followers')}
                         className={`rounded-2xl p-5 border cursor-pointer transition-all duration-200 relative overflow-hidden group ${
                             activeTab === 'followers'
                                 ? 't-bg-elevated border-[#D4AF5A] shadow-[0_0_25px_rgba(212,175,90,0.2)] ring-1 ring-[var(--color-gold)]/50'
@@ -258,8 +271,9 @@ export default function Network({
                             </div>
                         </div>
                         <div className="text-3xl font-black t-text-primary tracking-tight mb-1">{localFollowers.length}</div>
-                        <div className="text-xs t-text-secondary flex items-center gap-1">
+                        <div className="text-xs t-text-secondary flex items-center justify-between">
                             <span>Scanned & saved your card</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#C4B5FD] opacity-70 group-hover:translate-x-1 group-hover:opacity-100 transition-all" />
                         </div>
                         {activeTab === 'followers' && (
                             <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D]" />
@@ -268,7 +282,7 @@ export default function Network({
 
                     {/* Card 3: Outbound Following */}
                     <div
-                        onClick={() => setActiveTab('following')}
+                        onClick={() => scrollToContacts('following')}
                         className={`rounded-2xl p-5 border cursor-pointer transition-all duration-200 relative overflow-hidden group ${
                             activeTab === 'following'
                                 ? 't-bg-elevated border-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.25)] ring-1 ring-emerald-500/50'
@@ -282,8 +296,9 @@ export default function Network({
                             </div>
                         </div>
                         <div className="text-3xl font-black t-text-primary tracking-tight mb-1">{localFollowing.length}</div>
-                        <div className="text-xs text-emerald-300/80 flex items-center gap-1">
+                        <div className="text-xs text-emerald-300/80 flex items-center justify-between">
                             <span>Cards you personally collected</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-emerald-400 opacity-70 group-hover:translate-x-1 group-hover:opacity-100 transition-all" />
                         </div>
                         {activeTab === 'following' && (
                             <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
@@ -292,7 +307,7 @@ export default function Network({
 
                     {/* Card 4: Mutual Connections */}
                     <div
-                        onClick={() => setActiveTab('mutual')}
+                        onClick={() => scrollToContacts('mutual')}
                         className={`rounded-2xl p-5 border cursor-pointer transition-all duration-200 relative overflow-hidden group ${
                             activeTab === 'mutual'
                                 ? 't-bg-elevated border-[#D4AF5A] shadow-[0_0_25px_rgba(212,175,90,0.2)] ring-1 ring-[var(--color-gold)]/50'
@@ -306,8 +321,9 @@ export default function Network({
                             </div>
                         </div>
                         <div className="text-3xl font-black t-text-primary tracking-tight mb-1">{mutualContacts.length}</div>
-                        <div className="text-xs t-text-gold-label/80 flex items-center gap-1">
+                        <div className="text-xs t-text-gold-label/80 flex items-center justify-between">
                             <span>Connected in both directions</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#D4AF5A] opacity-70 group-hover:translate-x-1 group-hover:opacity-100 transition-all" />
                         </div>
                         {activeTab === 'mutual' && (
                             <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D]" />
@@ -316,7 +332,7 @@ export default function Network({
                 </div>
 
                 {/* ── TOOLBAR: TABS & SEARCH ─────────────────────────────────── */}
-                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 t-bg-surface p-3 rounded-2xl border t-border">
+                <div id="network-contacts-section" className="scroll-mt-24 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 t-bg-surface p-3 rounded-2xl border t-border">
                     {/* Tab Buttons */}
                     <div className="flex flex-wrap items-center gap-1.5">
                         <button

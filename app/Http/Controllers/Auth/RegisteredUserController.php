@@ -21,13 +21,19 @@ class RegisteredUserController extends Controller
     /**
      * Display the registration view.
      */
-    public function create(): Response|RedirectResponse
+    public function create(Request $request): Response|RedirectResponse
     {
         if (Setting::get('allow_registration', 'true') === 'false') {
             return redirect()->route('login')->with('info', 'Public registration is currently closed. Please contact an administrator for an invitation.');
         }
 
-        return Inertia::render('Auth/Register');
+        if ($activateToken = $request->query('activate')) {
+            session(['pending_activation_code' => $activateToken]);
+        }
+
+        return Inertia::render('Auth/Register', [
+            'activate' => $activateToken,
+        ]);
     }
 
     /**
@@ -59,8 +65,25 @@ class RegisteredUserController extends Controller
             $counter++;
         }
 
+        $pendingToken = $request->query('activate') ?? $request->input('activate') ?? session('pending_activation_code');
+        $cardAccountType = null;
+        if ($pendingToken) {
+            $pendingCard = \App\Models\NfcCard::where('activation_token', $pendingToken)
+                ->orWhere('activation_token_hash', hash('sha256', $pendingToken))
+                ->orWhere('activation_code', $pendingToken)
+                ->first();
+            if ($pendingCard && $pendingCard->account_type) {
+                $cardAccountType = $pendingCard->account_type;
+            }
+        }
+
         $defaultAccountType = Setting::get('default_account_type', 'personal');
-        $accountType = in_array($defaultAccountType, ['personal', 'business']) ? $defaultAccountType : 'personal';
+        $accountType = $cardAccountType ?? (in_array($defaultAccountType, ['personal', 'business']) ? $defaultAccountType : 'personal');
+
+        $profileData = [];
+        if ($cardAccountType) {
+            $profileData['account_type_chosen'] = true;
+        }
 
         $user = User::create([
             'name'         => $request->name,
@@ -68,6 +91,7 @@ class RegisteredUserController extends Controller
             'password'     => Hash::make($request->password),
             'username'     => $username,
             'account_type' => $accountType,
+            'profile_data' => $profileData,
         ]);
 
 
@@ -76,8 +100,8 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        if ($pendingCode = session('pending_activation_code')) {
-            return redirect()->route('card.activate.show', ['code' => $pendingCode]);
+        if ($pendingCode = session('pending_activation_code') ?? $pendingToken) {
+            return redirect()->route('card.activate.show', ['token' => $pendingCode]);
         }
 
         // Auto-connect if registering via a card scan connection invite

@@ -401,57 +401,40 @@ export default function NfcDesigns({ designs = [] }: NfcDesignsProps) {
                                             <motion.div
                                                 animate={{ rotateY: isFlipped ? 180 : 0 }}
                                                 transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
-                                                className="relative w-full h-full rounded-2xl shadow-xl [transform-style:preserve-3d] cursor-pointer overflow-hidden border t-border"
+                                                className="relative w-full h-full rounded-2xl shadow-xl [transform-style:preserve-3d] cursor-pointer border t-border"
                                                 onClick={() => hasBackImage && toggleCardFlip(design.id)}
                                             >
                                                 {/* FRONT FACE */}
-                                                <div className="absolute inset-0 w-full h-full bg-[#0a0d24] [backface-visibility:hidden] flex flex-col justify-between p-4">
+                                                <div className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden [backface-visibility:hidden] [-webkit-backface-visibility:hidden] bg-[#0a0d24]">
                                                     <img 
                                                         src={design.image_path} 
                                                         alt={design.name} 
-                                                        className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                                                        className="w-full h-full object-cover pointer-events-none"
                                                     />
-                                                    <div className="absolute inset-0 bg-gradient-to-tr from-black/40 via-transparent to-white/10 pointer-events-none" />
-
-                                                    {/* Top Symbols */}
-                                                    <div className="relative z-10 flex items-center justify-between">
-                                                        <div className="w-8 h-5 rounded bg-gradient-to-br from-amber-200 to-amber-500 border border-amber-300/40 shadow-sm" />
-                                                        <Wifi className="w-4 h-4 rotate-90 text-white/80 drop-shadow" />
-                                                    </div>
-
-                                                    {/* Bottom Foil Label */}
-                                                    <div className="relative z-10">
-                                                        <div className="text-[9px] uppercase tracking-widest text-white/70 font-mono">ArhiLikha NFC</div>
-                                                        <div className="text-xs font-black text-white font-mono uppercase tracking-wider truncate drop-shadow">
-                                                            {design.name}
-                                                        </div>
-                                                    </div>
                                                 </div>
 
                                                 {/* BACK FACE */}
-                                                <div className="absolute inset-0 w-full h-full bg-[#0a0d24] [transform:rotateY(180deg)] [backface-visibility:hidden] flex flex-col justify-between p-4">
+                                                <div className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden [transform:rotateY(180deg)] [backface-visibility:hidden] [-webkit-backface-visibility:hidden] bg-[#0a0d24]">
                                                     {hasBackImage ? (
                                                         <img 
                                                             src={design.back_image_path!} 
                                                             alt={`${design.name} Back`} 
-                                                            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                                                            className="w-full h-full object-cover pointer-events-none"
                                                         />
                                                     ) : (
-                                                        <div className="absolute inset-0 bg-gradient-to-br from-black via-zinc-900 to-black" />
-                                                    )}
-
-                                                    <div className="absolute top-4 left-0 right-0 h-6 bg-black/80 border-y t-border" />
-
-                                                    <div className="relative z-10 mt-10 flex items-center justify-between">
-                                                        <div className="p-1 rounded bg-white">
-                                                            <QrCode className="w-5 h-5 text-black" />
+                                                        <div className="w-full h-full bg-gradient-to-br from-black via-zinc-900 to-black flex flex-col justify-between p-4">
+                                                            <div className="absolute top-4 left-0 right-0 h-6 bg-black/80 border-y t-border" />
+                                                            <div className="relative z-10 mt-10 flex items-center justify-between">
+                                                                <div className="p-1 rounded bg-white">
+                                                                    <QrCode className="w-5 h-5 text-black" />
+                                                                </div>
+                                                                <span className="text-[9px] font-mono text-white/70">NTAG216</span>
+                                                            </div>
+                                                            <div className="relative z-10 text-[8px] font-mono text-white/60">
+                                                                Smart Business Profile Sync
+                                                            </div>
                                                         </div>
-                                                        <span className="text-[9px] font-mono text-white/70">NTAG216</span>
-                                                    </div>
-
-                                                    <div className="relative z-10 text-[8px] font-mono text-white/60">
-                                                        Smart Business Profile Sync
-                                                    </div>
+                                                    )}
                                                 </div>
                                             </motion.div>
                                         </div>

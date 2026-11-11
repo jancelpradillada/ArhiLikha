@@ -27,21 +27,23 @@ class PublicStoreController extends Controller
             abort(404, 'Store not found or unavailable.');
         }
 
+        $productConstraint = function ($q) {
+            $q->where(function ($sq) {
+                $sq->whereNull('attributes->is_hidden_by_admin')
+                   ->orWhere('attributes->is_hidden_by_admin', false);
+            })
+            ->withCount('reviews')->withAvg('reviews', 'rating')->with('variantCombinations');
+        };
+
         if ($user->isSubAccount()) {
-            $parent = $user->parentAccount()->with(['products' => function ($q) {
-                $q->withCount('reviews')->withAvg('reviews', 'rating')->with('variantCombinations');
-            }])->first();
+            $parent = $user->parentAccount()->with(['products' => $productConstraint])->first();
             if ($parent) {
                 $user->setRelation('products', $parent->products);
             } else {
-                $user->load(['products' => function ($q) {
-                    $q->withCount('reviews')->withAvg('reviews', 'rating')->with('variantCombinations');
-                }]);
+                $user->load(['products' => $productConstraint]);
             }
         } else {
-            $user->load(['products' => function ($q) {
-                $q->withCount('reviews')->withAvg('reviews', 'rating')->with('variantCombinations');
-            }]);
+            $user->load(['products' => $productConstraint]);
         }
 
         return Inertia::render('Store/Show', [

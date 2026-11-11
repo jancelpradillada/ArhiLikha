@@ -16,11 +16,16 @@ class AuthenticatedSessionController extends Controller
     /**
      * Display the login view.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
+        if ($activateToken = $request->query('activate')) {
+            session(['pending_activation_code' => $activateToken]);
+        }
+
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
+            'activate' => $activateToken,
         ]);
     }
 
@@ -33,8 +38,9 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        if ($pendingCode = session('pending_activation_code')) {
-            return redirect()->route('card.activate.show', ['code' => $pendingCode]);
+        $pendingCode = session('pending_activation_code') ?? $request->query('activate') ?? $request->input('activate');
+        if ($pendingCode) {
+            return redirect()->route('card.activate.show', ['token' => $pendingCode]);
         }
 
         $user = Auth::user();

@@ -1,17 +1,37 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import EmptyState from '@/Components/EmptyState';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { router } from '@inertiajs/react';
-import { ShoppingCart, User, Printer, Search } from 'lucide-react';
+import { ShoppingCart, User, Printer, Search, X, CheckCircle2, Clock, Ban, ExternalLink, ArrowRight, FileText } from 'lucide-react';
+import { useTheme } from '@/Contexts/ThemeContext';
 
 export default function Orders({ orders }: any) {
+    const { resolvedTheme } = useTheme();
+    const isDark = resolvedTheme === 'dark';
+
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
     const [editableItems, setEditableItems] = useState<any[]>([]);
     const [taxAmount, setTaxAmount] = useState<number>(0);
     const [discountAmount, setDiscountAmount] = useState<number>(0);
     const [statusFilter, setStatusFilter] = useState<'pending_ongoing' | 'all' | 'completed' | 'cancelled'>('pending_ongoing');
     const [search, setSearch] = useState('');
+
+    const filterContainerRef = useRef<HTMLDivElement>(null);
+    const filterRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+    const scrollFilterToCenter = (filterKey: string) => {
+        const pillEl = filterRefs.current[filterKey];
+        const container = filterContainerRef.current;
+        if (pillEl && container) {
+            const scrollLeft = pillEl.offsetLeft - (container.clientWidth / 2) + (pillEl.clientWidth / 2);
+            container.scrollTo({ left: Math.max(0, scrollLeft), behavior: 'smooth' });
+        }
+    };
+
+    useEffect(() => {
+        scrollFilterToCenter(statusFilter);
+    }, [statusFilter]);
 
     const filteredOrders = (orders || []).filter((order: any) => {
         const query = search.toLowerCase().trim();
@@ -83,30 +103,100 @@ export default function Orders({ orders }: any) {
         }
     };
 
+    const getStatusStyle = (status: string) => {
+        switch (status) {
+            case 'paid':
+            case 'confirmed':
+            case 'completed':
+                return {
+                    bg: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(5, 150, 105, 0.08)',
+                    color: isDark ? '#34d399' : '#059669',
+                    border: `1px solid ${isDark ? 'rgba(16, 185, 129, 0.3)' : 'rgba(5, 150, 105, 0.25)'}`,
+                };
+            case 'pending':
+            case 'processing':
+            case 'shipped':
+                return {
+                    bg: isDark ? 'rgba(212, 175, 90, 0.12)' : 'rgba(201, 162, 39, 0.1)',
+                    color: isDark ? '#D4AF5A' : '#9E781E',
+                    border: `1px solid ${isDark ? 'rgba(212, 175, 90, 0.3)' : 'rgba(201, 162, 39, 0.25)'}`,
+                };
+            case 'cancelled':
+                return {
+                    bg: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(220, 38, 38, 0.08)',
+                    color: isDark ? '#f87171' : '#dc2626',
+                    border: `1px solid ${isDark ? 'rgba(239, 68, 68, 0.3)' : 'rgba(220, 38, 38, 0.25)'}`,
+                };
+            default:
+                return {
+                    bg: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
+                    color: isDark ? '#B5B1A8' : '#5F5D57',
+                    border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'}`,
+                };
+        }
+    };
+
     return (
         <DashboardLayout title="Store Orders">
             <Head title="Store Orders — ArhiLikha" />
             <style>{`
-                @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap');
+                @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap');
                 * { font-family: 'Outfit', sans-serif; box-sizing: border-box; }
-                .status-badge { padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
-                .status-pending { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
-                .status-paid { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
-                .status-completed { background: rgba(139,92,246,0.15); color: #a78bfa; border: 1px solid rgba(139,92,246,0.3); }
-                .status-cancelled { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+                .status-badge {
+                    padding: 4px 10px;
+                    border-radius: 99px;
+                    font-size: 11px;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: 0.06em;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                }
 
                 .orders-layout-container {
                     display: flex;
                     gap: 24px;
-                    max-width: 1000px;
+                    max-width: 1040px;
                     margin: 0 auto;
+                    align-items: flex-start;
                 }
                 .orders-details-panel {
-                    width: 400px;
+                    width: 420px;
                     flex-shrink: 0;
                 }
 
-                @media (max-width: 900px) {
+                .status-pill {
+                    padding: 8px 16px;
+                    border-radius: 99px;
+                    font-size: 13px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                    white-space: nowrap;
+                    font-family: inherit;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .status-pill.active {
+                    background: linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%);
+                    color: #0D0D0F;
+                    border: 1px solid #D4AF5A;
+                    box-shadow: 0 2px 10px rgba(212, 175, 90, 0.25);
+                    font-weight: 800;
+                }
+                .status-pill:not(.active) {
+                    background: ${isDark ? '#151518' : '#FFFFFF'};
+                    border: 1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'};
+                    color: ${isDark ? '#B5B1A8' : '#5F5D57'};
+                }
+                .status-pill:not(.active):hover {
+                    background: ${isDark ? '#1B1B1F' : '#F5F3EE'};
+                    color: ${isDark ? '#F8F7F2' : '#17171A'};
+                }
+
+                @media (max-width: 960px) {
                     .orders-layout-container {
                         flex-direction: column !important;
                     }
@@ -129,213 +219,397 @@ export default function Orders({ orders }: any) {
                         position: relative !important;
                         top: 0 !important;
                         width: 100%;
-                        max-width: 420px;
-                        max-height: 90vh;
+                        max-width: 480px;
+                        max-height: 90dvh;
                         overflow-y: auto;
-                        background: #0f111a !important; /* Dark solid bg similar to image */
-                        border: 1px solid rgba(255,255,255,0.1) !important;
-                        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+                        background: ${isDark ? '#151518' : '#FFFFFF'} !important;
+                        border: 1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'} !important;
+                        border-radius: 24px !important;
+                        box-shadow: ${isDark ? '0 25px 60px rgba(0, 0, 0, 0.6)' : '0 25px 60px rgba(0, 0, 0, 0.15)'} !important;
                     }
                 }
             `}</style>
 
             <div className="orders-layout-container">
-                <div style={{ flex: 1 }}>
-                    <div style={{ marginBottom: '20px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
-                            <div>
-                                <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0' }}>Store Orders</h2>
-                                <p style={{ color: 'rgba(255,255,255,0.5)', margin: 0, fontSize: '14px' }}>Manage customer purchases, update fulfillment, and issue invoices.</p>
-                            </div>
-                            <div style={{ position: 'relative', width: '280px' }}>
-                                <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', width: '15px', height: '15px', color: 'rgba(255,255,255,0.4)' }} />
-                                <input
-                                    type="text"
-                                    placeholder="Search customer, order #..."
-                                    value={search}
-                                    onChange={e => setSearch(e.target.value)}
-                                    style={{
-                                        width: '100%',
-                                        padding: '8px 12px 8px 34px',
-                                        background: 'rgba(255,255,255,0.04)',
-                                        border: '1px solid rgba(255,255,255,0.1)',
-                                        borderRadius: '10px',
-                                        color: 'white',
-                                        fontSize: '13px',
-                                        outline: 'none',
-                                    }}
-                                />
-                            </div>
+                <div style={{ flex: 1, minWidth: 0, width: '100%' }}>
+                    {/* Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                        <div>
+                            <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 4px 0', color: isDark ? '#F8F7F2' : '#17171A' }}>
+                                Store Orders
+                            </h2>
+                            <p style={{ color: isDark ? '#B5B1A8' : '#5F5D57', margin: 0, fontSize: '14px', lineHeight: 1.5 }}>
+                                Manage customer purchases, update fulfillment, and issue invoices.
+                            </p>
                         </div>
-                        
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            <button
-                                onClick={() => setStatusFilter('pending_ongoing')}
+                        <div className="relative w-full sm:w-72">
+                            <Search
                                 style={{
-                                    padding: '6px 14px',
-                                    borderRadius: '99px',
-                                    fontSize: '12px',
-                                    fontWeight: 700,
-                                    border: statusFilter === 'pending_ongoing' ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.1)',
-                                    background: statusFilter === 'pending_ongoing' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)',
-                                    color: statusFilter === 'pending_ongoing' ? '#fcd34d' : 'rgba(255,255,255,0.6)',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
+                                    position: 'absolute',
+                                    left: '14px',
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    width: '15px',
+                                    height: '15px',
+                                    color: search ? (isDark ? '#D4AF5A' : '#C9A227') : (isDark ? '#7E7A72' : '#9E9A92'),
+                                    transition: 'color 0.2s',
+                                    pointerEvents: 'none',
                                 }}
-                            >
-                                Pending / Ongoing ({countPendingOngoing})
-                            </button>
-                            <button
-                                onClick={() => setStatusFilter('all')}
+                            />
+                            <input
+                                type="text"
+                                placeholder="Search customer, order #..."
+                                value={search}
+                                onChange={e => setSearch(e.target.value)}
                                 style={{
-                                    padding: '6px 14px',
-                                    borderRadius: '99px',
-                                    fontSize: '12px',
-                                    fontWeight: 700,
-                                    border: statusFilter === 'all' ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.1)',
-                                    background: statusFilter === 'all' ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.03)',
-                                    color: statusFilter === 'all' ? '#93c5fd' : 'rgba(255,255,255,0.6)',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
+                                    width: '100%',
+                                    padding: '10px 38px 10px 38px',
+                                    background: isDark ? '#151518' : '#FFFFFF',
+                                    border: search
+                                        ? `1px solid ${isDark ? '#D4AF5A' : '#C9A227'}`
+                                        : `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
+                                    borderRadius: '12px',
+                                    color: isDark ? '#F8F7F2' : '#17171A',
+                                    fontSize: '13px',
+                                    outline: 'none',
+                                    boxShadow: search
+                                        ? (isDark ? '0 0 0 3px rgba(212,175,90,0.15)' : '0 0 0 3px rgba(201,162,39,0.15)')
+                                        : 'none',
+                                    transition: 'border-color 0.2s, box-shadow 0.2s',
                                 }}
-                            >
-                                All ({orders.length})
-                            </button>
-                            <button
-                                onClick={() => setStatusFilter('completed')}
-                                style={{
-                                    padding: '6px 14px',
-                                    borderRadius: '99px',
-                                    fontSize: '12px',
-                                    fontWeight: 700,
-                                    border: statusFilter === 'completed' ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
-                                    background: statusFilter === 'completed' ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.03)',
-                                    color: statusFilter === 'completed' ? '#34d399' : 'rgba(255,255,255,0.6)',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                }}
-                            >
-                                Completed ({countCompleted})
-                            </button>
-                            <button
-                                onClick={() => setStatusFilter('cancelled')}
-                                style={{
-                                    padding: '6px 14px',
-                                    borderRadius: '99px',
-                                    fontSize: '12px',
-                                    fontWeight: 700,
-                                    border: statusFilter === 'cancelled' ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.1)',
-                                    background: statusFilter === 'cancelled' ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.03)',
-                                    color: statusFilter === 'cancelled' ? '#f87171' : 'rgba(255,255,255,0.6)',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                }}
-                            >
-                                Cancelled ({countCancelled})
-                            </button>
+                            />
+                            {search && (
+                                <button
+                                    onClick={() => setSearch('')}
+                                    style={{
+                                        position: 'absolute',
+                                        right: '12px',
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
+                                        background: isDark ? 'rgba(255,255,255,0.1)' : '#ECE9E0',
+                                        border: 'none',
+                                        color: isDark ? '#B5B1A8' : '#5F5D57',
+                                        width: '20px',
+                                        height: '20px',
+                                        borderRadius: '50%',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                    aria-label="Clear search"
+                                >
+                                    <X style={{ width: '12px', height: '12px' }} />
+                                </button>
+                            )}
                         </div>
                     </div>
 
+                    {/* Filter Pills */}
+                    <div 
+                        ref={filterContainerRef}
+                        className="flex gap-2 pb-2 mb-6 overflow-x-auto scrollbar-none scroll-smooth no-scrollbar"
+                        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+                    >
+                        <button
+                            ref={el => { filterRefs.current['pending_ongoing'] = el; }}
+                            className={`status-pill flex-shrink-0 ${statusFilter === 'pending_ongoing' ? 'active' : ''}`}
+                            onClick={() => {
+                                setStatusFilter('pending_ongoing');
+                                scrollFilterToCenter('pending_ongoing');
+                            }}
+                        >
+                            Pending / Ongoing ({countPendingOngoing})
+                        </button>
+                        <button
+                            ref={el => { filterRefs.current['all'] = el; }}
+                            className={`status-pill flex-shrink-0 ${statusFilter === 'all' ? 'active' : ''}`}
+                            onClick={() => {
+                                setStatusFilter('all');
+                                scrollFilterToCenter('all');
+                            }}
+                        >
+                            All ({orders.length})
+                        </button>
+                        <button
+                            ref={el => { filterRefs.current['completed'] = el; }}
+                            className={`status-pill flex-shrink-0 ${statusFilter === 'completed' ? 'active' : ''}`}
+                            onClick={() => {
+                                setStatusFilter('completed');
+                                scrollFilterToCenter('completed');
+                            }}
+                        >
+                            Completed ({countCompleted})
+                        </button>
+                        <button
+                            ref={el => { filterRefs.current['cancelled'] = el; }}
+                            className={`status-pill flex-shrink-0 ${statusFilter === 'cancelled' ? 'active' : ''}`}
+                            onClick={() => {
+                                setStatusFilter('cancelled');
+                                scrollFilterToCenter('cancelled');
+                            }}
+                        >
+                            Cancelled ({countCancelled})
+                        </button>
+                    </div>
+
+                    {/* Orders List / Empty States */}
                     {orders.length === 0 ? (
                         <EmptyState
-                            icon={<ShoppingCart className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
+                            icon={<ShoppingCart className="inline-block w-6 h-6" />}
                             title="No store orders yet"
                             description="When customers place orders or request quotes from your digital storefront, order details will appear here."
                         />
                     ) : filteredOrders.length === 0 ? (
-                        <div style={{ textAlign: 'center', padding: '48px 20px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '20px', color: 'rgba(255,255,255,0.5)' }}>
-                            No orders match your search or the selected status filter.
+                        <div
+                            style={{
+                                textAlign: 'center',
+                                padding: '48px 20px',
+                                background: isDark ? '#151518' : '#FFFFFF',
+                                border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
+                                borderRadius: '20px',
+                                color: isDark ? '#B5B1A8' : '#5F5D57',
+                            }}
+                        >
+                            <Search style={{ width: '36px', height: '36px', margin: '0 auto 12px', opacity: 0.35 }} />
+                            <div style={{ fontWeight: 700, fontSize: '15px', color: isDark ? '#F8F7F2' : '#17171A', marginBottom: '4px' }}>
+                                No matching orders
+                            </div>
+                            <div style={{ fontSize: '13px' }}>
+                                Try adjusting your search keyword or selected status filter.
+                            </div>
                         </div>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            {filteredOrders.map((order: any) => (
-                                <div key={order.id} 
-                                    onClick={() => handleSelectOrder(order)}
-                                    style={{ background: selectedOrder?.id === order.id ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.02)', border: selectedOrder?.id === order.id ? '1px solid rgba(255,255,255,0.2)' : '1px solid rgba(255,255,255,0.07)', borderRadius: '16px', padding: '16px 20px', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                                    
-                                    <div>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                                            <span style={{ fontWeight: 800, fontSize: '15px' }}>#{String(order.id).padStart(5, '0')}</span>
-                                            <span className={`status-badge status-${order.payment_status}`}>{order.payment_status}</span>
-                                            <span className={`status-badge status-${order.order_status === 'completed' ? 'completed' : order.order_status === 'cancelled' ? 'cancelled' : 'pending'}`}>{order.order_status}</span>
-                                        </div>
-                                        <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)' }}>
-                                            {order.customer_name} • {new Date(order.created_at).toLocaleDateString()}
-                                            {order.seller && (
-                                                <span style={{ marginLeft: '8px', padding: '2px 6px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', fontSize: "11px", fontWeight: 600 }}>
-                                                    <User className="inline-block w-5 h-5 mr-1 align-text-bottom" /> {order.seller.name.split(' ')[0]}
+                            {filteredOrders.map((order: any) => {
+                                const isSelected = selectedOrder?.id === order.id;
+                                const paymentStyle = getStatusStyle(order.payment_status);
+                                const orderStatusStyle = getStatusStyle(order.order_status);
+
+                                return (
+                                    <div
+                                        key={order.id}
+                                        onClick={() => handleSelectOrder(order)}
+                                        style={{
+                                            background: isSelected
+                                                ? (isDark ? '#1C1C22' : '#F9F7F2')
+                                                : (isDark ? '#151518' : '#FFFFFF'),
+                                            border: isSelected
+                                                ? `1px solid ${isDark ? '#D4AF5A' : '#C9A227'}`
+                                                : `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
+                                            borderRadius: '16px',
+                                            padding: '18px 20px',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s ease',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            flexWrap: 'wrap',
+                                            gap: '12px',
+                                            boxShadow: isSelected
+                                                ? (isDark ? '0 4px 20px rgba(212,175,90,0.15)' : '0 4px 16px rgba(201,162,39,0.12)')
+                                                : (isDark ? '0 4px 16px rgba(0,0,0,0.2)' : '0 2px 10px rgba(0,0,0,0.03)'),
+                                        }}
+                                    >
+                                        <div>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                                                <span style={{ fontWeight: 800, fontSize: '15px', color: isDark ? '#F8F7F2' : '#17171A' }}>
+                                                    #{String(order.id).padStart(5, '0')}
                                                 </span>
-                                            )}
+                                                <span
+                                                    className="status-badge"
+                                                    style={{
+                                                        background: paymentStyle.bg,
+                                                        color: paymentStyle.color,
+                                                        border: paymentStyle.border,
+                                                    }}
+                                                >
+                                                    {order.payment_status}
+                                                </span>
+                                                <span
+                                                    className="status-badge"
+                                                    style={{
+                                                        background: orderStatusStyle.bg,
+                                                        color: orderStatusStyle.color,
+                                                        border: orderStatusStyle.border,
+                                                    }}
+                                                >
+                                                    {order.order_status}
+                                                </span>
+                                            </div>
+                                            <div style={{ fontSize: '13px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
+                                                <strong style={{ color: isDark ? '#F8F7F2' : '#17171A' }}>{order.customer_name}</strong> · {new Date(order.created_at).toLocaleDateString()}
+                                                {order.seller && (
+                                                    <span style={{ marginLeft: '8px', padding: '2px 8px', background: isDark ? '#2A2A2F' : '#EAE6DC', color: isDark ? '#F8F7F2' : '#17171A', borderRadius: '4px', fontSize: '11px', fontWeight: 600 }}>
+                                                        <User className="inline-block w-3.5 h-3.5 mr-1 align-text-bottom" /> {order.seller.name.split(' ')[0]}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div style={{ textAlign: 'right' }}>
+                                            <div
+                                                style={{
+                                                    fontWeight: 900,
+                                                    fontSize: '16px',
+                                                    color: Number(order.total) === 0 && order.items?.some((i: any) => i.is_price_variable)
+                                                        ? (isDark ? '#D4AF5A' : '#9E781E')
+                                                        : (isDark ? '#D4AF5A' : '#9E781E'),
+                                                    marginBottom: '4px',
+                                                }}
+                                            >
+                                                {Number(order.total) === 0 && order.items?.some((i: any) => i.is_price_variable)
+                                                    ? 'Quote Request'
+                                                    : `₱${Number(order.total).toLocaleString()}`}
+                                            </div>
+                                            <div style={{ fontSize: '11px', color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>
+                                                {order.payment_method}
+                                            </div>
                                         </div>
                                     </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <div style={{ fontWeight: 900, fontSize: '16px', color: Number(order.total) === 0 && order.items?.some((i:any) => i.is_price_variable) ? '#a78bfa' : '#34d399', marginBottom: '4px' }}>
-                                            {Number(order.total) === 0 && order.items?.some((i:any) => i.is_price_variable) ? 'Quote Request' : `₱${Number(order.total).toLocaleString()}`}
-                                        </div>
-                                        <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{order.payment_method}</div>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </div>
 
-                {/* ── DETAILS PANEL ──────────────────────────────────────────── */}
+                {/* ── DETAILS PANEL (Desktop Sticky + Mobile Modal) ──────────────────────────── */}
                 <div className={`orders-details-panel ${selectedOrder ? 'modal-active' : ''}`}>
                     {selectedOrder ? (
-                        <div style={{ position: 'sticky', top: '24px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '24px', padding: '24px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                                <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Order #{String(selectedOrder.id).padStart(5, '0')}</h3>
-                                <button onClick={() => handleSelectOrder(null)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: 'white', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer' }}>✕</button>
+                        <div
+                            style={{
+                                position: 'sticky',
+                                top: '24px',
+                                background: isDark ? '#151518' : '#FFFFFF',
+                                border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
+                                borderRadius: '24px',
+                                padding: '24px',
+                                boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.06)',
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                                <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: isDark ? '#F8F7F2' : '#17171A' }}>
+                                    Order #{String(selectedOrder.id).padStart(5, '0')}
+                                </h3>
+                                <button
+                                    onClick={() => handleSelectOrder(null)}
+                                    style={{
+                                        background: isDark ? '#1B1B1F' : '#F5F3EE',
+                                        border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                        color: isDark ? '#F8F7F2' : '#17171A',
+                                        borderRadius: '50%',
+                                        width: '32px',
+                                        height: '32px',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        transition: 'all 0.15s',
+                                    }}
+                                    aria-label="Close details"
+                                >
+                                    ✕
+                                </button>
                             </div>
 
                             {selectedOrder.seller && (
-                                <div style={{ marginBottom: '24px' }}>
-                                    <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px' }}>Referred By</div>
-                                    <div style={{ fontSize: '14px', fontWeight: 600 }}>{selectedOrder.seller.name}</div>
+                                <div style={{ marginBottom: '20px' }}>
+                                    <div style={{ fontSize: '11px', fontWeight: 700, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '6px' }}>
+                                        Referred By
+                                    </div>
+                                    <div style={{ fontSize: '14px', fontWeight: 600, color: isDark ? '#F8F7F2' : '#17171A' }}>
+                                        {selectedOrder.seller.name}
+                                    </div>
                                 </div>
                             )}
 
-                            <div style={{ marginBottom: '24px' }}>
-                                <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px' }}>Customer</div>
-                                <div style={{ fontSize: '14px', fontWeight: 600 }}>{selectedOrder.customer_name}</div>
-                                <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)' }}>{selectedOrder.customer_email}</div>
-                                {selectedOrder.customer_phone && <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)' }}>{selectedOrder.customer_phone}</div>}
+                            <div style={{ marginBottom: '20px' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 700, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '6px' }}>
+                                    Customer
+                                </div>
+                                <div style={{ fontSize: '14px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A' }}>
+                                    {selectedOrder.customer_name}
+                                </div>
+                                <div style={{ fontSize: '13px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
+                                    {selectedOrder.customer_email}
+                                </div>
+                                {selectedOrder.customer_phone && (
+                                    <div style={{ fontSize: '13px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
+                                        {selectedOrder.customer_phone}
+                                    </div>
+                                )}
                             </div>
 
                             {selectedOrder.shipping_address && (
-                                <div style={{ marginBottom: '24px' }}>
-                                    <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px' }}>Shipping Address</div>
-                                    <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 }}>{selectedOrder.shipping_address}</div>
+                                <div style={{ marginBottom: '20px' }}>
+                                    <div style={{ fontSize: '11px', fontWeight: 700, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '6px' }}>
+                                        Shipping Address
+                                    </div>
+                                    <div style={{ fontSize: '13px', color: isDark ? '#F8F7F2' : '#17171A', background: isDark ? '#1B1B1F' : '#F8F6F1', border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, borderRadius: '12px', padding: '12px', lineHeight: 1.5 }}>
+                                        {selectedOrder.shipping_address}
+                                    </div>
                                 </div>
                             )}
 
                             {/* Items Purchased */}
-                            <div style={{ marginBottom: '24px', borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '20px' }}>
-                                <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '12px' }}>Order Items</div>
+                            <div style={{ marginBottom: '20px', borderTop: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, paddingTop: '16px' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 700, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '12px' }}>
+                                    Order Items
+                                </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                     {editableItems?.map((item: any, index: number) => (
                                         <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', alignItems: 'center' }}>
-                                            <div>
-                                                <div style={{ fontWeight: 600 }}>{item.product_name}</div>
+                                            <div style={{ flex: 1, paddingRight: '8px' }}>
+                                                <div style={{ fontWeight: 600, color: isDark ? '#F8F7F2' : '#17171A' }}>{item.product_name}</div>
                                                 {item.is_price_variable && !selectedOrder.invoice_number ? (
-                                                    <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                                                        <input type="number" min="1" value={item.quantity} onChange={(e) => {
-                                                            const newItems = [...editableItems];
-                                                            newItems[index].quantity = Number(e.target.value);
-                                                            setEditableItems(newItems);
-                                                        }} style={{ width: '60px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '4px', padding: '4px 8px', fontSize: '12px' }} />
-                                                        <input type="number" min="0" step="0.01" value={item.product_price} onChange={(e) => {
-                                                            const newItems = [...editableItems];
-                                                            newItems[index].product_price = Number(e.target.value);
-                                                            setEditableItems(newItems);
-                                                        }} style={{ width: '80px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '4px', padding: '4px 8px', fontSize: '12px' }} placeholder="Price" />
+                                                    <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            value={item.quantity}
+                                                            onChange={(e) => {
+                                                                const newItems = [...editableItems];
+                                                                newItems[index].quantity = Number(e.target.value);
+                                                                setEditableItems(newItems);
+                                                            }}
+                                                            style={{
+                                                                width: '60px',
+                                                                background: isDark ? '#1B1B1F' : '#F8F6F1',
+                                                                border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                                                color: isDark ? '#F8F7F2' : '#17171A',
+                                                                borderRadius: '8px',
+                                                                padding: '6px 8px',
+                                                                fontSize: '12px',
+                                                                outline: 'none',
+                                                            }}
+                                                        />
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            step="0.01"
+                                                            value={item.product_price}
+                                                            onChange={(e) => {
+                                                                const newItems = [...editableItems];
+                                                                newItems[index].product_price = Number(e.target.value);
+                                                                setEditableItems(newItems);
+                                                            }}
+                                                            style={{
+                                                                width: '90px',
+                                                                background: isDark ? '#1B1B1F' : '#F8F6F1',
+                                                                border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                                                color: isDark ? '#F8F7F2' : '#17171A',
+                                                                borderRadius: '8px',
+                                                                padding: '6px 8px',
+                                                                fontSize: '12px',
+                                                                outline: 'none',
+                                                            }}
+                                                            placeholder="Price"
+                                                        />
                                                     </div>
                                                 ) : (
-                                                    <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>Qty: {item.quantity}</div>
+                                                    <div style={{ color: isDark ? '#B5B1A8' : '#5F5D57', fontSize: '12px' }}>Qty: {item.quantity}</div>
                                                 )}
                                             </div>
-                                            <div style={{ fontWeight: 700 }}>
+                                            <div style={{ fontWeight: 800, color: isDark ? '#D4AF5A' : '#9E781E', textAlign: 'right' }}>
                                                 {item.is_price_variable && !selectedOrder.invoice_number ? (
                                                     `₱${Number(item.product_price * item.quantity).toLocaleString()}`
                                                 ) : (
@@ -345,122 +619,234 @@ export default function Orders({ orders }: any) {
                                         </div>
                                     ))}
                                 </div>
+
                                 {!selectedOrder.invoice_number && editableItems.some((i: any) => i.is_price_variable) && (
-                                    <div style={{ display: 'flex', gap: '12px', marginTop: '16px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
+                                    <div style={{ display: 'flex', gap: '12px', marginTop: '16px', borderTop: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, paddingTop: '16px' }}>
                                         <div style={{ flex: 1 }}>
-                                            <label style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', fontWeight: 700 }}>Tax Amt</label>
-                                            <input type="number" min="0" step="0.01" value={taxAmount} onChange={(e) => setTaxAmount(Number(e.target.value))} style={{ width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '4px', padding: '4px 8px', fontSize: '12px', marginTop: '4px' }} />
+                                            <label style={{ fontSize: '10px', textTransform: 'uppercase', color: isDark ? '#7E7A72' : '#8A867E', fontWeight: 700 }}>Tax Amt (₱)</label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={taxAmount}
+                                                onChange={(e) => setTaxAmount(Number(e.target.value))}
+                                                style={{ width: '100%', background: isDark ? '#1B1B1F' : '#F8F6F1', border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`, color: isDark ? '#F8F7F2' : '#17171A', borderRadius: '8px', padding: '6px 8px', fontSize: '12px', marginTop: '4px', outline: 'none' }}
+                                            />
                                         </div>
                                         <div style={{ flex: 1 }}>
-                                            <label style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', fontWeight: 700 }}>Discount</label>
-                                            <input type="number" min="0" step="0.01" value={discountAmount} onChange={(e) => setDiscountAmount(Number(e.target.value))} style={{ width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '4px', padding: '4px 8px', fontSize: '12px', marginTop: '4px' }} />
+                                            <label style={{ fontSize: '10px', textTransform: 'uppercase', color: isDark ? '#7E7A72' : '#8A867E', fontWeight: 700 }}>Discount (₱)</label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={discountAmount}
+                                                onChange={(e) => setDiscountAmount(Number(e.target.value))}
+                                                style={{ width: '100%', background: isDark ? '#1B1B1F' : '#F8F6F1', border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`, color: isDark ? '#F8F7F2' : '#17171A', borderRadius: '8px', padding: '6px 8px', fontSize: '12px', marginTop: '4px', outline: 'none' }}
+                                            />
                                         </div>
                                     </div>
                                 )}
+
                                 {!selectedOrder.invoice_number && editableItems.some((i: any) => i.is_price_variable) && (
-                                    <button onClick={savePricing} style={{ width: '100%', padding: '8px', background: 'rgba(255,255,255,0.1)', border: 'none', color: 'white', borderRadius: '6px', fontSize: '12px', fontWeight: 600, marginTop: '12px', cursor: 'pointer' }}>
+                                    <button
+                                        onClick={savePricing}
+                                        style={{
+                                            width: '100%',
+                                            padding: '10px',
+                                            background: isDark ? '#1B1B1F' : '#F5F3EE',
+                                            border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                            color: isDark ? '#F8F7F2' : '#17171A',
+                                            borderRadius: '8px',
+                                            fontSize: '12px',
+                                            fontWeight: 700,
+                                            marginTop: '12px',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.15s',
+                                        }}
+                                    >
                                         Save Updated Pricing
                                     </button>
                                 )}
-                                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '16px', paddingTop: '12px', borderTop: '1px dashed rgba(255,255,255,0.1)', fontWeight: 800, fontSize: '15px' }}>
-                                    <span>Total:</span>
-                                    <span style={{ color: '#34d399' }}>₱{Number(selectedOrder.total).toLocaleString()}</span>
+
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '16px', paddingTop: '12px', borderTop: `1px dashed ${isDark ? '#2A2A2F' : '#D8D3C8'}`, fontWeight: 800, fontSize: '15px' }}>
+                                    <span style={{ color: isDark ? '#F8F7F2' : '#17171A' }}>Total:</span>
+                                    <span style={{ color: isDark ? '#D4AF5A' : '#9E781E', fontSize: '17px' }}>
+                                        ₱{Number(selectedOrder.total).toLocaleString()}
+                                    </span>
                                 </div>
                             </div>
 
                             {/* Payment Proof Image if exists */}
                             {selectedOrder.payment_proof_path && (
-                                <div style={{ marginBottom: '24px' }}>
-                                    <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px' }}>Payment Receipt</div>
-                                    <a href={`/storage/${selectedOrder.payment_proof_path}`} target="_blank" rel="noopener noreferrer" style={{ display: 'block', borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)' }}>
+                                <div style={{ marginBottom: '20px' }}>
+                                    <div style={{ fontSize: '11px', fontWeight: 700, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '8px' }}>
+                                        Payment Receipt
+                                    </div>
+                                    <a
+                                        href={`/storage/${selectedOrder.payment_proof_path}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{
+                                            display: 'block',
+                                            borderRadius: '12px',
+                                            overflow: 'hidden',
+                                            border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
+                                            background: isDark ? '#1B1B1F' : '#F8F6F1',
+                                        }}
+                                    >
                                         <img src={`/storage/${selectedOrder.payment_proof_path}`} alt="Receipt" style={{ width: '100%', maxHeight: '180px', objectFit: 'cover' }} />
                                     </a>
                                 </div>
                             )}
 
                             {/* Management Actions */}
-                            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <div style={{ borderTop: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, paddingTop: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: '6px' }}>Payment Status</label>
-                                    <select 
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', marginBottom: '6px' }}>
+                                        Payment Status
+                                    </label>
+                                    <select
                                         value={selectedOrder.payment_status}
                                         onChange={(e) => updateStatus(selectedOrder, 'payment_status', e.target.value)}
-                                        style={{ width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '8px', padding: '8px 12px', fontSize: '13px' }}
+                                        style={{
+                                            width: '100%',
+                                            background: isDark ? '#1B1B1F' : '#F8F6F1',
+                                            border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                            color: isDark ? '#F8F7F2' : '#17171A',
+                                            borderRadius: '10px',
+                                            padding: '10px 14px',
+                                            fontSize: '13px',
+                                            outline: 'none',
+                                            cursor: 'pointer',
+                                        }}
                                     >
-                                        <option value="pending" style={{ color: 'black' }}>Pending</option>
-                                        <option value="paid" style={{ color: 'black' }}>Paid</option>
-                                        <option value="cancelled" style={{ color: 'black' }}>Cancelled</option>
+                                        <option value="pending" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Pending</option>
+                                        <option value="paid" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Paid</option>
+                                        <option value="cancelled" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Cancelled</option>
                                     </select>
                                 </div>
 
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: '6px' }}>Order Fulfillment</label>
-                                    <select 
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase', marginBottom: '6px' }}>
+                                        Order Fulfillment
+                                    </label>
+                                    <select
                                         value={selectedOrder.order_status}
                                         onChange={(e) => updateStatus(selectedOrder, 'order_status', e.target.value)}
-                                        style={{ width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '8px', padding: '8px 12px', fontSize: '13px' }}
+                                        style={{
+                                            width: '100%',
+                                            background: isDark ? '#1B1B1F' : '#F8F6F1',
+                                            border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                            color: isDark ? '#F8F7F2' : '#17171A',
+                                            borderRadius: '10px',
+                                            padding: '10px 14px',
+                                            fontSize: '13px',
+                                            outline: 'none',
+                                            cursor: 'pointer',
+                                        }}
                                     >
-                                        <option value="pending" style={{ color: 'black' }}>Pending Processing</option>
-                                        <option value="confirmed" style={{ color: 'black' }}>Confirmed</option>
-                                        <option value="processing" style={{ color: 'black' }}>Processing</option>
-                                        <option value="shipped" style={{ color: 'black' }}>Shipped</option>
-                                        <option value="completed" style={{ color: 'black' }}>Completed / Fulfilled</option>
-                                        <option value="cancelled" style={{ color: 'black' }}>Cancelled</option>
+                                        <option value="pending" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Pending Processing</option>
+                                        <option value="confirmed" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Confirmed</option>
+                                        <option value="processing" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Processing</option>
+                                        <option value="shipped" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Shipped</option>
+                                        <option value="completed" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Completed / Fulfilled</option>
+                                        <option value="cancelled" style={{ background: isDark ? '#1B1B1F' : '#FFFFFF', color: isDark ? '#F8F7F2' : '#17171A' }}>Cancelled</option>
                                     </select>
                                 </div>
 
                                 {selectedOrder.invoice_number ? (
-                                    <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '12px', borderRadius: '8px', marginTop: '8px' }}>
-                                        <div style={{ fontSize: '11px', fontWeight: 700, color: '#34d399', textTransform: 'uppercase', marginBottom: '4px' }}>Invoice Issued</div>
-                                        <div style={{ fontSize: '13px', fontWeight: 600, color: 'white' }}>{selectedOrder.invoice_number}</div>
-                                        <a href={`/p/${selectedOrder.seller?.username || 'store'}/store/order/${selectedOrder.token}/invoice-pdf`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '8px', fontSize: '12px', color: '#34d399', textDecoration: 'underline' }}>Download PDF</a>
+                                    <div style={{ background: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(5, 150, 105, 0.08)', border: `1px solid ${isDark ? 'rgba(16, 185, 129, 0.28)' : 'rgba(5, 150, 105, 0.2)'}`, padding: '14px', borderRadius: '12px', marginTop: '4px' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 800, color: isDark ? '#34d399' : '#059669', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>
+                                            Invoice Issued
+                                        </div>
+                                        <div style={{ fontSize: '14px', fontWeight: 700, color: isDark ? '#F8F7F2' : '#17171A' }}>
+                                            {selectedOrder.invoice_number}
+                                        </div>
+                                        <a
+                                            href={`/p/${selectedOrder.seller?.username || 'store'}/store/order/${selectedOrder.token}/invoice-pdf`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                marginTop: '8px',
+                                                fontSize: '12px',
+                                                fontWeight: 700,
+                                                color: isDark ? '#34d399' : '#059669',
+                                                textDecoration: 'underline',
+                                            }}
+                                        >
+                                            <FileText style={{ width: '14px', height: '14px' }} /> Download PDF
+                                        </a>
                                     </div>
                                 ) : (
-                                    <button onClick={issueInvoice} style={{
-                                        display: 'block',
-                                        width: '100%',
-                                        textAlign: 'center',
-                                        background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                                        color: 'white',
-                                        fontWeight: 800,
-                                        fontSize: '13px',
-                                        padding: '10px 16px',
-                                        borderRadius: '10px',
-                                        border: 'none',
-                                        marginTop: '8px',
-                                        boxShadow: '0 4px 14px rgba(245, 158, 11, 0.3)',
-                                        cursor: 'pointer'
-                                    }}>
-                                        <Printer className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Generate & Issue Invoice
+                                    <button
+                                        onClick={issueInvoice}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '8px',
+                                            width: '100%',
+                                            background: 'linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%)',
+                                            color: '#0D0D0F',
+                                            fontWeight: 800,
+                                            fontSize: '13px',
+                                            padding: '12px 16px',
+                                            borderRadius: '12px',
+                                            border: 'none',
+                                            marginTop: '6px',
+                                            boxShadow: '0 4px 16px rgba(212, 175, 90, 0.25)',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.15s',
+                                        }}
+                                    >
+                                        <Printer style={{ width: '16px', height: '16px' }} /> Generate & Issue Invoice
                                     </button>
                                 )}
 
-                                    <a
-                                        href={`/p/${selectedOrder.seller?.username || 'store'}/store/order/${selectedOrder.token}`}
+                                <a
+                                    href={`/p/${selectedOrder.seller?.username || 'store'}/store/order/${selectedOrder.token}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{
-                                        display: 'block',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '6px',
                                         textAlign: 'center',
-                                        background: 'linear-gradient(135deg, #10b981, #059669)',
-                                        color: 'white',
-                                        fontWeight: 800,
+                                        background: isDark ? '#1B1B1F' : '#F5F3EE',
+                                        border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                        color: isDark ? '#F8F7F2' : '#17171A',
+                                        fontWeight: 700,
                                         fontSize: '13px',
-                                        padding: '10px 16px',
-                                        borderRadius: '10px',
+                                        padding: '11px 16px',
+                                        borderRadius: '12px',
                                         textDecoration: 'none',
-                                        marginTop: '8px',
-                                        boxShadow: '0 4px 14px rgba(16,185,129,0.3)',
+                                        transition: 'all 0.15s',
                                     }}
                                 >
-                                    View Customer Confirmation Link
+                                    <span>Customer Confirmation Link</span>
+                                    <ExternalLink style={{ width: '14px', height: '14px', opacity: 0.7 }} />
                                 </a>
                             </div>
-
                         </div>
                     ) : (
-                        <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px dashed rgba(255,255,255,0.06)', borderRadius: '24px', padding: '32px', textAlign: 'center', color: 'rgba(255,255,255,0.3)', fontSize: '13px' }}>
-                            Click an order from the list to view customer details and manage status.
+                        <div
+                            style={{
+                                background: isDark ? '#151518' : '#FFFFFF',
+                                border: `1px dashed ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
+                                borderRadius: '24px',
+                                padding: '36px 24px',
+                                textAlign: 'center',
+                                color: isDark ? '#7E7A72' : '#8A867E',
+                                fontSize: '13px',
+                            }}
+                        >
+                            <ShoppingCart style={{ width: '32px', height: '32px', margin: '0 auto 12px', opacity: 0.3 }} />
+                            <div style={{ fontWeight: 600, marginBottom: '4px', color: isDark ? '#F8F7F2' : '#17171A' }}>No Order Selected</div>
+                            <div>Select an order from the list to view customer details and manage status.</div>
                         </div>
                     )}
                 </div>

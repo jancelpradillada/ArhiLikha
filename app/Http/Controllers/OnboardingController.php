@@ -15,6 +15,16 @@ class OnboardingController extends Controller
     {
         $user = $request->user();
 
+        // If user is activating an NFC card, immediately send them to the card activation portal
+        if ($pendingToken = session('pending_activation_code') ?? $request->query('activate')) {
+            return redirect()->route('card.activate.show', ['token' => $pendingToken]);
+        }
+
+        // If they already have an active card, send directly to card onboarding hub
+        if ($user->nfc_active || $user->nfcCards()->where('status', \App\Models\NfcCard::STATUS_ACTIVE)->exists()) {
+            return redirect()->route('dashboard.card-setup');
+        }
+
         // If they already completed onboarding, send them to dashboard
         if ($user->profile_data && !empty($user->profile_data['onboarding_done'])) {
             return redirect(route('dashboard'));
@@ -179,11 +189,16 @@ class OnboardingController extends Controller
     }
 
     /**
-     * Skip onboarding entirely — marks it done and sends to dashboard, preserving account_type if provided.
+     * Skip onboarding entirely — marks it done and sends to dashboard, requiring an account_type selection.
      */
     public function skip(Request $request)
     {
         $user = $request->user();
+
+        // Enforce account type selection before onboarding can be skipped
+        if (empty($user->profile_data['account_type_chosen']) && !$request->filled('account_type')) {
+            return redirect(route('onboarding.index'))->withErrors(['account_type' => 'Please select an account type first.']);
+        }
 
         if ($request->filled('account_type') && in_array($request->account_type, ['personal', 'business'])) {
             $user->account_type = $request->account_type;
@@ -191,6 +206,7 @@ class OnboardingController extends Controller
 
         $pd = $user->profile_data ?? [];
         $pd['onboarding_done'] = true;
+        $pd['account_type_chosen'] = true;
         $user->update(['profile_data' => $pd]);
 
         return redirect(route('dashboard'));

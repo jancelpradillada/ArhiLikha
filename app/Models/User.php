@@ -364,4 +364,12 @@ class User extends Authenticatable
     {
         return $this->hasMany(MeetingBooking::class);
     }
+
+    /**
+     * Support inquiries answered or resolved by this staff user.
+     */
+    public function resolvedInquiries(): HasMany
+    {
+        return $this->hasMany(SupportInquiry::class, 'replied_by_id');
+    }
 }

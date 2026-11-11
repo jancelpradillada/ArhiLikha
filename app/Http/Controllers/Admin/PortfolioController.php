@@ -14,29 +14,71 @@ class PortfolioController extends Controller
     // ── User Portfolios CRM ────────────────────────────────────────────────
     public function index(Request $request)
     {
-        $users = User::whereHas('portfolio', function ($q) {
+        $query = User::whereHas('portfolio', function ($q) {
                 $q->whereNotNull('custom_data');
             })
-            ->with('portfolio')
-            ->select('id', 'name', 'username', 'email')
-            ->paginate(15);
+            ->with(['portfolio.template'])
+            ->select('id', 'name', 'username', 'email');
+
+        if ($search = $request->input('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('username', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        if ($templateId = $request->input('template_id')) {
+            if ($templateId !== 'all') {
+                $query->whereHas('portfolio', function ($q) use ($templateId) {
+                    $q->where('template_id', $templateId);
+                });
+            }
+        }
+
+        $users = $query->paginate(15)->withQueryString();
             
         $users->getCollection()->transform(function ($user) {
-            $data = $user->portfolio ? $user->portfolio->custom_data : [];
+            $portfolio = $user->portfolio;
+            $data = $portfolio ? $portfolio->custom_data : [];
             $projectsCount = isset($data['projects']) && is_array($data['projects']) ? count($data['projects']) : 0;
             return [
-                'id'             => $user->id,
-                'name'           => $user->name,
-                'username'       => $user->username,
-                'email'          => $user->email,
-                'projects_count' => $projectsCount,
-                'hero_statement' => $data['hero_statement'] ?? null,
+                'id'                 => $user->id,
+                'name'               => $user->name,
+                'username'           => $user->username,
+                'email'              => $user->email,
+                'projects_count'     => $projectsCount,
+                'hero_statement'     => $data['hero_statement'] ?? null,
+                'template_name'      => $portfolio && $portfolio->template ? $portfolio->template->name : null,
+                'is_hidden_by_admin' => !empty($data['is_hidden_by_admin']),
             ];
         });
 
+        $templates = PortfolioTemplate::select('id', 'name')->orderBy('name')->get();
+
         return Inertia::render('Admin/Portfolios', [
-            'users' => $users
+            'users'     => $users,
+            'templates' => $templates,
+            'filters'   => [
+                'search'      => $request->input('search', ''),
+                'template_id' => $request->input('template_id', 'all'),
+            ],
         ]);
+    }
+
+    public function toggleModerate(User $user)
+    {
+        if ($user->portfolio) {
+            $data = $user->portfolio->custom_data ?? [];
+            $data['is_hidden_by_admin'] = !($data['is_hidden_by_admin'] ?? false);
+            $user->portfolio->custom_data = $data;
+            $user->portfolio->save();
+
+            $status = $data['is_hidden_by_admin'] ? 'hidden' : 'visible';
+            return redirect()->back()->with('success', "Portfolio for {$user->name} is now {$status}.");
+        }
+
+        return redirect()->back()->withErrors(['error' => 'Portfolio not found.']);
     }
     
     public function destroy(User $user)

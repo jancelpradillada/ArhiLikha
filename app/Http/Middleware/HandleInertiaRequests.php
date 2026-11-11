@@ -33,13 +33,23 @@ class HandleInertiaRequests extends Middleware
 
         $unreadMessagesCount = 0;
         if ($user) {
-            // BUG-08 / Feature 11: Cache unread count to avoid a DB hit on every Inertia request
+            // Cache unread count to avoid a DB hit on every Inertia request
             $unreadMessagesCount = \Illuminate\Support\Facades\Cache::remember(
                 "unread_messages_{$user->id}",
                 60, // 60-second TTL
-                fn () => \App\Models\Message::where('receiver_id', $user->id)
-                    ->where('is_read', false)
-                    ->count()
+                function () use ($user) {
+                    if ($user->isStaff()) {
+                        $staffIds = \App\Models\User::whereIn('system_role', ['admin', 'staff'])->pluck('id');
+                        $customerUnread = \App\Models\Message::whereIn('receiver_id', $staffIds)
+                            ->where('is_read', false)
+                            ->count();
+                        $guestUnread = \App\Models\SupportInquiry::where('status', 'open')->count();
+                        return $customerUnread + $guestUnread;
+                    }
+                    return \App\Models\Message::where('receiver_id', $user->id)
+                        ->where('is_read', false)
+                        ->count();
+                }
             );
         }
 

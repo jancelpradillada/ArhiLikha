@@ -260,6 +260,10 @@ class PublicProfileController extends Controller
             $portfolio = $user->portfolio()->with('template')->first();
         }
 
+        if ($portfolio && !empty($portfolio->custom_data['is_hidden_by_admin']) && (!$authUser || !$authUser->isAdmin())) {
+            abort(404, 'This portfolio is currently unavailable.');
+        }
+
         return Inertia::render('Portfolio/Show', [
             'profile' => [
                 'id'                => $user->id,

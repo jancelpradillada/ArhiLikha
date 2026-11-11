@@ -279,7 +279,7 @@ export default function QrVault({ payment_details }: QrVaultProps) {
                 </div>
 
                 {/* ── 4-METRIC KPI TELEMETRY STRIP ──────────────────────────── */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Metric 1: Configured Methods */}
                     <div className="rounded-2xl p-5 border t-border t-bg-card relative overflow-hidden group hover:border-[#D4AF5A]/30 transition-all">
                         <div className="flex items-center justify-between mb-3">

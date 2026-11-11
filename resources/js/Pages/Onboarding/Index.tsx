@@ -77,9 +77,9 @@ const ACCOUNT_TYPES = [
         name: 'Personal Account',
         tagline: 'Your digital identity, perfected.',
         badge: 'For Creators & Professionals',
-        icon: <User className="w-6 h-6 text-emerald-400" />,
-        highlight: 'rgba(52, 211, 153, 0.15)',
-        border: 'rgba(52, 211, 153, 0.4)',
+        icon: <User className="w-6 h-6 text-[#D4AF5A]" />,
+        highlight: 'rgba(212, 175, 90, 0.12)',
+        border: 'rgba(212, 175, 90, 0.4)',
         features: [
             'NFC Smart Digital Profile',
             'Dynamic Link & Social Hub',
@@ -94,9 +94,9 @@ const ACCOUNT_TYPES = [
         name: 'Business Account',
         tagline: 'Turn every physical tap into a qualified lead.',
         badge: 'Most Popular · For Companies & Sales Pros',
-        icon: <Building className="w-6 h-6 text-purple-400" />,
-        highlight: 'rgba(124, 58, 237, 0.18)',
-        border: 'rgba(124, 58, 237, 0.5)',
+        icon: <Building className="w-6 h-6 text-[#F4D58D]" />,
+        highlight: 'rgba(244, 213, 141, 0.14)',
+        border: 'rgba(244, 213, 141, 0.4)',
         features: [
             'Everything included in Personal',
             'Lead Capture Gatekeeper & Client CRM',
@@ -114,7 +114,7 @@ const PAYMENT_METHODS = [
 ];
 
 export default function OnboardingIndex({ user, designs, shipping_rates, payment_accounts = [] }: OnboardingProps) {
-    const [step, setStep] = useState(1);
+    const [step, setStep] = useState(user.profile_data?.account_type_chosen ? 2 : 1);
     const [accountType, setAccountType] = useState<'personal' | 'business'>(
         user.account_type === 'business' ? 'business' : 'personal'
     );
@@ -263,42 +263,45 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
                 * { font-family: 'Outfit', sans-serif; box-sizing: border-box; }
-                body { background: #080A18; color: white; margin: 0; }
+                body { background: #0D0D0F; color: #F8F7F2; margin: 0; }
                 .mesh-bg {
-                    background-color: #080A18;
+                    background-color: #0D0D0F;
                     background-image:
-                        radial-gradient(ellipse at 20% 30%, rgba(124,58,237,0.18) 0%, transparent 55%),
-                        radial-gradient(ellipse at 80% 70%, rgba(212,175,106,0.10) 0%, transparent 50%);
+                        radial-gradient(ellipse at 85% 0%, rgba(212,175,90,0.08) 0%, transparent 55%),
+                        radial-gradient(ellipse at 15% 25%, rgba(201,162,39,0.05) 0%, transparent 45%);
                     min-height: 100vh;
                 }
-                .glass { background: #12172F; backdrop-filter: blur(16px); border: 1px solid #29283A; }
-                .glass-strong { background: #11152B; backdrop-filter: blur(24px); border: 1px solid #29283A; }
-                @keyframes slideIn { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform: translateY(0); } }
+                .glass { background: #151518; backdrop-filter: blur(20px); border: 1px solid #2A2A2F; }
+                .glass-strong { background: #151518; backdrop-filter: blur(24px); border: 1px solid #2A2A2F; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+                @keyframes slideIn { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform: translateY(0); } }
                 .slide-in { animation: slideIn 0.35s ease forwards; }
-                .step-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.15); transition: all 0.3s; }
-                .step-dot.active { background: #D4AF6A; box-shadow: 0 0 12px rgba(212,175,106,0.6); width: 28px; border-radius: 5px; }
-                .step-dot.done { background: #10B981; }
-                .account-card { border: 2px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 24px; cursor: pointer; transition: all 0.25s; position: relative; }
-                .account-card:hover { border-color: rgba(255,255,255,0.25); transform: translateY(-2px); }
-                .account-card.selected-personal { border-color: #34d399; background: rgba(52,211,153,0.08); box-shadow: 0 12px 35px rgba(52,211,153,0.18); transform: translateY(-3px); }
-                .account-card.selected-business { border-color: #a78bfa; background: rgba(124,58,237,0.14); box-shadow: 0 12px 35px rgba(124,58,237,0.25); transform: translateY(-3px); }
-                .pay-btn { border: 1.5px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 14px 16px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.03); }
-                .pay-btn.selected { border-color: #7c3aed; background: rgba(124,58,237,0.12); }
-                .design-card { border: 2px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; cursor: pointer; transition: all 0.2s; }
-                .design-card.selected { border-color: #34d399; box-shadow: 0 0 0 2px #34d399, 0 8px 24px rgba(52,211,153,0.2); transform: translateY(-2px); }
-                .input-field { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px 16px; color: white; font-size: 14px; outline: none; transition: border-color 0.2s; }
-                .input-field:focus { border-color: #7c3aed; }
-                .input-field::placeholder { color: rgba(255,255,255,0.25); }
-                .btn-primary { background: linear-gradient(135deg, #7c3aed, #6d28d9); color: white; border: none; padding: 14px 32px; border-radius: 14px; font-weight: 700; font-size: 15px; cursor: pointer; transition: all 0.2s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
-                .btn-primary:hover { filter: brightness(1.15); transform: translateY(-1px); }
-                .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-                .btn-ghost { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.08); padding: 12px 24px; border-radius: 12px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
-                .btn-ghost:hover { color: white; background: rgba(255,255,255,0.1); }
+                .step-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.12); transition: all 0.3s; }
+                .step-dot.active { background: #D4AF5A; box-shadow: 0 0 14px rgba(212,175,90,0.65); width: 28px; border-radius: 5px; }
+                .step-dot.done { background: #A98225; }
+                .account-card { border: 2px solid #2A2A2F; background: #151518; border-radius: 20px; padding: 24px; cursor: pointer; transition: all 0.25s cubic-bezier(0.4,0,0.2,1); position: relative; }
+                .account-card:hover { border-color: rgba(212,175,90,0.35); transform: translateY(-2px); }
+                .account-card.selected-personal { border-color: #D4AF5A; background: rgba(212,175,90,0.08); box-shadow: 0 12px 35px rgba(212,175,90,0.18); transform: translateY(-3px); }
+                .account-card.selected-business { border-color: #F4D58D; background: rgba(244,213,141,0.08); box-shadow: 0 12px 35px rgba(244,213,141,0.18); transform: translateY(-3px); }
+                .pay-btn { border: 1.5px solid #2A2A2F; border-radius: 14px; padding: 14px 16px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 12px; background: #151518; }
+                .pay-btn:hover { border-color: rgba(212,175,90,0.3); }
+                .pay-btn.selected { border-color: #D4AF5A; background: rgba(212,175,90,0.1); }
+                .design-card { border: 2px solid #2A2A2F; border-radius: 16px; overflow: hidden; cursor: pointer; transition: all 0.2s; }
+                .design-card:hover { border-color: rgba(212,175,90,0.4); }
+                .design-card.selected { border-color: #D4AF5A; box-shadow: 0 0 0 2px #D4AF5A, 0 8px 24px rgba(212,175,90,0.25); transform: translateY(-2px); }
+                .input-field { width: 100%; background: #1B1B1F; border: 1px solid #2A2A2F; border-radius: 12px; padding: 14px 16px; color: #F8F7F2; font-size: 14px; outline: none; transition: all 0.2s; }
+                .input-field:focus { border-color: #D4AF5A; box-shadow: 0 0 0 3px rgba(212,175,90,0.15); }
+                .input-field::placeholder { color: #77746D; }
+                .btn-primary { background: linear-gradient(135deg, #D4AF5A, #C9A227); color: #0D0D0F; border: none; padding: 14px 32px; border-radius: 14px; font-weight: 800; font-size: 15px; cursor: pointer; transition: all 0.2s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 8px 22px rgba(201,162,39,0.25); }
+                .btn-primary:hover { background: linear-gradient(135deg, #E2C06A, #D4AF5A); box-shadow: 0 10px 25px rgba(201,162,39,0.35); transform: translateY(-1px); }
+                .btn-primary:active { transform: scale(0.99); }
+                .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+                .btn-ghost { background: #1B1B1F; color: #B5B1A8; border: 1px solid #2A2A2F; padding: 12px 24px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+                .btn-ghost:hover { color: #F8F7F2; background: rgba(201,162,39,0.08); border-color: rgba(201,162,39,0.25); }
                 .flip-image-inner { position: absolute; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
                 .design-card:hover .has-back-image .flip-image-inner { transform: rotateY(180deg); }
                 .flip-image-front, .flip-image-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; }
                 .flip-image-back { transform: rotateY(180deg); }
-                .flip-hint { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; opacity: 0; transition: opacity 0.3s; z-index: 10; pointer-events: none; }
+                .flip-hint { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.7); color: #D4AF5A; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; opacity: 0; transition: opacity 0.3s; z-index: 10; pointer-events: none; border: 1px solid rgba(212,175,90,0.3); }
                 .design-card:hover .flip-hint { opacity: 1; }
                 @keyframes auto-flip {
                     0%, 30% { transform: rotateY(0deg); }
@@ -319,8 +322,8 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
 
                 {/* Logo */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '28px' }}>
-                    <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '16px' }}>A</div>
-                    <span style={{ fontWeight: 800, fontSize: '20px', letterSpacing: '-0.02em' }}>ArhiLikha</span>
+                    <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: 'linear-gradient(135deg, #D4AF5A, #A98225)', color: '#0D0D0F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '17px', boxShadow: '0 4px 14px rgba(212, 175, 90, 0.35)' }}>A</div>
+                    <span style={{ fontWeight: 800, fontSize: '20px', letterSpacing: '-0.02em', color: '#F8F7F2' }}>ArhiLikha</span>
                 </div>
 
                 {/* Step dots */}
@@ -368,11 +371,11 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                     <div style={{ 
                                                         width: '24px', height: '24px', borderRadius: '50%', 
                                                         border: isSelected ? 'none' : '2px solid rgba(255,255,255,0.2)',
-                                                        background: isSelected ? (type.id === 'personal' ? '#10b981' : '#7c3aed') : 'transparent',
+                                                        background: isSelected ? '#D4AF5A' : 'transparent',
                                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                        fontSize: '13px', color: 'white', fontWeight: 900
+                                                        fontSize: '13px', color: '#0D0D0F', fontWeight: 900
                                                     }}>
-                                                        {isSelected && <Check className="w-3.5 h-3.5" />}
+                                                        {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                                                     </div>
                                                 </div>
 
@@ -383,8 +386,8 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                 {/* Features List */}
                                                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                                     {type.features.map((feat, idx) => (
-                                                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'rgba(255,255,255,0.65)' }}>
-                                                            <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                                                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'rgba(255,255,255,0.7)' }}>
+                                                            <Check className="w-3.5 h-3.5 text-[#D4AF5A] flex-shrink-0" />
                                                             <span>{feat}</span>
                                                         </div>
                                                     ))}
@@ -402,10 +405,6 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                     )}
                                 </button>
                             </form>
-
-                            <div style={{ textAlign: 'center', marginTop: '16px' }}>
-                                <button className="btn-ghost" onClick={skipOnboarding}>Skip setup for now</button>
-                            </div>
                         </div>
                     )}
 
@@ -425,7 +424,7 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                 <div style={{ position: 'relative' }}>
                                     <div
                                         onClick={() => fileRef.current?.click()}
-                                        style={{ width: '90px', height: '90px', borderRadius: '22px', background: accountType === 'business' ? 'linear-gradient(135deg, #7c3aed, #4c1d95)' : 'linear-gradient(135deg, #059669, #065f46)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '28px', cursor: 'pointer', overflow: 'hidden', border: '3px solid rgba(255,255,255,0.2)', flexShrink: 0 }}
+                                        style={{ width: '90px', height: '90px', borderRadius: '22px', background: 'linear-gradient(135deg, #D4AF5A, #A98225)', color: '#0D0D0F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '28px', cursor: 'pointer', overflow: 'hidden', border: '3px solid rgba(212,175,90,0.3)', flexShrink: 0, boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
                                     >
                                         {avatarPreview ? (
                                             <img src={avatarPreview} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -433,9 +432,9 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                     </div>
                                     <div
                                         onClick={() => fileRef.current?.click()}
-                                        style={{ position: 'absolute', bottom: '-4px', right: '-4px', width: '28px', height: '28px', borderRadius: '50%', background: '#7C3AED', border: '2px solid #080A18', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '13px' }}
+                                        style={{ position: 'absolute', bottom: '-4px', right: '-4px', width: '28px', height: '28px', borderRadius: '50%', background: '#D4AF5A', color: '#0D0D0F', border: '2px solid #0D0D0F', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '13px' }}
                                     >
-                                        {uploadingAvatar ? '⏳' : <Camera className="w-3.5 h-3.5 text-white" />}
+                                        {uploadingAvatar ? '⏳' : <Camera className="w-3.5 h-3.5 text-[#0D0D0F]" />}
                                     </div>
                                     <input type="file" ref={fileRef} accept="image/*" onChange={handleAvatarUpload} style={{ display: 'none' }} />
                                 </div>
@@ -507,8 +506,8 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                             <div style={{
                                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                                 marginBottom: '20px', padding: '14px 18px', borderRadius: '16px',
-                                background: accountType === 'business' ? 'rgba(124,58,237,0.12)' : 'rgba(52,211,153,0.10)',
-                                border: accountType === 'business' ? '1px solid rgba(124,58,237,0.3)' : '1px solid rgba(52,211,153,0.25)',
+                                background: 'rgba(212,175,90,0.08)',
+                                border: '1px solid rgba(212,175,90,0.25)',
                                 flexWrap: 'wrap', gap: '10px'
                             }}>
                                 <div>
@@ -524,9 +523,9 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                 <span style={{
                                     display: 'inline-flex', alignItems: 'center', gap: '6px',
                                     padding: '6px 12px', borderRadius: '20px', fontSize: '11px', fontWeight: 700,
-                                    background: accountType === 'business' ? 'rgba(124,58,237,0.25)' : 'rgba(52,211,153,0.2)',
-                                    color: accountType === 'business' ? '#c4b5fd' : '#6ee7b7',
-                                    border: accountType === 'business' ? '1px solid rgba(124,58,237,0.4)' : '1px solid rgba(52,211,153,0.3)'
+                                    background: 'rgba(212,175,90,0.15)',
+                                    color: '#D4AF5A',
+                                    border: '1px solid rgba(212,175,90,0.35)'
                                 }}>
                                     {accountType === 'business' ? <Building className="w-3.5 h-3.5 inline" /> : <User className="w-3.5 h-3.5 inline" />}
                                     {accountType === 'business' ? 'Business Exclusive' : 'Personal Exclusive'}
@@ -653,19 +652,19 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                             {!customLogoPreview ? (
                                                 <label style={{
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                                                    padding: '12px 14px', borderRadius: '12px', border: '1px dashed rgba(255,255,255,0.2)',
-                                                    background: 'rgba(255,255,255,0.03)', cursor: 'pointer', fontSize: '13px', color: 'rgba(255,255,255,0.7)',
+                                                    padding: '12px 14px', borderRadius: '12px', border: '1px dashed rgba(212,175,90,0.35)',
+                                                    background: 'rgba(212,175,90,0.03)', cursor: 'pointer', fontSize: '13px', color: 'rgba(255,255,255,0.7)',
                                                     transition: 'all 0.2s',
                                                 }}>
-                                                    <Camera className="w-4 h-4 text-purple-400" />
+                                                    <Camera className="w-4 h-4 text-[#D4AF5A]" />
                                                     <span>Upload Logo/Photo (PNG/JPG)</span>
                                                     <input type="file" accept="image/*" onChange={handleCustomLogoChange} style={{ display: 'none' }} />
                                                 </label>
                                             ) : (
-                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid #2A2A2F' }}>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                                         <img src={customLogoPreview} alt="Logo" style={{ width: '38px', height: '38px', borderRadius: '8px', objectFit: 'contain', background: '#000' }} />
-                                                        <span style={{ fontSize: '12px', color: '#34d399', fontWeight: 600 }}>Custom Logo Attached</span>
+                                                        <span style={{ fontSize: '12px', color: '#D4AF5A', fontWeight: 600 }}>Custom Logo Attached</span>
                                                     </div>
                                                     <button
                                                         type="button"
@@ -686,8 +685,8 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                 {/* Delivery & Shipping Info with Live Auto-Detection */}
                                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '20px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-                                        <div style={{ width: '24px', height: '24px', borderRadius: '8px', background: 'rgba(52,211,153,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                            <Truck className="w-3.5 h-3.5 text-emerald-400" />
+                                        <div style={{ width: '24px', height: '24px', borderRadius: '8px', background: 'rgba(212,175,90,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            <Truck className="w-3.5 h-3.5 text-[#D4AF5A]" />
                                         </div>
                                         <label style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>
                                             Shipping Details & Delivery Region
@@ -696,15 +695,15 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
 
                                     {/* Shipping Notice Banner */}
                                     <div style={{
-                                        background: 'rgba(124,58,237,0.10)', border: '1px solid rgba(124,58,237,0.25)',
+                                        background: 'rgba(212,175,90,0.06)', border: '1px solid rgba(212,175,90,0.2)',
                                         borderRadius: '14px', padding: '14px 16px', marginBottom: '16px', display: 'flex', alignItems: 'flex-start', gap: '12px'
                                     }}>
                                         <div style={{ fontSize: '20px', lineHeight: 1 }}>🚚</div>
                                         <div style={{ fontSize: '13px', lineHeight: '1.45', color: 'rgba(255,255,255,0.85)' }}>
                                             <div style={{ fontWeight: 700, color: '#fff', marginBottom: '4px' }}>Shipping Rates Notice</div>
                                             <div>
-                                                Inside Metro Manila: <strong style={{ color: '#34d399' }}>PHP {Number(shipping_rates?.metro_manila ?? 100).toLocaleString()}</strong> &nbsp;·&nbsp;
-                                                Outside Metro Manila (Provincial): <strong style={{ color: '#34d399' }}>PHP {Number(shipping_rates?.provincial ?? 180).toLocaleString()}</strong>
+                                                Inside Metro Manila: <strong style={{ color: '#D4AF5A' }}>PHP {Number(shipping_rates?.metro_manila ?? 100).toLocaleString()}</strong> &nbsp;·&nbsp;
+                                                Outside Metro Manila (Provincial): <strong style={{ color: '#D4AF5A' }}>PHP {Number(shipping_rates?.provincial ?? 180).toLocaleString()}</strong>
                                             </div>
                                             <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>
                                                 Simply enter your complete delivery address below. Our system will automatically detect whether it is Inside or Outside Metro Manila.
@@ -746,15 +745,15 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                 <div style={{
                                                     display: 'flex', alignItems: 'center',
                                                     marginTop: '8px', padding: '10px 14px', borderRadius: '10px',
-                                                    background: shippingForm.data.shipping_region === 'metro_manila' ? 'rgba(52,211,153,0.1)' : 'rgba(124,58,237,0.12)',
-                                                    border: shippingForm.data.shipping_region === 'metro_manila' ? '1px solid rgba(52,211,153,0.25)' : '1px solid rgba(124,58,237,0.3)',
+                                                    background: 'rgba(212,175,90,0.08)',
+                                                    border: '1px solid rgba(212,175,90,0.25)',
                                                     fontSize: '12px'
                                                 }}>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                         <span style={{ fontSize: '16px' }}>{shippingForm.data.shipping_region === 'metro_manila' ? '📍' : '🚚'}</span>
                                                         <span>
                                                             Detected: <b>{shippingForm.data.shipping_region === 'metro_manila' ? 'Inside Metro Manila' : 'Outside Metro Manila (Provincial)'}</b>
-                                                            &nbsp;· Shipping Fee: <b style={{ color: '#34d399' }}>PHP {onboardingShippingFee.toLocaleString()}</b>
+                                                            &nbsp;· Shipping Fee: <b style={{ color: '#D4AF5A' }}>PHP {onboardingShippingFee.toLocaleString()}</b>
                                                         </span>
                                                     </div>
                                                 </div>
@@ -814,13 +813,13 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                     {shippingForm.data.card_name && (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px' }}>
                                             <span style={{ color: 'rgba(255,255,255,0.6)' }}>Printed Name</span>
-                                            <span style={{ color: '#c4b5fd' }}>{shippingForm.data.card_name}</span>
+                                            <span style={{ color: '#F4D58D' }}>{shippingForm.data.card_name}</span>
                                         </div>
                                     )}
                                     {customLogoPreview && (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px' }}>
                                             <span style={{ color: 'rgba(255,255,255,0.6)' }}>Custom Logo</span>
-                                            <span style={{ color: '#34d399' }}>Attached</span>
+                                            <span style={{ color: '#D4AF5A' }}>Attached</span>
                                         </div>
                                     )}
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
@@ -828,18 +827,18 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                             Shipping ({shippingForm.data.shipping_region === 'metro_manila' ? 'Inside Metro Manila' : 'Outside Metro Manila'})
                                         </span>
                                         {onboardingIsFreeShipping ? (
-                                            <span style={{ color: '#34d399', fontWeight: 700 }}>FREE</span>
+                                            <span style={{ color: '#D4AF5A', fontWeight: 700 }}>FREE</span>
                                         ) : (
                                             <span style={{ fontWeight: 600 }}>PHP {onboardingShippingFee.toLocaleString()}</span>
                                         )}
                                     </div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
                                         <span style={{ color: 'rgba(255,255,255,0.6)' }}>Tier: {accountType === 'business' ? 'Business Lifetime Access' : 'Personal Lifetime Access'}</span>
-                                        <span style={{ color: '#34d399', fontWeight: 700 }}>INCLUDED</span>
+                                        <span style={{ color: '#D4AF5A', fontWeight: 700 }}>INCLUDED</span>
                                     </div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed rgba(255,255,255,0.12)', fontSize: '18px', fontWeight: 800 }}>
                                         <span>Total Due</span>
-                                        <span style={{ color: '#34d399' }}>PHP {onboardingTotalAmount.toLocaleString()}</span>
+                                        <span style={{ color: '#D4AF5A' }}>PHP {onboardingTotalAmount.toLocaleString()}</span>
                                     </div>
                                 </div>
 
@@ -864,8 +863,8 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                             }));
                                                         }}
                                                         style={{
-                                                            border: isSelected ? '2px solid #7c3aed' : '1px solid rgba(255,255,255,0.1)',
-                                                            background: isSelected ? 'rgba(124,58,237,0.12)' : 'rgba(255,255,255,0.03)',
+                                                            border: isSelected ? '2px solid #D4AF5A' : '1px solid rgba(255,255,255,0.08)',
+                                                            background: isSelected ? 'rgba(212,175,90,0.12)' : 'rgba(255,255,255,0.02)',
                                                             borderRadius: '16px', padding: '16px', cursor: 'pointer', transition: 'all 0.2s',
                                                         }}
                                                     >
@@ -874,7 +873,7 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                                                                     <div style={{ fontWeight: 800, fontSize: '15px' }}>{acc.label}</div>
                                                                     {isSelected && (
-                                                                        <span style={{ fontSize: '11px', background: '#7c3aed', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>
+                                                                        <span style={{ fontSize: '11px', background: '#D4AF5A', color: '#0D0D0F', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>
                                                                             Selected
                                                                         </span>
                                                                     )}
@@ -883,7 +882,7 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                                     Account Name: <b>{acc.account_name}</b>
                                                                 </div>
                                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                    <code style={{ background: 'rgba(0,0,0,0.4)', padding: '4px 8px', borderRadius: '6px', fontSize: '13px', color: '#c4b5fd' }}>
+                                                                    <code style={{ background: 'rgba(0,0,0,0.4)', padding: '4px 8px', borderRadius: '6px', fontSize: '13px', color: '#F4D58D' }}>
                                                                         {acc.account_number}
                                                                     </code>
                                                                     <button
@@ -935,7 +934,7 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                                             <Maximize2 className="w-5 h-5 text-white" />
                                                                         </div>
                                                                     </div>
-                                                                    <div style={{ fontSize: '10px', color: '#c4b5fd', marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', fontWeight: 600 }}>
+                                                                    <div style={{ fontSize: '10px', color: '#D4AF5A', marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', fontWeight: 600 }}>
                                                                         <Maximize2 className="w-2.5 h-2.5" /> Full Screen
                                                                     </div>
                                                                 </div>
@@ -954,7 +953,7 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                                         <div style={{ fontWeight: 600, fontSize: '14px' }}>{pm.label}</div>
                                                         <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>{pm.desc}</div>
                                                     </div>
-                                                    {shippingForm.data.payment_method === pm.id && <span style={{ marginLeft: 'auto', color: '#7c3aed', fontSize: '18px' }}>✓</span>}
+                                                    {shippingForm.data.payment_method === pm.id && <span style={{ marginLeft: 'auto', color: '#D4AF5A', fontSize: '18px' }}>✓</span>}
                                                 </div>
                                             ))}
                                         </div>
@@ -1019,7 +1018,7 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '20px' }}>
                                     <div>
                                         <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>{previewDesign.name}</h3>
-                                        <span style={{ fontSize: '12px', color: '#34d399', fontWeight: 700 }}>PHP {Number(previewDesign.price).toLocaleString()}</span>
+                                        <span style={{ fontSize: '12px', color: '#D4AF5A', fontWeight: 700 }}>PHP {Number(previewDesign.price).toLocaleString()}</span>
                                     </div>
                                     <button
                                         type="button"
@@ -1104,8 +1103,8 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                             >
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '18px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'rgba(124,58,237,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                            <QrCode className="w-4 h-4 text-purple-400" />
+                                        <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'rgba(212,175,90,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            <QrCode className="w-4 h-4 text-[#D4AF5A]" />
                                         </div>
                                         <h3 style={{ fontSize: '17px', fontWeight: 800, margin: 0 }}>{expandedQr.label} QR Code</h3>
                                     </div>
@@ -1141,7 +1140,7 @@ export default function OnboardingIndex({ user, designs, shipping_rates, payment
                                         Account Name: <strong style={{ color: '#fff' }}>{expandedQr.name}</strong>
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '6px' }}>
-                                        <code style={{ fontSize: '15px', fontWeight: 800, color: '#34d399', background: 'rgba(52,211,153,0.1)', padding: '6px 12px', borderRadius: '8px', letterSpacing: '0.05em' }}>
+                                        <code style={{ fontSize: '15px', fontWeight: 800, color: '#D4AF5A', background: 'rgba(212,175,90,0.12)', padding: '6px 12px', borderRadius: '8px', letterSpacing: '0.05em' }}>
                                             {expandedQr.number}
                                         </code>
                                         <button

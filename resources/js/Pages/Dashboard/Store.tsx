@@ -5,6 +5,7 @@ import { useState, useRef, useMemo } from 'react';
 import { router } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Target, ShoppingBag, Pencil, Sparkles, Camera, Search, X } from 'lucide-react';
+import { useTheme } from '@/Contexts/ThemeContext';
 
 interface VariantGroup {
     name: string;
@@ -57,6 +58,8 @@ function generateCombinations(groups: VariantGroup[]): VariantCombination[] {
 
 export default function Store() {
     const { props } = usePage<any>();
+    const { resolvedTheme } = useTheme();
+    const isDark = resolvedTheme === 'dark';
     const products: Product[] = props.products || [];
     const reports: any[] = props.reports || [];
     
@@ -308,13 +311,25 @@ export default function Store() {
     const serviceItems = filteredProducts.filter(p => p.listing_type === 'service');
 
     const inputStyle: React.CSSProperties = {
-        width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
-        borderRadius: '10px', padding: '12px', color: 'white', outline: 'none', boxSizing: 'border-box',
-        fontFamily: 'inherit', fontSize: '14px',
+        width: '100%',
+        background: isDark ? '#1B1B1F' : '#F8F6F1',
+        border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8',
+        borderRadius: '10px',
+        padding: '12px',
+        color: isDark ? '#F8F7F2' : '#17171A',
+        outline: 'none',
+        boxSizing: 'border-box',
+        fontFamily: 'inherit',
+        fontSize: '14px',
     };
     const labelStyle: React.CSSProperties = {
-        display: 'block', fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.45)',
-        textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '6px',
+        display: 'block',
+        fontSize: '11px',
+        fontWeight: 700,
+        color: isDark ? '#B5B1A8' : '#5F5D57',
+        textTransform: 'uppercase',
+        letterSpacing: '0.08em',
+        marginBottom: '6px',
     };
 
     const renderListingCard = (product: Product) => {
@@ -329,33 +344,45 @@ export default function Store() {
         const cardCombos: any[] = Array.isArray(rawCombos) ? rawCombos : [];
 
         return (
-            <div key={product.id} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div
+                key={product.id}
+                style={{
+                    background: isDark ? '#151518' : '#FFFFFF',
+                    border: isDark ? '1px solid #2A2A2F' : '1px solid #E5E0D8',
+                    borderRadius: '16px',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.04)',
+                    transition: 'transform 0.2s, box-shadow 0.2s',
+                }}
+            >
                 {product.image_path ? (
                     <img src={`/storage/${product.image_path}`} alt={product.name} style={{ width: '100%', height: '140px', objectFit: 'cover' }} />
                 ) : (
-                    <div style={{ width: '100%', height: '140px', background: 'rgba(255,255,255,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px' }}>
-                        {product.listing_type === "service" ? <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> : <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
+                    <div style={{ width: '100%', height: '140px', background: isDark ? '#1B1B1F' : '#F5F3EE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px', color: isDark ? '#7E7A72' : '#9E9A92' }}>
+                        {product.listing_type === "service" ? <Target className="inline-block w-8 h-8" /> : <ShoppingBag className="inline-block w-8 h-8" />}
                     </div>
                 )}
                 <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <h4 style={{ fontWeight: 700, fontSize: '15px', margin: 0, flex: 1, paddingRight: '8px' }}>{product.name}</h4>
-                        <span style={{ color: product.is_price_variable ? '#a78bfa' : '#34d399', fontWeight: 800, fontSize: '14px', flexShrink: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                        <h4 style={{ fontWeight: 700, fontSize: '15px', margin: 0, flex: 1, color: isDark ? '#F8F7F2' : '#17171A' }}>{product.name}</h4>
+                        <span style={{ color: isDark ? '#D4AF5A' : '#A98225', fontWeight: 800, fontSize: '14px', flexShrink: 0 }}>
                             {product.is_price_variable ? 'Custom Quote' : `${product.listing_type === 'service' ? 'From ' : ''}₱${Number(product.price).toLocaleString()}`}
                         </span>
                     </div>
                     {product.service_delivery && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: '#a78bfa', fontWeight: 600 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: isDark ? '#D4AF5A' : '#A98225', fontWeight: 600 }}>
                             <span>⏱</span> {product.service_delivery}
                         </div>
                     )}
                     {!isService && product.stock !== null && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: product.stock > 0 ? '#34d399' : '#f87171', fontWeight: 600 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: product.stock > 0 ? (isDark ? '#34d399' : '#059669') : '#ef4444', fontWeight: 600 }}>
                             <span>📦</span> {product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
                         </div>
                     )}
                     {product.description && (
-                        <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', margin: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                        <p style={{ fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57', margin: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.5 }}>
                             {product.description}
                         </p>
                     )}
@@ -363,20 +390,20 @@ export default function Store() {
                     {cardAttributes.length > 0 && (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
                             {cardAttributes.map((g: any, i: number) => (
-                                <span key={i} style={{ background: 'rgba(124,58,237,0.15)', color: '#a78bfa', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', border: '1px solid rgba(124,58,237,0.25)' }}>
+                                <span key={i} style={{ background: isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)', color: isDark ? '#D4AF5A' : '#9E781E', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : 'rgba(201,162,39,0.25)'}` }}>
                                     {g?.name || 'Variant'}
                                 </span>
                             ))}
                             {cardCombos.length > 0 && (
-                                <span style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', border: '1px solid rgba(52,211,153,0.2)' }}>
+                                <span style={{ background: isDark ? 'rgba(52,211,153,0.1)' : 'rgba(5,150,105,0.08)', color: isDark ? '#34d399' : '#059669', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '99px', border: `1px solid ${isDark ? 'rgba(52,211,153,0.2)' : 'rgba(5,150,105,0.2)'}` }}>
                                     {cardCombos.length} combos
                                 </span>
                             )}
                         </div>
                     )}
                     <div style={{ marginTop: 'auto', display: 'flex', gap: '8px', paddingTop: '12px' }}>
-                        <button onClick={() => handleEdit(product)} style={{ flex: 1, background: 'rgba(255,255,255,0.08)', color: 'white', border: 'none', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Edit</button>
-                        <button onClick={() => handleDelete(product.id)} style={{ flex: 1, background: 'rgba(239,68,68,0.12)', color: '#f87171', border: 'none', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Delete</button>
+                        <button onClick={() => handleEdit(product)} style={{ flex: 1, background: isDark ? '#1B1B1F' : '#F5F3EE', color: isDark ? '#F8F7F2' : '#17171A', border: isDark ? '1px solid #2A2A2F' : '1px solid #D8D3C8', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s' }}>Edit</button>
+                        <button onClick={() => handleDelete(product.id)} style={{ flex: 1, background: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(239,68,68,0.08)', color: isDark ? '#f87171' : '#dc2626', border: `1px solid ${isDark ? 'rgba(239,68,68,0.25)' : 'rgba(239,68,68,0.2)'}`, padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s' }}>Delete</button>
                     </div>
                 </div>
             </div>
@@ -389,44 +416,88 @@ export default function Store() {
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap');
                 * { box-sizing: border-box; }
-                .type-toggle { display: flex; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 4px; gap: 4px; }
+                .type-toggle { display: flex; background: ${isDark ? '#1B1B1F' : '#F5F3EE'}; border: 1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}; border-radius: 12px; padding: 4px; gap: 4px; }
                 .type-btn { flex: 1; padding: 10px 16px; border: none; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; font-family: inherit; }
-                .type-btn.active-product { background: linear-gradient(135deg, #059669, #047857); color: white; }
-                .type-btn.active-service { background: linear-gradient(135deg, #7c3aed, #6d28d9); color: white; }
-                .type-btn.inactive { background: transparent; color: rgba(255,255,255,0.4); }
-                .type-btn:hover.inactive { color: white; background: rgba(255,255,255,0.06); }
+                .type-btn.active-product { background: linear-gradient(135deg, #059669, #047857); color: #FFFFFF; box-shadow: 0 2px 10px rgba(5,150,105,0.25); }
+                .type-btn.active-service { background: linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%); color: #0D0D0F; font-weight: 800; box-shadow: 0 2px 10px rgba(212,175,90,0.25); }
+                .type-btn.inactive { background: transparent; color: ${isDark ? '#7E7A72' : '#8A867E'}; }
+                .type-btn:hover.inactive { color: ${isDark ? '#F8F7F2' : '#17171A'}; background: ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'}; }
                 .section-header { display: flex; align-items: center; gap: 10px; margin: 28px 0 16px; }
-                .section-divider { flex: 1; height: 1px; background: rgba(255,255,255,0.07); }
+                .section-divider { flex: 1; height: 1px; background: ${isDark ? '#2A2A2F' : '#E5E0D8'}; }
                 
-                .filter-btn { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); padding: 8px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
-                .filter-btn.active { background: white; color: black; border-color: white; }
-                .filter-btn:hover:not(.active) { background: rgba(255,255,255,0.05); color: white; }
+                .filter-btn { background: ${isDark ? '#151518' : '#FFFFFF'}; border: 1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}; color: ${isDark ? '#B5B1A8' : '#5F5D57'}; padding: 8px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+                .filter-btn.active { background: linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%); color: #0D0D0F; border-color: #D4AF5A; box-shadow: 0 2px 10px rgba(212,175,90,0.25); }
+                .filter-btn:hover:not(.active) { background: ${isDark ? '#1B1B1F' : '#F5F3EE'}; color: ${isDark ? '#F8F7F2' : '#17171A'}; }
             `}</style>
 
             <div style={{ maxWidth: '860px', margin: '0 auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                     <div>
-                        <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0' }}>Your Digital Storefront</h2>
-                        <p style={{ color: 'rgba(255,255,255,0.5)', margin: 0 }}>List products for sale or offer services — visitors can buy, book, or inquire directly from your profile.</p>
+                        <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: isDark ? '#F8F7F2' : '#17171A' }}>Your Digital Storefront</h2>
+                        <p style={{ color: isDark ? '#B5B1A8' : '#5F5D57', margin: 0, fontSize: '14px', lineHeight: 1.5 }}>List products for sale or offer services — visitors can buy, book, or inquire directly from your profile.</p>
                     </div>
                     {mainTab === 'listings' && (
-                        <button onClick={handleAddNew} style={{ background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', color: 'white', border: 'none', padding: '12px 24px', borderRadius: '12px', fontWeight: 700, cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ fontSize: '18px' }}>+</span> Add Listing
+                        <button
+                            onClick={handleAddNew}
+                            className="w-full sm:w-auto"
+                            style={{
+                                background: 'linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%)',
+                                color: '#0D0D0F',
+                                border: 'none',
+                                padding: '12px 24px',
+                                borderRadius: '12px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '8px',
+                                boxShadow: '0 4px 16px rgba(212,175,90,0.25)',
+                            }}
+                        >
+                            <span style={{ fontSize: '18px', lineHeight: 1 }}>+</span> Add Listing
                         </button>
                     )}
                 </div>
 
                 {/* ── TOP NAVIGATION TABS (Listings vs Reports) ────────────────── */}
-                <div style={{ display: 'flex', gap: '12px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '16px', marginBottom: '28px' }}>
+                <div style={{ display: 'flex', gap: '12px', borderBottom: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, paddingBottom: '16px', marginBottom: '28px', overflowX: 'auto' }}>
                     <button
                         onClick={() => setMainTab('listings')}
-                        style={{ background: mainTab === 'listings' ? 'rgba(255,255,255,0.1)' : 'transparent', border: mainTab === 'listings' ? '1px solid rgba(255,255,255,0.2)' : 'none', color: mainTab === 'listings' ? 'white' : 'rgba(255,255,255,0.5)', padding: '10px 20px', borderRadius: '12px', fontWeight: 700, fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                        style={{
+                            background: mainTab === 'listings' ? (isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)') : 'transparent',
+                            border: mainTab === 'listings' ? `1px solid ${isDark ? '#D4AF5A' : '#C9A227'}` : '1px solid transparent',
+                            color: mainTab === 'listings' ? (isDark ? '#D4AF5A' : '#9E781E') : (isDark ? '#B5B1A8' : '#5F5D57'),
+                            padding: '10px 20px',
+                            borderRadius: '12px',
+                            fontWeight: 700,
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            whiteSpace: 'nowrap',
+                        }}
                     >
                         <ShoppingBag className="w-4 h-4" /> Store Listings ({products.length})
                     </button>
                     <button
                         onClick={() => setMainTab('reports')}
-                        style={{ background: mainTab === 'reports' ? 'rgba(239,68,68,0.15)' : 'transparent', border: mainTab === 'reports' ? '1px solid rgba(239,68,68,0.3)' : 'none', color: mainTab === 'reports' ? '#f87171' : 'rgba(255,255,255,0.5)', padding: '10px 20px', borderRadius: '12px', fontWeight: 700, fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                        style={{
+                            background: mainTab === 'reports' ? (isDark ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.08)') : 'transparent',
+                            border: mainTab === 'reports' ? '1px solid rgba(239,68,68,0.3)' : '1px solid transparent',
+                            color: mainTab === 'reports' ? '#ef4444' : (isDark ? '#B5B1A8' : '#5F5D57'),
+                            padding: '10px 20px',
+                            borderRadius: '12px',
+                            fontWeight: 700,
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            whiteSpace: 'nowrap',
+                        }}
                     >
                         <span>🚩</span> Customer Reports ({reports.length})
                         {pendingReportsCount > 0 && (
@@ -448,7 +519,7 @@ export default function Store() {
                                         style={{
                                             position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)',
                                             width: '16px', height: '16px',
-                                            color: searchQuery ? '#a78bfa' : 'rgba(255,255,255,0.3)',
+                                            color: searchQuery ? (isDark ? '#D4AF5A' : '#C9A227') : (isDark ? '#7E7A72' : '#9E9A92'),
                                             transition: 'color 0.2s', pointerEvents: 'none',
                                         }}
                                     />
@@ -460,13 +531,13 @@ export default function Store() {
                                         placeholder="Search your listings…"
                                         style={{
                                             width: '100%', boxSizing: 'border-box',
-                                            background: 'rgba(255,255,255,0.05)',
-                                            border: searchQuery ? '1px solid rgba(124,58,237,0.5)' : '1px solid rgba(255,255,255,0.1)',
+                                            background: isDark ? '#151518' : '#FFFFFF',
+                                            border: searchQuery ? `1px solid ${isDark ? '#D4AF5A' : '#C9A227'}` : `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
                                             borderRadius: '12px',
                                             padding: '12px 44px',
-                                            color: 'white', fontSize: '14px', outline: 'none',
+                                            color: isDark ? '#F8F7F2' : '#17171A', fontSize: '14px', outline: 'none',
                                             transition: 'border-color 0.2s, box-shadow 0.2s',
-                                            boxShadow: searchQuery ? '0 0 0 3px rgba(124,58,237,0.12)' : 'none',
+                                            boxShadow: searchQuery ? (isDark ? '0 0 0 3px rgba(212,175,90,0.15)' : '0 0 0 3px rgba(201,162,39,0.15)') : 'none',
                                             fontFamily: 'inherit',
                                         }}
                                     />
@@ -475,7 +546,8 @@ export default function Store() {
                                             onClick={() => setSearchQuery('')}
                                             style={{
                                                 position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                                                background: 'rgba(255,255,255,0.1)', border: 'none', color: 'rgba(255,255,255,0.6)',
+                                                background: isDark ? 'rgba(255,255,255,0.1)' : '#ECE9E0',
+                                                border: 'none', color: isDark ? '#B5B1A8' : '#5F5D57',
                                                 width: '22px', height: '22px', borderRadius: '50%', cursor: 'pointer',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             }}
@@ -487,24 +559,24 @@ export default function Store() {
                                 </div>
 
                                 {/* Type Filter Buttons */}
-                                <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+                                <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
                                     <button className={`filter-btn ${viewFilter === 'all' ? 'active' : ''}`} onClick={() => setViewFilter('all')}>
                                         All Listings
                                     </button>
                                     <button className={`filter-btn ${viewFilter === 'product' ? 'active' : ''}`} onClick={() => setViewFilter("product")}>
-                                        <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Products Only
+                                        <ShoppingBag className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Products Only
                                     </button>
                                     <button className={`filter-btn ${viewFilter === 'service' ? 'active' : ''}`} onClick={() => setViewFilter("service")}>
-                                        <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Services Only
+                                        <Target className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Services Only
                                     </button>
                                 </div>
 
                                 {/* Result count */}
                                 {searchQuery.trim() && (
-                                    <div style={{ marginBottom: '24px', fontSize: '12px', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>
+                                    <div style={{ marginBottom: '24px', fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57', fontWeight: 600 }}>
                                         {filteredProducts.length === 0
-                                            ? <span>No listings match <em style={{ color: '#a78bfa', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
-                                            : <span>Showing <strong style={{ color: '#a78bfa' }}>{filteredProducts.length}</strong> of <strong>{products.length}</strong> listings for <em style={{ color: '#a78bfa', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
+                                            ? <span>No listings match <em style={{ color: isDark ? '#D4AF5A' : '#A98225', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
+                                            : <span>Showing <strong style={{ color: isDark ? '#D4AF5A' : '#A98225' }}>{filteredProducts.length}</strong> of <strong>{products.length}</strong> listings for <em style={{ color: isDark ? '#D4AF5A' : '#A98225', fontStyle: 'normal' }}>"{searchQuery}"</em></span>
                                         }
                                     </div>
                                 )}
@@ -517,8 +589,8 @@ export default function Store() {
                         {(viewFilter === 'all' || viewFilter === 'product') && productItems.length > 0 && (
                             <div style={{ marginBottom: '32px' }}>
                                 <div className="section-header">
-                                    <span style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', display: 'flex', alignItems: 'center', gap: "6px" }}>
-                                        <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /> PRODUCTS <span style={{ background: "rgba(5,150,105,0.15)", color: '#34d399', fontSize: '10px', padding: '2px 8px', borderRadius: '99px', border: '1px solid rgba(5,150,105,0.3)' }}>{productItems.length}</span>
+                                    <span style={{ fontSize: '13px', fontWeight: 800, color: isDark ? '#34d399' : '#059669', display: 'flex', alignItems: 'center', gap: "6px" }}>
+                                        <ShoppingBag className="inline-block w-4 h-4 mr-1 align-text-bottom" /> PRODUCTS <span style={{ background: isDark ? "rgba(5,150,105,0.15)" : "rgba(5,150,105,0.08)", color: isDark ? '#34d399' : '#059669', fontSize: '10px', padding: '2px 8px', borderRadius: '99px', border: `1px solid ${isDark ? 'rgba(5,150,105,0.3)' : 'rgba(5,150,105,0.2)'}` }}>{productItems.length}</span>
                                     </span>
                                     <div className="section-divider" />
                                 </div>
@@ -532,8 +604,8 @@ export default function Store() {
                         {(viewFilter === 'all' || viewFilter === 'service') && serviceItems.length > 0 && (
                             <div style={{ marginBottom: '32px' }}>
                                 <div className="section-header">
-                                    <span style={{ fontSize: '13px', fontWeight: 800, color: '#a78bfa', display: 'flex', alignItems: 'center', gap: "6px" }}>
-                                        <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> SERVICES <span style={{ background: "rgba(124,58,237,0.15)", color: '#a78bfa', fontSize: '10px', padding: '2px 8px', borderRadius: '99px', border: '1px solid rgba(124,58,237,0.3)' }}>{serviceItems.length}</span>
+                                    <span style={{ fontSize: '13px', fontWeight: 800, color: isDark ? '#D4AF5A' : '#A98225', display: 'flex', alignItems: 'center', gap: "6px" }}>
+                                        <Target className="inline-block w-4 h-4 mr-1 align-text-bottom" /> SERVICES <span style={{ background: isDark ? "rgba(212,175,90,0.12)" : "rgba(201,162,39,0.08)", color: isDark ? '#D4AF5A' : '#9E781E', fontSize: '10px', padding: '2px 8px', borderRadius: '99px', border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : 'rgba(201,162,39,0.25)'}` }}>{serviceItems.length}</span>
                                     </span>
                                     <div className="section-divider" />
                                 </div>
@@ -546,7 +618,7 @@ export default function Store() {
                         {/* ── EMPTY STATES ──────────────────────────────────────── */}
                         {products.length === 0 && (
                             <EmptyState
-                                icon={<ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" />}
+                                icon={<ShoppingBag className="inline-block w-6 h-6" />}
                                 title="Your store is empty"
                                 description="Add your first product or service listing. Visitors on your public profile will see it in your store section."
                                 actionLabel="+ Add Your First Listing"
@@ -555,12 +627,12 @@ export default function Store() {
                         )}
 
                         {products.length > 0 && searchQuery.trim() && filteredProducts.length === 0 && (
-                            <div style={{ textAlign: 'center', padding: '60px 20px', color: 'rgba(255,255,255,0.35)' }}>
+                            <div style={{ textAlign: 'center', padding: '60px 20px', color: isDark ? '#7E7A72' : '#9E9A92' }}>
                                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
                                     <Search style={{ width: '44px', height: '44px', opacity: 0.3 }} />
                                 </div>
-                                <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '6px' }}>No listings found</div>
-                                <div style={{ fontSize: '13px' }}>Nothing matched <em style={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'normal' }}>"{searchQuery}"</em>. Try a different keyword.</div>
+                                <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '6px', color: isDark ? '#F8F7F2' : '#17171A' }}>No listings found</div>
+                                <div style={{ fontSize: '13px' }}>Nothing matched <em style={{ color: isDark ? '#D4AF5A' : '#A98225', fontStyle: 'normal' }}>"{searchQuery}"</em>. Try a different keyword.</div>
                             </div>
                         )}
                     </>
@@ -587,13 +659,13 @@ export default function Store() {
                                 {reports
                                     .filter((r: any) => reportFilter === 'all' || r.status === reportFilter)
                                     .map((report: any) => (
-                                        <div key={report.id} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                        <div key={report.id} style={{ background: isDark ? '#151518' : '#FFFFFF', border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, borderRadius: '16px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px', boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.04)' }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
                                                 <div>
                                                     <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f87171' }}>
                                                         {report.reason}
                                                     </span>
-                                                    <h4 style={{ fontSize: '16px', fontWeight: 800, margin: '2px 0 0', color: 'white' }}>
+                                                    <h4 style={{ fontSize: '16px', fontWeight: 800, margin: '2px 0 0', color: isDark ? '#F8F7F2' : '#17171A' }}>
                                                         {report.product ? `Item: ${report.product.name}` : 'General Store Report'}
                                                     </h4>
                                                 </div>
@@ -607,18 +679,18 @@ export default function Store() {
                                                 </span>
                                             </div>
 
-                                            <p style={{ background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px', padding: '14px', fontSize: '13px', color: 'rgba(255,255,255,0.8)', margin: 0, lineHeight: 1.6 }}>
+                                            <p style={{ background: isDark ? '#1B1B1F' : '#F8F6F1', border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, borderRadius: '12px', padding: '14px', fontSize: '13px', color: isDark ? '#F8F7F2' : '#17171A', margin: 0, lineHeight: 1.6 }}>
                                                 "{report.details}"
                                             </p>
 
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '12px', flexWrap: 'wrap', gap: '10px' }}>
-                                                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)' }}>
-                                                    Reported by <strong style={{ color: 'white' }}>{report.reporter_name}</strong> ({report.reporter_email}) · {new Date(report.created_at).toLocaleDateString()}
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, paddingTop: '12px', flexWrap: 'wrap', gap: '10px' }}>
+                                                <div style={{ fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
+                                                    Reported by <strong style={{ color: isDark ? '#F8F7F2' : '#17171A' }}>{report.reporter_name}</strong> ({report.reporter_email}) · {new Date(report.created_at).toLocaleDateString()}
                                                 </div>
                                                 <div style={{ display: 'flex', gap: '8px' }}>
                                                     <a
                                                         href={`mailto:${report.reporter_email}?subject=Regarding your store report on ${encodeURIComponent(report.product?.name || 'our store')}`}
-                                                        style={{ background: 'rgba(255,255,255,0.08)', color: 'white', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                                        style={{ background: isDark ? '#1B1B1F' : '#F5F3EE', color: isDark ? '#F8F7F2' : '#17171A', border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`, padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
                                                     >
                                                         ✉️ Contact Customer
                                                     </a>
@@ -651,18 +723,48 @@ export default function Store() {
             {/* ── MODAL: ADD / EDIT FORM ────────────────────────────────────── */}
             <AnimatePresence>
                 {isModalOpen && (
-                    <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                    <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
                         <motion.div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={handleCancel} />
                         <motion.div
                             initial={{ opacity: 0, scale: 0.95, y: 20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.95, y: 20 }}
                             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                            style={{ background: '#0b1120', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '24px', width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto', position: 'relative', zIndex: 101, padding: '32px' }}
+                            style={{
+                                background: isDark ? '#151518' : '#FFFFFF',
+                                border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`,
+                                borderRadius: '24px',
+                                width: '100%',
+                                maxWidth: '620px',
+                                maxHeight: '90dvh',
+                                overflowY: 'auto',
+                                position: 'relative',
+                                zIndex: 101,
+                                padding: '28px',
+                                boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.6)' : '0 25px 60px rgba(0,0,0,0.15)',
+                            }}
                         >
-                            <button onClick={handleCancel} style={{ position: 'absolute', top: '24px', right: '24px', background: 'rgba(255,255,255,0.1)', color: 'white', border: 'none', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>✕</button>
+                            <button
+                                onClick={handleCancel}
+                                style={{
+                                    position: 'absolute',
+                                    top: '20px',
+                                    right: '20px',
+                                    background: isDark ? '#1B1B1F' : '#F5F3EE',
+                                    color: isDark ? '#F8F7F2' : '#17171A',
+                                    border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`,
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '50%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s',
+                                }}
+                            >✕</button>
                             
-                            <h3 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '24px', marginTop: 0 }}>
+                            <h3 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '24px', marginTop: 0, color: isDark ? '#F8F7F2' : '#17171A' }}>
                                 {isEditing ? <><Pencil className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Edit Listing</> : <><Sparkles className="inline-block w-5 h-5 mr-1 align-text-bottom" /> New Listing</>}
                             </h3>
 
@@ -673,14 +775,14 @@ export default function Store() {
                                     <label style={labelStyle}>Listing Type</label>
                                     <div className="type-toggle">
                                         <button type="button" onClick={() => setData('listing_type', 'product')} className={`type-btn ${!isService ? 'active-product' : 'inactive'}`}>
-                                            <ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Product / Item
+                                            <ShoppingBag className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Product / Item
                                         </button>
                                         <button type="button" onClick={() => setData('listing_type', 'service')} className={`type-btn ${isService ? 'active-service' : 'inactive'}`}>
-                                            <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> Service / Gig
+                                            <Target className="inline-block w-4 h-4 mr-1 align-text-bottom" /> Service / Gig
                                         </button>
                                     </div>
                                     {isService && (
-                                        <p style={{ fontSize: '12px', color: '#a78bfa', marginTop: '8px', marginBottom: 0 }}>
+                                        <p style={{ fontSize: '12px', color: isDark ? '#D4AF5A' : '#A98225', marginTop: '8px', marginBottom: 0 }}>
                                             Services show a "Book Now" button and let you describe your delivery method.
                                         </p>
                                     )}
@@ -692,19 +794,19 @@ export default function Store() {
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
                                         {/* Cover / Primary Image */}
                                         <div style={{ position: 'relative' }}>
-                                            <div onClick={() => fileInputRef.current?.click()} style={{ width: '80px', height: '80px', borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px dashed rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden' }}>
+                                            <div onClick={() => fileInputRef.current?.click()} style={{ width: '80px', height: '80px', borderRadius: '12px', background: isDark ? '#1B1B1F' : '#F8F6F1', border: `1px dashed ${isDark ? '#3A3A40' : '#D0CBC0'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden' }}>
                                                 {imagePreview ? (
                                                     <img src={imagePreview} alt="Cover Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                 ) : (
-                                                    <span style={{ fontSize: '26px' }}>{isService ? <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" /> : <Camera className="inline-block w-5 h-5 mr-1 align-text-bottom" />}</span>
+                                                    <span style={{ fontSize: '26px', color: isDark ? '#7E7A72' : '#9E9A92' }}>{isService ? <Target className="inline-block w-6 h-6" /> : <Camera className="inline-block w-6 h-6" />}</span>
                                                 )}
                                             </div>
-                                            <span style={{ position: 'absolute', bottom: '4px', left: '4px', background: 'rgba(0,0,0,0.7)', color: '#34d399', fontSize: '9px', fontWeight: 800, padding: '2px 5px', borderRadius: '4px' }}>Main</span>
+                                            <span style={{ position: 'absolute', bottom: '4px', left: '4px', background: isDark ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)', color: isDark ? '#34d399' : '#059669', fontSize: '9px', fontWeight: 800, padding: '2px 5px', borderRadius: '4px', border: `1px solid ${isDark ? 'rgba(52,211,153,0.3)' : 'rgba(5,150,105,0.3)'}` }}>Main</span>
                                         </div>
 
                                         {/* Retained Server Images */}
                                         {retainedImages.map((path, idx) => (
-                                            <div key={`ret-${idx}`} style={{ position: 'relative', width: '80px', height: '80px', borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)' }}>
+                                            <div key={`ret-${idx}`} style={{ position: 'relative', width: '80px', height: '80px', borderRadius: '12px', overflow: 'hidden', border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}` }}>
                                                 <img src={`/storage/${path}`} alt="Gallery thumbnail" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                 <button type="button" onClick={() => removeRetainedImage(path)} style={{ position: 'absolute', top: '4px', right: '4px', background: 'rgba(239,68,68,0.9)', color: 'white', border: 'none', width: '20px', height: '20px', borderRadius: '50%', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
                                             </div>
@@ -712,7 +814,7 @@ export default function Store() {
 
                                         {/* Newly Selected Local Images */}
                                         {newImagePreviews.map((preview, idx) => (
-                                            <div key={`new-${idx}`} style={{ position: 'relative', width: '80px', height: '80px', borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(52,211,153,0.4)' }}>
+                                            <div key={`new-${idx}`} style={{ position: 'relative', width: '80px', height: '80px', borderRadius: '12px', overflow: 'hidden', border: `1px solid ${isDark ? '#D4AF5A' : '#C9A227'}` }}>
                                                 <img src={preview} alt="New upload preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                 <button type="button" onClick={() => removeNewImage(idx)} style={{ position: 'absolute', top: '4px', right: '4px', background: 'rgba(239,68,68,0.9)', color: 'white', border: 'none', width: '20px', height: '20px', borderRadius: '50%', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
                                             </div>
@@ -720,7 +822,7 @@ export default function Store() {
 
                                         {/* Add More Button */}
                                         {(retainedImages.length + newImagePreviews.length) < 5 && (
-                                            <div onClick={() => multiFileInputRef.current?.click()} style={{ width: '80px', height: '80px', borderRadius: '12px', background: 'rgba(255,255,255,0.02)', border: '1px dashed rgba(255,255,255,0.2)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontWeight: 600 }}>
+                                            <div onClick={() => multiFileInputRef.current?.click()} style={{ width: '80px', height: '80px', borderRadius: '12px', background: isDark ? '#1B1B1F' : '#F8F6F1', border: `1px dashed ${isDark ? '#3A3A40' : '#D0CBC0'}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: isDark ? '#B5B1A8' : '#5F5D57', fontSize: '12px', fontWeight: 600 }}>
                                                 <span style={{ fontSize: '20px' }}>+</span>
                                                 <span>Add Extra</span>
                                             </div>
@@ -730,31 +832,31 @@ export default function Store() {
                                     <input type="file" ref={fileInputRef} style={{ display: 'none' }} accept="image/*" onChange={handleImageChange} />
                                     <input type="file" ref={multiFileInputRef} style={{ display: 'none' }} accept="image/*" multiple onChange={handleMultiImagesChange} />
 
-                                    <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', marginTop: '4px', marginBottom: 0 }}>
+                                    <p style={{ fontSize: '11px', color: isDark ? '#7E7A72' : '#8A867E', marginTop: '4px', marginBottom: 0 }}>
                                         First image is primary. Upload up to 5 detailed photos/views of your item.
                                     </p>
-                                    {errors.image && <p style={{ color: '#f87171', fontSize: '12px', margin: '4px 0 0' }}>{errors.image}</p>}
+                                    {errors.image && <p style={{ color: '#ef4444', fontSize: '12px', margin: '4px 0 0' }}>{errors.image}</p>}
                                 </div>
 
                                 {/* Name & Price */}
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label style={labelStyle}>{isService ? 'Service Name' : 'Product Name'}</label>
                                         <input style={inputStyle} type="text" required value={data.name} onChange={e => setData('name', e.target.value)} placeholder={isService ? 'e.g. Brand Strategy Session' : 'e.g. Website Audit Report'} />
-                                        {errors.name && <p style={{ color: '#f87171', fontSize: '12px', marginTop: '4px' }}>{errors.name}</p>}
+                                        {errors.name && <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>{errors.name}</p>}
                                     </div>
                                     <div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                                             <label style={{ ...labelStyle, marginBottom: 0 }}>{isService ? 'Starting Price (₱)' : 'Price (₱)'}</label>
                                             {isService && (
-                                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px', color: 'rgba(255,255,255,0.7)' }}>
-                                                    <input type="checkbox" checked={data.is_price_variable} onChange={e => { setData('is_price_variable', e.target.checked); if (e.target.checked) setData('price', ''); }} style={{ accentColor: '#7c3aed' }} />
+                                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px', color: isDark ? '#B5B1A8' : '#5F5D57' }}>
+                                                    <input type="checkbox" checked={data.is_price_variable} onChange={e => { setData('is_price_variable', e.target.checked); if (e.target.checked) setData('price', ''); }} style={{ accentColor: '#D4AF5A' }} />
                                                     Custom Quote
                                                 </label>
                                             )}
                                         </div>
                                         <input style={{ ...inputStyle, opacity: data.is_price_variable ? 0.4 : 1 }} type="number" required={!data.is_price_variable} disabled={data.is_price_variable} min="0" step="0.01" value={data.is_price_variable ? '' : data.price} onChange={e => setData('price', e.target.value)} placeholder={data.is_price_variable ? 'N/A' : 'e.g. 5000'} />
-                                        {errors.price && <p style={{ color: '#f87171', fontSize: '12px', marginTop: '4px' }}>{errors.price}</p>}
+                                        {errors.price && <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>{errors.price}</p>}
                                     </div>
                                 </div>
 
@@ -763,7 +865,7 @@ export default function Store() {
                                     <div>
                                         <label style={labelStyle}>Available Stock</label>
                                         <input style={inputStyle} type="number" min="0" step="1" value={data.stock} onChange={e => setData('stock', e.target.value ? Number(e.target.value) : '')} placeholder="Leave blank if unlimited" />
-                                        {errors.stock && <p style={{ color: '#f87171', fontSize: '12px', marginTop: '4px' }}>{errors.stock}</p>}
+                                        {errors.stock && <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>{errors.stock}</p>}
                                     </div>
                                 )}
 
@@ -772,11 +874,11 @@ export default function Store() {
                                     <div>
                                         <label style={labelStyle}>How is it delivered?</label>
                                         <input style={inputStyle} type="text" value={data.service_delivery} onChange={e => setData('service_delivery', e.target.value)} placeholder="e.g. '1-hour Zoom session' · 'Delivered in 3 business days'" />
-                                        {errors.service_delivery && <p style={{ color: '#f87171', fontSize: '12px', marginTop: '4px' }}>{errors.service_delivery}</p>}
+                                        {errors.service_delivery && <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>{errors.service_delivery}</p>}
                                     </div>
                                 )}
 
-                                 {/* Description */}
+                                {/* Description */}
                                 <div>
                                     <label style={labelStyle}>Description</label>
                                     <textarea style={{ ...inputStyle, resize: 'vertical', minHeight: '100px' }} rows={4} value={data.description} onChange={e => setData('description', e.target.value)} placeholder={isService ? 'Describe what the client gets, your process, and expected outcomes...' : 'Describe your product or item...'} />
@@ -790,14 +892,14 @@ export default function Store() {
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                             <div>
                                                 <label style={{ ...labelStyle, marginBottom: '2px' }}>Product Variants</label>
-                                                <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', margin: 0 }}>
+                                                <p style={{ fontSize: '11px', color: isDark ? '#7E7A72' : '#8A867E', margin: 0 }}>
                                                     Add variant groups (e.g. Color, Size, Material). Each combination gets its own price &amp; stock.
                                                 </p>
                                             </div>
                                             <button
                                                 type="button"
                                                 onClick={addVariantGroup}
-                                                style={{ background: 'rgba(124,58,237,0.15)', color: '#a78bfa', border: '1px solid rgba(124,58,237,0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
+                                                style={{ background: isDark ? 'rgba(212,175,90,0.12)' : 'rgba(201,162,39,0.08)', color: isDark ? '#D4AF5A' : '#9E781E', border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : 'rgba(201,162,39,0.25)'}`, padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
                                             >
                                                 + Add Variant Group
                                             </button>
@@ -807,7 +909,7 @@ export default function Store() {
                                         {data.attributes.length > 0 && (
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                                 {data.attributes.map((group, gIdx) => (
-                                                    <div key={gIdx} style={{ background: 'rgba(124,58,237,0.06)', border: '1px solid rgba(124,58,237,0.2)', borderRadius: '12px', padding: '14px' }}>
+                                                    <div key={gIdx} style={{ background: isDark ? 'rgba(212,175,90,0.05)' : 'rgba(201,162,39,0.04)', border: `1px solid ${isDark ? 'rgba(212,175,90,0.2)' : 'rgba(201,162,39,0.2)'}`, borderRadius: '12px', padding: '14px' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '10px' }}>
                                                             <input
                                                                 style={{ ...inputStyle, flex: 1, fontSize: '13px', fontWeight: 700 }}
@@ -815,26 +917,26 @@ export default function Store() {
                                                                 value={group.name}
                                                                 onChange={e => updateGroupName(gIdx, e.target.value)}
                                                             />
-                                                            <button type="button" onClick={() => removeVariantGroup(gIdx)} style={{ background: 'rgba(239,68,68,0.15)', border: 'none', color: '#f87171', width: '34px', height: '34px', borderRadius: '8px', cursor: 'pointer', fontWeight: 800, flexShrink: 0 }}>✕</button>
+                                                            <button type="button" onClick={() => removeVariantGroup(gIdx)} style={{ background: isDark ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.1)', border: 'none', color: isDark ? '#f87171' : '#dc2626', width: '34px', height: '34px', borderRadius: '8px', cursor: 'pointer', fontWeight: 800, flexShrink: 0 }}>✕</button>
                                                         </div>
                                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                                                             {group.options.map((opt, oIdx) => (
-                                                                <div key={oIdx} style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '99px', padding: '4px 4px 4px 12px', gap: '4px' }}>
+                                                                <div key={oIdx} style={{ display: 'flex', alignItems: 'center', background: isDark ? '#151518' : '#FFFFFF', border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`, borderRadius: '99px', padding: '4px 4px 4px 12px', gap: '4px' }}>
                                                                     <input
-                                                                        style={{ background: 'transparent', border: 'none', color: 'white', outline: 'none', fontSize: '13px', fontWeight: 600, width: `${Math.max(40, opt.length * 9)}px`, minWidth: '40px', maxWidth: '120px' }}
+                                                                        style={{ background: 'transparent', border: 'none', color: isDark ? '#F8F7F2' : '#17171A', outline: 'none', fontSize: '13px', fontWeight: 600, width: `${Math.max(40, opt.length * 9)}px`, minWidth: '40px', maxWidth: '120px' }}
                                                                         placeholder="Option"
                                                                         value={opt}
                                                                         onChange={e => updateOption(gIdx, oIdx, e.target.value)}
                                                                     />
                                                                     {group.options.length > 1 && (
-                                                                        <button type="button" onClick={() => removeOption(gIdx, oIdx)} style={{ background: 'rgba(239,68,68,0.2)', border: 'none', color: '#f87171', width: '20px', height: '20px', borderRadius: '50%', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontWeight: 800 }}>✕</button>
+                                                                        <button type="button" onClick={() => removeOption(gIdx, oIdx)} style={{ background: isDark ? 'rgba(239,68,68,0.2)' : 'rgba(239,68,68,0.1)', border: 'none', color: isDark ? '#f87171' : '#dc2626', width: '20px', height: '20px', borderRadius: '50%', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontWeight: 800 }}>✕</button>
                                                                     )}
                                                                 </div>
                                                             ))}
                                                             <button
                                                                 type="button"
                                                                 onClick={() => addOption(gIdx)}
-                                                                style={{ background: 'transparent', border: '1px dashed rgba(167,139,250,0.4)', color: '#a78bfa', borderRadius: '99px', padding: '4px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                                                style={{ background: 'transparent', border: `1px dashed ${isDark ? 'rgba(212,175,90,0.5)' : 'rgba(201,162,39,0.5)'}`, color: isDark ? '#D4AF5A' : '#9E781E', borderRadius: '99px', padding: '4px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                                                             >
                                                                 + Add Option
                                                             </button>
@@ -847,20 +949,20 @@ export default function Store() {
                                         {/* Combination Matrix */}
                                         {data.variant_combinations.length > 0 && (
                                             <div>
-                                                <label style={{ ...labelStyle, color: '#34d399' }}>
+                                                <label style={{ ...labelStyle, color: isDark ? '#34d399' : '#059669' }}>
                                                     Variant Pricing &amp; Stock ({data.variant_combinations.length} combinations)
                                                 </label>
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '320px', overflowY: 'auto', paddingRight: '4px' }}>
                                                     {/* Header */}
                                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 70px 90px', gap: '6px', padding: '0 4px' }}>
-                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Combination</span>
-                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Price (₱)</span>
-                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Stock</span>
-                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>SKU (opt.)</span>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase' }}>Combination</span>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase' }}>Price (₱)</span>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase' }}>Stock</span>
+                                                        <span style={{ fontSize: '10px', fontWeight: 800, color: isDark ? '#7E7A72' : '#8A867E', textTransform: 'uppercase' }}>SKU (opt.)</span>
                                                     </div>
                                                     {data.variant_combinations.map((combo, cIdx) => (
-                                                        <div key={cIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 70px 90px', gap: '6px', alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '10px', padding: '8px 10px' }}>
-                                                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#a78bfa' }}>
+                                                        <div key={cIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 70px 90px', gap: '6px', alignItems: 'center', background: isDark ? '#1B1B1F' : '#F8F6F1', border: `1px solid ${isDark ? '#2A2A2F' : '#E5E0D8'}`, borderRadius: '10px', padding: '8px 10px' }}>
+                                                            <span style={{ fontSize: '12px', fontWeight: 700, color: isDark ? '#D4AF5A' : '#A98225' }}>
                                                                 {Object.values(combo.combination).join(' · ')}
                                                             </span>
                                                             <input
@@ -895,7 +997,7 @@ export default function Store() {
                                         )}
 
                                         {data.attributes.length === 0 && (
-                                            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', margin: 0, padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px dashed rgba(255,255,255,0.08)', textAlign: 'center' }}>
+                                            <p style={{ fontSize: '11px', color: isDark ? '#7E7A72' : '#8A867E', margin: 0, padding: '12px', background: isDark ? '#1B1B1F' : '#F8F6F1', borderRadius: '10px', border: `1px dashed ${isDark ? '#2A2A2F' : '#E5E0D8'}`, textAlign: 'center' }}>
                                                 No variants defined. Click "+ Add Variant Group" to set options like Color, Size, or Material — each combination will have its own price &amp; stock.
                                             </p>
                                         )}
@@ -904,10 +1006,26 @@ export default function Store() {
 
                                 {/* Actions */}
                                 <div style={{ display: 'flex', gap: '12px', marginTop: '12px', justifyContent: 'flex-end' }}>
-                                    <button type="button" onClick={handleCancel} style={{ background: 'rgba(255,255,255,0.05)', color: 'white', border: 'none', padding: '12px 24px', borderRadius: '12px', fontWeight: 600, cursor: 'pointer', fontSize: '14px' }}>
+                                    <button type="button" onClick={handleCancel} style={{ background: isDark ? '#1B1B1F' : '#F5F3EE', color: isDark ? '#F8F7F2' : '#17171A', border: `1px solid ${isDark ? '#2A2A2F' : '#D8D3C8'}`, padding: '12px 24px', borderRadius: '12px', fontWeight: 700, cursor: 'pointer', fontSize: '14px', transition: 'all 0.15s' }}>
                                         Cancel
                                     </button>
-                                    <button type="submit" disabled={processing} style={{ background: isService ? 'linear-gradient(135deg, #7c3aed, #6d28d9)' : 'linear-gradient(135deg, #059669, #047857)', color: 'white', border: 'none', padding: '12px 32px', borderRadius: '12px', fontWeight: 700, cursor: 'pointer', opacity: processing ? 0.6 : 1, fontSize: '14px' }}>
+                                    <button
+                                        type="submit"
+                                        disabled={processing}
+                                        style={{
+                                            background: isService ? 'linear-gradient(135deg, #D4AF5A 0%, #C9A227 100%)' : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                            color: isService ? '#0D0D0F' : '#FFFFFF',
+                                            border: 'none',
+                                            padding: '12px 32px',
+                                            borderRadius: '12px',
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            opacity: processing ? 0.6 : 1,
+                                            fontSize: '14px',
+                                            boxShadow: isService ? '0 4px 16px rgba(212,175,90,0.25)' : '0 4px 16px rgba(5,150,105,0.25)',
+                                            transition: 'all 0.15s',
+                                        }}
+                                    >
                                         {processing ? 'Saving…' : isEditing ? 'Save Changes' : `Add ${isService ? 'Service' : 'Product'}`}
                                     </button>
                                 </div>

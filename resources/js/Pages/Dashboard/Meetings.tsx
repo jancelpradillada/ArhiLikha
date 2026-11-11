@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Head, Link, useForm, router, usePage } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { useTheme } from '@/Contexts/ThemeContext';
@@ -331,8 +331,25 @@ export default function Meetings({
         return pastBookings.filter(b => b.status === 'completed').length;
     }, [pastBookings]);
 
+    const tabsContainerRef = useRef<HTMLDivElement>(null);
+    const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+    const scrollTabToCenter = (tabKey: string) => {
+        const tabEl = tabRefs.current[tabKey];
+        const container = tabsContainerRef.current;
+        if (tabEl && container) {
+            const scrollLeft = tabEl.offsetLeft - (container.clientWidth / 2) + (tabEl.clientWidth / 2);
+            container.scrollTo({ left: Math.max(0, scrollLeft), behavior: 'smooth' });
+        }
+    };
+
+    useEffect(() => {
+        scrollTabToCenter(activeTab);
+    }, [activeTab]);
+
     const handleSwitchTab = (tab: 'upcoming' | 'types' | 'availability' | 'blocked' | 'history') => {
         setActiveTab(tab);
+        setTimeout(() => scrollTabToCenter(tab), 50);
         if (typeof window !== 'undefined' && window.innerWidth < 1024) {
             setTimeout(() => {
                 const target = document.getElementById('meetings-tab-content');
@@ -441,7 +458,7 @@ export default function Meetings({
                 </div>
 
                 {/* ── 4-Metric Operations Telemetry Strip ── */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Upcoming Bookings */}
                     <button
                         type="button"
@@ -618,7 +635,11 @@ export default function Meetings({
                 </div>
 
                 {/* ── Navigation Tabs ── */}
-                <div className="flex items-center gap-2 p-1.5 rounded-2xl t-bg-surface border t-border backdrop-blur-xl shadow-xl overflow-x-auto scrollbar-none">
+                <div 
+                    ref={tabsContainerRef}
+                    className="flex items-center gap-2 p-1.5 rounded-2xl t-bg-surface border t-border backdrop-blur-xl shadow-xl overflow-x-auto scrollbar-none scroll-smooth no-scrollbar"
+                    style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+                >
                     {[
                         { key: 'upcoming', label: 'Upcoming Meetings', count: upcomingBookings.length, icon: Calendar },
                         { key: 'types', label: 'Meeting Types', count: meetingTypes.length, icon: Clock },
@@ -631,9 +652,10 @@ export default function Meetings({
                         return (
                             <button
                                 key={tab.key}
+                                ref={el => { tabRefs.current[tab.key] = el; }}
                                 type="button"
                                 onClick={() => handleSwitchTab(tab.key as any)}
-                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
+                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
                                     isActive
                                         ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/20'
                                         : 't-text-secondary hover:t-text-primary hover:bg-white/[0.04]'

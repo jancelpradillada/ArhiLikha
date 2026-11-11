@@ -119,7 +119,7 @@ class DashboardController extends Controller
             ];
         }
 
-        $latestOrder = \App\Models\CardOrder::where('user_id', $user->id)->latest()->first();
+        $latestOrder = \App\Models\CardOrder::with('nfcCard')->where('user_id', $user->id)->latest()->first();
 
         return Inertia::render('Dashboard/Index', [
             'stats' => [
@@ -138,6 +138,7 @@ class DashboardController extends Controller
             ],
             'profile_data'        => $user->profile_data ?? [],
             'payment_details'     => $user->payment_details ?? [],
+            'has_portfolio'       => $user->portfolio()->exists(),
             'public_url'          => url('/p/' . $user->username),
             'latest_order'        => $latestOrder,
             'recent_leads'        => $recentLeads,

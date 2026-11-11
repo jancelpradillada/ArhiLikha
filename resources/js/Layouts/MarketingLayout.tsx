@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useState, useEffect, ReactNode } from 'react';
 import { Star } from 'lucide-react';
+import PublicSupportModal from '@/Components/PublicSupportModal';
 
 interface MarketingLayoutProps {
     children: ReactNode;
@@ -12,6 +13,7 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
     
     const [menuOpen, setMenuOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+    const [supportModalOpen, setSupportModalOpen] = useState(false);
 
     useEffect(() => {
         const handler = () => setScrolled(window.scrollY > 40);
@@ -32,28 +34,28 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                 * { font-family: 'Outfit', sans-serif; }
 
                 .gradient-text {
-                    background: linear-gradient(90deg, #D4AF5A 0%, #F4D58D 40%, #9B6DFF 100%);
+                    background: linear-gradient(90deg, #C9A66B 0%, #E5CC9A 50%, #D6B77A 100%);
                     -webkit-background-clip: text;
                     -webkit-text-fill-color: transparent;
                     background-clip: text;
                 }
                 .glass {
-                    background: #1B1B1F;
-                    border: 1px solid #2A2A2F;
-                    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
+                    background: #181818;
+                    border: 1px solid #2A2A2A;
+                    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.35);
                 }
                 .glass-strong {
-                    background: #222226;
-                    border: 1px solid #34343A;
-                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+                    background: #222222;
+                    border: 1px solid #3A3A3A;
+                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
                 }
                 @keyframes float {
                     0%, 100% { transform: translateY(0px); }
                     50%       { transform: translateY(-18px); }
                 }
                 @keyframes pulse-glow {
-                    0%, 100% { box-shadow: 0 0 25px rgba(212,175,90,0.15); }
-                    50%      { box-shadow: 0 0 45px rgba(212,175,90,0.25), 0 0 60px rgba(124,58,237,0.10); }
+                    0%, 100% { box-shadow: 0 0 25px rgba(201,166,107,0.12); }
+                    50%      { box-shadow: 0 0 45px rgba(201,166,107,0.25); }
                 }
                 .float      { animation: float 6s ease-in-out infinite; }
                 .pulse-glow { animation: pulse-glow 3s ease-in-out infinite; }
@@ -75,45 +77,45 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                 .card-hover { transition: all 180ms ease; }
                 .card-hover:hover {
                     transform: translateY(-2px);
-                    border-color: rgba(212, 175, 90, 0.35);
-                    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.30);
+                    border-color: rgba(201, 166, 107, 0.40);
+                    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.40);
                 }
 
                 .nfc-card {
-                    background: linear-gradient(135deg, #151518 0%, #1B1B1F 100%);
-                    border: 1px solid #303036;
+                    background: linear-gradient(135deg, #111111 0%, #181818 100%);
+                    border: 1px solid #2A2A2A;
                     border-radius: 18px;
                     padding: 28px;
                     position: relative;
                     overflow: hidden;
-                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
                 }
                 .nfc-card::before {
                     content: '';
                     position: absolute;
                     top: -50%; right: -30%;
                     width: 200px; height: 200px;
-                    background: radial-gradient(circle, rgba(212, 175, 90, 0.10) 0%, transparent 70%);
+                    background: radial-gradient(circle, rgba(201, 166, 107, 0.08) 0%, transparent 70%);
                     border-radius: 50%;
                 }
                 .mesh-bg {
-                    background-color: #0D0D0F;
+                    background-color: #0A0A0A;
                     background-image:
-                        radial-gradient(circle at 80% 0%, rgba(212, 175, 90, 0.04), transparent 40%),
-                        radial-gradient(circle at top center, rgba(124, 58, 237, 0.05), transparent 45%);
+                        radial-gradient(circle at 80% 0%, rgba(201, 166, 107, 0.05), transparent 40%),
+                        radial-gradient(circle at top center, rgba(201, 166, 107, 0.03), transparent 45%);
                 }
-                .compare-row:hover td { background: rgba(212,175,90,0.05); }
+                .compare-row:hover td { background: rgba(201,166,107,0.05); }
             `}</style>
 
             {/* ── NAV ──────────────────────────────────────────────────── */}
-            <nav className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled ? 'bg-[#0D0D0F]/95 backdrop-blur-xl border-b border-[#27272B] shadow-2xl' : 'bg-transparent'}`}>
+            <nav className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled ? 'bg-[#0A0A0A]/95 backdrop-blur-xl border-b border-[#222222] shadow-2xl' : 'bg-transparent'}`}>
                 <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
                     {/* Logo */}
                     <Link href="/" className="flex items-center gap-2.5 group">
-                        <div className="w-9 h-9 rounded-xl bg-[#151518] border border-[#27272B] group-hover:border-[rgba(212,175,90,0.45)] flex items-center justify-center font-black text-[#D4AF5A] text-sm shadow-md transition-all">
-                            <span className="text-[#D4AF5A] group-hover:text-[#F4D58D] transition-colors">A</span>
+                        <div className="w-9 h-9 rounded-xl bg-[#181818] border border-[#2A2A2A] group-hover:border-[rgba(201,166,107,0.45)] flex items-center justify-center font-black text-[#C9A66B] text-sm shadow-md transition-all">
+                            <span className="text-[#C9A66B] group-hover:text-[#D6B77A] transition-colors">A</span>
                         </div>
-                        <span className="font-extrabold text-xl tracking-tight text-[#F8F7F2]">ArhiLikha</span>
+                        <span className="font-extrabold text-xl tracking-tight text-[#FFFFFF]">ArhiLikha</span>
                     </Link>
 
                     {/* Desktop links */}
@@ -124,8 +126,8 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                                 href={link.href}
                                 className={`transition-all ${
                                     activePage === link.key
-                                        ? 'text-[#F8F7F2] font-semibold relative after:absolute after:-bottom-1.5 after:left-0 after:w-full after:h-0.5 after:bg-gradient-to-r after:from-[#D4AF5A] after:to-[#F4D58D] after:rounded-full'
-                                        : 'text-[#B5B1A8] hover:text-[#F4D58D]'
+                                        ? 'text-[#FFFFFF] font-semibold relative after:absolute after:-bottom-1.5 after:left-0 after:w-full after:h-0.5 after:bg-gradient-to-r after:from-[#C9A66B] after:to-[#D6B77A] after:rounded-full'
+                                        : 'text-[#9B9891] hover:text-[#D6B77A]'
                                 }`}
                             >
                                 {link.label}
@@ -138,18 +140,18 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                         {auth.user ? (
                             <Link
                                 href={route('dashboard')}
-                                className="text-sm bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] px-5 py-2.5 rounded-xl font-bold transition-all shadow-[0_8px_25px_rgba(212,175,90,0.20)] hover:shadow-[0_12px_30px_rgba(212,175,90,0.30)] cursor-pointer"
+                                className="text-sm bg-[#C9A66B] hover:bg-[#D6B77A] text-[#0A0A0A] px-5 py-2.5 rounded-xl font-bold transition-all shadow-[0_8px_25px_rgba(201,166,107,0.22)] hover:shadow-[0_12px_30px_rgba(201,166,107,0.32)] cursor-pointer"
                             >
                                 Dashboard →
                             </Link>
                         ) : (
                         <>
-                            <Link href={route('login')} className="text-sm text-[#B5B1A8] hover:text-[#F4D58D] transition-colors px-4 py-2 font-medium">
+                            <Link href={route('login')} className="text-sm text-[#9B9891] hover:text-[#D6B77A] transition-colors px-4 py-2 font-medium">
                                 Sign in
                             </Link>
                             <Link
                                 href={route('register')}
-                                className="text-sm bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] px-5 py-2.5 rounded-xl font-bold transition-all shadow-[0_8px_25px_rgba(212,175,90,0.20)] hover:shadow-[0_12px_30px_rgba(212,175,90,0.30)] cursor-pointer"
+                                className="text-sm bg-[#C9A66B] hover:bg-[#D6B77A] text-[#0A0A0A] px-5 py-2.5 rounded-xl font-bold transition-all shadow-[0_8px_25px_rgba(201,166,107,0.22)] hover:shadow-[0_12px_30px_rgba(201,166,107,0.32)] cursor-pointer"
                             >
                                 Get Started →
                             </Link>
@@ -218,13 +220,27 @@ export default function MarketingLayout({ children, activePage = 'home' }: Marke
                     <div className="flex gap-8 text-sm text-[#77746D]">
                         <a href="#" className="hover:text-[#F8F7F2] transition-colors">Privacy</a>
                         <a href="#" className="hover:text-[#F8F7F2] transition-colors">Terms</a>
-                        <a href="#" className="hover:text-[#F8F7F2] transition-colors">Support</a>
+                        <button
+                            type="button"
+                            onClick={() => setSupportModalOpen(true)}
+                            className="hover:text-[#D4AF5A] transition-colors bg-transparent border-none p-0 cursor-pointer text-sm text-[#77746D]"
+                        >
+                            Support
+                        </button>
                     </div>
                     <div className="text-sm text-[#77746D]">
                         <Star className="inline-block w-4 h-4 mr-1 align-text-bottom text-[#D4AF5A]" /> {new Date().getFullYear()} ArhiLikha. All rights reserved.
                     </div>
                 </div>
             </footer>
+
+            {/* Public Floating Support Pill & Inquiry Modal */}
+            <PublicSupportModal
+                isOpen={supportModalOpen}
+                onOpen={() => setSupportModalOpen(true)}
+                onClose={() => setSupportModalOpen(false)}
+                showFloatingButton={true}
+            />
         </div>
     );
 }

@@ -19,7 +19,7 @@ class CardOrderController extends Controller
                     ->where('account_type', $accountType)
                     ->get();
 
-        $orders  = \App\Models\CardOrder::with('nfcDesign')
+        $orders  = \App\Models\CardOrder::with(['nfcDesign', 'nfcCard'])
                     ->where(function ($q) use ($user) {
                         $q->where('user_id', $user->id)
                           ->orWhere('business_id', $user->id);

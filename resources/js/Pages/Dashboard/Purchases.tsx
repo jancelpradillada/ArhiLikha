@@ -1,5 +1,5 @@
-﻿import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState, useRef, useEffect } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import {
     ShoppingBag,
@@ -105,7 +105,24 @@ export default function Purchases({ purchases, activeTab = 'all', tabCounts, fil
     const [cancellingOrder, setCancellingOrder] = useState<PurchaseOrder | null>(null);
     const [isSubmittingCancel, setIsSubmittingCancel] = useState(false);
 
+    const tabsContainerRef = useRef<HTMLDivElement>(null);
+    const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+    const scrollTabToCenter = (tabKey: string) => {
+        const tabEl = tabRefs.current[tabKey];
+        const container = tabsContainerRef.current;
+        if (tabEl && container) {
+            const scrollLeft = tabEl.offsetLeft - (container.clientWidth / 2) + (tabEl.clientWidth / 2);
+            container.scrollTo({ left: Math.max(0, scrollLeft), behavior: 'smooth' });
+        }
+    };
+
+    useEffect(() => {
+        scrollTabToCenter(activeTab);
+    }, [activeTab]);
+
     const handleTabChange = (tabKey: string) => {
+        scrollTabToCenter(tabKey);
         router.get(
             route('purchases.index'),
             { tab: tabKey, search: search.trim() || undefined },
@@ -230,7 +247,11 @@ export default function Purchases({ purchases, activeTab = 'all', tabCounts, fil
                 </div>
 
                 {/* Shopee-style Status Tabs */}
-                <div className="t-bg-surface/90 border t-border rounded-2xl p-1.5 mb-6 backdrop-blur-xl shadow-lg flex overflow-x-auto scrollbar-none gap-1">
+                <div 
+                    ref={tabsContainerRef}
+                    className="t-bg-surface/90 border t-border rounded-2xl p-1.5 mb-6 backdrop-blur-xl shadow-lg flex overflow-x-auto scrollbar-none gap-1 scroll-smooth no-scrollbar"
+                    style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+                >
                     {TABS.map(tab => {
                         const Icon = tab.icon;
                         const count = tabCounts[tab.key as keyof typeof tabCounts] || 0;
@@ -239,8 +260,9 @@ export default function Purchases({ purchases, activeTab = 'all', tabCounts, fil
                         return (
                             <button
                                 key={tab.key}
+                                ref={el => { tabRefs.current[tab.key] = el; }}
                                 onClick={() => handleTabChange(tab.key)}
-                                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all flex-1 justify-center ${
+                                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all flex-shrink-0 sm:flex-1 justify-center ${
                                     isActive
                                         ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/20'
                                         : 't-text-secondary hover:t-text-primary t-hover-bg-card'

@@ -17,14 +17,22 @@ class UserController extends Controller
      */
     public function index(Request $request): Response
     {
-        $query = User::latest();
+        $query = User::with([
+            'nfcCards:id,user_id,order_id,card_uid,status,account_type',
+            'portfolio:id,user_id,custom_data,template_id',
+        ])->latest();
 
         if ($request->filled('search')) {
             $search = '%' . trim($request->input('search')) . '%';
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', $search)
                   ->orWhere('email', 'like', $search)
-                  ->orWhere('username', 'like', $search);
+                  ->orWhere('username', 'like', $search)
+                  ->orWhere('profile_data->company', 'like', $search)
+                  ->orWhere('profile_data->phone', 'like', $search)
+                  ->orWhereHas('nfcCards', function ($cq) use ($search) {
+                      $cq->where('card_uid', 'like', $search);
+                  });
             });
         }
 
@@ -41,6 +49,23 @@ class UserController extends Controller
             }
         }
 
+        if ($request->filled('is_active')) {
+            $activeVal = $request->input('is_active');
+            if ($activeVal === '1' || $activeVal === 'true') {
+                $query->where('is_active', true);
+            } elseif ($activeVal === '0' || $activeVal === 'false') {
+                $query->where('is_active', false);
+            }
+        }
+
+        if ($request->filled('online') && ($request->input('online') === '1' || $request->input('online') === 'true')) {
+            $query->where('last_seen_at', '>=', now()->subMinutes(3));
+        }
+
+        if ($request->filled('system_role') && in_array($request->input('system_role'), ['user', 'admin', 'staff'])) {
+            $query->where('system_role', $request->input('system_role'));
+        }
+
         $users = $query->paginate(25)->withQueryString();
 
         $stats = [
@@ -49,12 +74,13 @@ class UserController extends Controller
             'personal'   => User::where('account_type', 'personal')->count(),
             'nfc_active' => User::where('nfc_active', true)->count(),
             'online'     => User::where('last_seen_at', '>=', now()->subMinutes(3))->count(),
+            'suspended'  => User::where('is_active', false)->count(),
         ];
 
         return Inertia::render('Admin/Users', [
             'users'   => $users,
             'stats'   => $stats,
-            'filters' => $request->only(['search', 'account_type', 'nfc_active']),
+            'filters' => $request->only(['search', 'account_type', 'nfc_active', 'is_active', 'system_role', 'online']),
         ]);
     }
 
@@ -78,17 +104,39 @@ class UserController extends Controller
     }
 
     /**
+     * Toggle a user's active/suspended status.
+     */
+    public function toggleStatus(Request $request, User $user)
+    {
+        if ($user->id === $request->user()->id) {
+            return redirect()->back()->withErrors(['error' => 'You cannot suspend your own admin account.']);
+        }
+
+        if ($user->isAdmin() && ($user->is_active ?? true)) {
+            return redirect()->back()->withErrors(['error' => 'Administrator accounts cannot be suspended directly. Please demote their system role first.']);
+        }
+
+        $user->is_active = !($user->is_active ?? true);
+        $user->save();
+
+        $statusStr = $user->is_active ? 'reactivated' : 'suspended';
+        return redirect()->back()->with('message', "User @{$user->username} has been {$statusStr} successfully.");
+    }
+
+    /**
      * Store a newly created user.
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'username' => 'required|string|max:255|unique:users,username',
-            'email' => 'required|string|email|max:255|unique:users,email',
-            'password' => 'required|string|min:8',
+            'name'         => 'required|string|max:255',
+            'username'     => 'required|string|max:255|unique:users,username',
+            'email'        => 'required|string|email|max:255|unique:users,email',
+            'password'     => 'required|string|min:8',
             'account_type' => 'required|in:personal,business',
-            'nfc_active' => 'boolean',
+            'system_role'  => 'nullable|in:user,admin,staff',
+            'nfc_active'   => 'boolean',
+            'is_active'    => 'boolean',
         ]);
 
         $user = User::create([
@@ -97,7 +145,9 @@ class UserController extends Controller
             'email'        => $validated['email'],
             'password'     => Hash::make($validated['password']),
             'account_type' => $validated['account_type'],
+            'system_role'  => $validated['system_role'] ?? 'user',
             'nfc_active'   => $validated['nfc_active'] ?? false,
+            'is_active'    => $validated['is_active'] ?? true,
         ]);
 
         $user->forceFill(['email_verified_at' => now()])->save();
@@ -111,19 +161,38 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'username' => ['required', 'string', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'password' => 'nullable|string|min:8',
+            'name'         => 'required|string|max:255',
+            'username'     => ['required', 'string', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'email'        => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'password'     => 'nullable|string|min:8',
             'account_type' => 'required|in:personal,business',
-            'nfc_active' => 'boolean',
+            'system_role'  => 'nullable|in:user,admin,staff',
+            'nfc_active'   => 'boolean',
+            'is_active'    => 'boolean',
         ]);
 
-        $user->name = $validated['name'];
-        $user->username = $validated['username'];
-        $user->email = $validated['email'];
+        if ($user->id === $request->user()->id) {
+            if (isset($validated['is_active']) && !$validated['is_active']) {
+                return redirect()->back()->withErrors(['error' => 'You cannot suspend your own admin account.']);
+            }
+            if (isset($validated['system_role']) && $validated['system_role'] !== 'admin') {
+                return redirect()->back()->withErrors(['error' => 'You cannot revoke your own admin privileges.']);
+            }
+        }
+
+        $user->name         = $validated['name'];
+        $user->username     = $validated['username'];
+        $user->email        = $validated['email'];
         $user->account_type = $validated['account_type'];
-        $user->nfc_active = $validated['nfc_active'] ?? false;
+        $user->nfc_active   = $validated['nfc_active'] ?? false;
+
+        if (isset($validated['system_role'])) {
+            $user->system_role = $validated['system_role'];
+        }
+
+        if (isset($validated['is_active'])) {
+            $user->is_active = (bool) $validated['is_active'];
+        }
 
         if (!empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);

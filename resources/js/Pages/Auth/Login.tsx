@@ -27,7 +27,8 @@ export default function Login({
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
-        post(route('login'), {
+        const search = typeof window !== 'undefined' ? window.location.search : '';
+        post(route('login') + search, {
             onFinish: () => reset('password'),
         });
     };
