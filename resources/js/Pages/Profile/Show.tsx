@@ -139,9 +139,30 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
     const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
     const [stickyVisible, setStickyVisible] = useState(false);
     const [promoOpen, setPromoOpen]         = useState(false);
-    const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+    const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem('arhilikha-public-theme');
+            if (saved === 'dark' || saved === 'light') return saved;
+        }
+        return 'light';
+    });
     const isDark = theme === 'dark';
     const avatarRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (typeof document !== 'undefined') {
+            if (theme === 'dark') {
+                document.documentElement.classList.add('dark');
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+            try {
+                localStorage.setItem('arhilikha-public-theme', theme);
+            } catch (e) {}
+        }
+    }, [theme]);
 
     const isBusinessAccount = profile.account_type === 'business' || !!(profile as any).parent_account;
 
@@ -299,7 +320,14 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
     };
 
 
-    const pd       = profile.profile_data;
+    const pd = profile.profile_data || {};
+    const privacy = pd.privacy || {};
+    const canShowPhone = privacy.show_phone !== false && !!pd.phone;
+    const canShowSMS = privacy.allow_direct_messaging !== false && canShowPhone;
+    const canShowEmail = privacy.show_email !== false && !!(pd.email || profile.email);
+    const canDownloadVCard = privacy.allow_vcard_download !== false;
+    const isSearchEngineAllowed = privacy.search_engine_index !== false;
+    const contactEmail = canShowEmail ? (pd.email || profile.email) : null;
     const hasMeetingConfigured = Boolean(
         (pd.google_meet_link && pd.google_meet_link.trim() !== '') ||
         (pd.calendly_url && pd.calendly_url.trim() !== '')
@@ -348,8 +376,10 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
     const popIn: any = { hidden: { opacity: 0, scale: 0.9 }, visible: { opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 400, damping: 25 } } };
 
     return (
-        <div className={theme} style={{ color: isDark ? '#F8F7F2' : '#17171A', background: isDark ? '#0D0D0F' : '#F5F3EE', minHeight: '100vh', transition: 'background 0.5s ease, color 0.5s ease', overflowX: 'hidden', paddingBottom: '80px' }}>
-            <Head title={`${profile.name} — ArhiLikha`} />
+        <div className={theme} style={{ color: isDark ? '#F8F7F2' : '#111318', background: isDark ? '#0C0D12' : '#F4F1EA', minHeight: '100vh', transition: 'background 0.5s ease, color 0.5s ease', overflowX: 'hidden', paddingBottom: '120px' }}>
+            <Head title={`${profile.name} — ArhiLikha`}>
+                {!isSearchEngineAllowed && <meta name="robots" content="noindex, nofollow" />}
+            </Head>
 
             <style>{`
                 :root {
@@ -383,55 +413,59 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                 /* Luxury Sanctum Atmosphere */
                 .aurora-bg {
                     position: fixed; inset: 0; z-index: 0; pointer-events: none;
-                    background: ${isDark ? '#0D0D0F' : '#F7F6F2'};
+                    background: ${isDark ? '#0C0D12' : '#F4F1EA'};
                     overflow: hidden; transition: background 0.6s ease;
                 }
                 .sanctum-glow {
-                    position: absolute; top: -120px; left: 50%; transform: translateX(-50%);
-                    width: 100vw; max-width: 920px; height: 620px; border-radius: 50%;
+                    position: absolute; top: -140px; left: 50%; transform: translateX(-50%);
+                    width: 100vw; max-width: 960px; height: 680px; border-radius: 50%;
                     background: ${isDark 
-                        ? 'radial-gradient(circle at 50% 30%, rgba(212, 175, 90, 0.12) 0%, rgba(13, 13, 15, 0) 70%)' 
-                        : 'radial-gradient(circle at 50% 25%, rgba(212, 175, 90, 0.18) 0%, rgba(244, 213, 141, 0.08) 40%, rgba(247, 246, 242, 0) 75%)'};
+                        ? 'radial-gradient(circle at 50% 25%, rgba(201, 162, 39, 0.12) 0%, rgba(12, 13, 18, 0) 70%)' 
+                        : 'radial-gradient(circle at 50% 20%, rgba(201, 162, 39, 0.16) 0%, rgba(244, 241, 234, 0) 70%)'};
                     filter: blur(80px); pointer-events: none;
                 }
                 .sanctum-glow-secondary {
-                    position: absolute; bottom: 5%; right: -5%; width: 440px; height: 440px; border-radius: 50%;
-                    background: ${isDark ? 'radial-gradient(circle, rgba(212, 175, 90, 0.05) 0%, transparent 70%)' : 'radial-gradient(circle, rgba(201, 162, 39, 0.09) 0%, transparent 70%)'};
+                    position: absolute; bottom: 8%; right: -5%; width: 480px; height: 480px; border-radius: 50%;
+                    background: ${isDark ? 'radial-gradient(circle, rgba(201, 162, 39, 0.05) 0%, transparent 70%)' : 'radial-gradient(circle, rgba(201, 162, 39, 0.08) 0%, transparent 70%)'};
                     filter: blur(90px); pointer-events: none;
                 }
 
                 /* Luxury Deep Navy & Card Glass Tokens */
                 .glass { 
-                    background: ${isDark ? 'linear-gradient(135deg, rgba(21, 21, 24, 0.90) 0%, rgba(27, 27, 31, 0.92) 100%)' : 'linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 249, 245, 0.95) 100%)'}; 
+                    background: ${isDark ? 'linear-gradient(135deg, rgba(21, 21, 24, 0.90) 0%, rgba(27, 27, 31, 0.92) 100%)' : 'linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 252, 249, 0.92) 100%)'}; 
                     backdrop-filter: blur(28px) saturate(160%);
                     -webkit-backdrop-filter: blur(28px) saturate(160%);
-                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(0, 0, 0, 0.07)'}; 
+                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(212, 175, 90, 0.25)'}; 
                     box-shadow: ${isDark 
                         ? '0 10px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)' 
-                        : '0 10px 30px -8px rgba(20,20,20,0.06), inset 0 1px 0 rgba(255,255,255,1)'}; 
+                        : '0 12px 32px -8px rgba(20,20,20,0.06), 0 2px 8px rgba(212,175,90,0.06), inset 0 1px 0 rgba(255,255,255,1)'}; 
                 }
                 
                 .glass-panel { 
-                    background: ${isDark ? '#151518' : 'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(250, 249, 245, 0.92) 100%)'}; 
+                    background: ${isDark ? '#151518' : 'linear-gradient(135deg, rgba(255,255,255,0.96) 0%, rgba(252, 251, 247, 0.92) 100%)'}; 
                     backdrop-filter: blur(24px) saturate(160%);
                     -webkit-backdrop-filter: blur(24px) saturate(160%);
-                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(0, 0, 0, 0.07)'}; 
+                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(224, 220, 210, 0.85)'}; 
                     box-shadow: ${isDark 
                         ? '0 14px 35px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' 
-                        : '0 14px 36px -10px rgba(20,20,20,0.06), inset 0 1px 0 rgba(255,255,255,1)'}; 
+                        : '0 16px 38px -10px rgba(20,20,20,0.06), 0 2px 8px rgba(212,175,90,0.05), inset 0 1px 0 rgba(255,255,255,1)'}; 
                 }
 
                 /* Profile Avatar Halo — Refined Champagne Gold Border + Subtle Glow */
                 .avatar-ring {
-                    position: absolute; inset: -2px; border-radius: 26px;
-                    background: linear-gradient(135deg, rgba(201, 162, 39, 0.25) 0%, rgba(223, 183, 56, 0.15) 50%, rgba(184, 142, 24, 0.25) 100%);
+                    position: absolute; inset: -4px; border-radius: 30px;
+                    background: ${isDark 
+                        ? 'linear-gradient(135deg, rgba(201, 162, 39, 0.35) 0%, rgba(223, 183, 56, 0.2) 50%, rgba(184, 142, 24, 0.35) 100%)' 
+                        : 'linear-gradient(135deg, rgba(212, 175, 90, 0.55) 0%, rgba(244, 213, 141, 0.35) 50%, rgba(184, 142, 24, 0.55) 100%)'};
                     z-index: 0;
-                    opacity: ${isDark ? '0.35' : '0.15'};
-                    filter: blur(4px);
+                    opacity: ${isDark ? '0.4' : '0.65'};
+                    filter: blur(6px);
                 }
                 .avatar-border-badge {
-                    border: 2px solid ${isDark ? 'rgba(201, 162, 39, 0.45)' : 'rgba(184, 142, 24, 0.35)'};
-                    box-shadow: 0 4px 16px ${isDark ? 'rgba(0, 0, 0, 0.4)' : 'rgba(0, 0, 0, 0.08)'}, 0 0 10px ${isDark ? 'rgba(201, 162, 39, 0.12)' : 'rgba(184, 142, 24, 0.06)'};
+                    border: 3px solid ${isDark ? 'rgba(212, 175, 90, 0.5)' : '#D4AF5A'};
+                    box-shadow: ${isDark 
+                        ? '0 6px 20px rgba(0, 0, 0, 0.5), 0 0 14px rgba(201, 162, 39, 0.2)' 
+                        : '0 12px 32px -4px rgba(212, 175, 90, 0.35), 0 4px 12px rgba(0, 0, 0, 0.08), inset 0 0 0 2px #FFFFFF'};
                 }
 
                 /* Premium Buttons */
@@ -449,74 +483,74 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                 /* Floating Dock Navigation */
                 .floating-dock {
                     position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-                    background: ${isDark ? 'rgba(17, 21, 43, 0.92)' : 'rgba(255, 255, 255, 0.92)'};
+                    background: ${isDark ? 'rgba(17, 21, 43, 0.92)' : 'rgba(255, 255, 255, 0.88)'};
                     backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
-                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(0,0,0,0.08)'};
+                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(212, 175, 90, 0.3)'};
                     border-radius: 999px; padding: 6px; display: flex; gap: 4px; z-index: 100;
                     box-shadow: ${isDark ? '0 16px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)' : '0 20px 48px -10px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,1)'};
                 }
                 .dock-item {
                     display: flex; align-items: center; justify-content: center; gap: 8px;
                     padding: 10px 20px; border-radius: 999px; font-size: 13px; font-weight: 700;
-                    color: ${isDark ? '#77746D' : 'rgba(15,23,42,0.6)'};
+                    color: ${isDark ? '#77746D' : 'rgba(17,19,24,0.65)'};
                     cursor: pointer; transition: all 0.25s cubic-bezier(0.2,0.8,0.2,1);
                     position: relative; background: transparent; border: none; text-decoration: none;
                 }
-                .dock-item:hover { color: ${isDark ? '#FFFFFF' : '#0D0D0F'}; }
-                .dock-item.active { color: ${isDark ? '#FFFFFF' : '#17171A'}; }
+                .dock-item:hover { color: ${isDark ? '#FFFFFF' : '#111318'}; }
+                .dock-item.active { color: ${isDark ? '#FFFFFF' : '#111318'}; font-weight: 800; }
                 .dock-indicator {
                     position: absolute; inset: 0; border-radius: 999px; z-index: -1;
-                    background: ${isDark ? 'rgba(201, 162, 39, 0.16)' : 'rgba(184, 142, 24, 0.12)'};
-                    border: 1px solid ${isDark ? '#C9A227' : '#B88E18'};
-                    box-shadow: inset 0 1px 1px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(255,255,255,0.8)'}, 0 2px 10px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(184, 142, 24, 0.2)'};
+                    background: ${isDark ? 'rgba(201, 162, 39, 0.16)' : 'rgba(212, 175, 90, 0.16)'};
+                    border: 1px solid ${isDark ? '#C9A227' : '#D4AF5A'};
+                    box-shadow: inset 0 1px 1px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(255,255,255,0.9)'}, 0 2px 10px ${isDark ? 'rgba(201, 162, 39, 0.25)' : 'rgba(212, 175, 90, 0.25)'};
                 }
 
                 .social-btn { 
-                    background: ${isDark ? '#18181C' : '#FFFFFF'}; 
+                    background: ${isDark ? '#18181C' : 'linear-gradient(135deg, #FFFFFF 0%, #FDFCF9 100%)'}; 
                     backdrop-filter: blur(16px);
-                    border: 1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}; 
+                    border: 1px solid ${isDark ? 'rgba(255,255,255,0.07)' : '#E8E4DC'}; 
                     border-radius: 20px;
                     transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); 
                     display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden; 
-                    color: ${isDark ? '#FFFFFF' : '#17171A'};
+                    color: ${isDark ? '#FFFFFF' : '#111318'};
                     box-shadow: ${isDark 
                         ? '0 4px 16px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07)' 
-                        : '0 4px 16px rgba(20,20,20,0.04), inset 0 1px 0 rgba(255,255,255,0.9)'};
+                        : '0 4px 16px rgba(20,20,20,0.04), inset 0 1px 0 rgba(255,255,255,1)'};
                 }
                 .social-btn::before {
-                    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-                    background: ${isDark ? '#D4AF5A' : '#C9A227'};
+                    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;
+                    background: ${isDark ? '#D4AF5A' : '#C99E32'};
                     opacity: 0; transition: opacity 0.25s ease;
                 }
                 .social-btn:hover { 
-                    background: ${isDark ? '#222228' : '#FAF9F5'}; 
-                    border-color: ${isDark ? 'rgba(212, 175, 90, 0.45)' : 'rgba(201, 162, 39, 0.45)'}; 
+                    background: ${isDark ? '#222228' : '#FFFFFF'}; 
+                    border-color: ${isDark ? 'rgba(212, 175, 90, 0.45)' : '#D4AF5A'}; 
                     transform: translateY(-2px); 
                     box-shadow: ${isDark 
                         ? '0 10px 24px rgba(0,0,0,0.45), 0 0 16px rgba(212,175,90,0.12), inset 0 1px 0 rgba(255,255,255,0.12)' 
-                        : '0 10px 24px -4px rgba(201, 162, 39, 0.12), 0 4px 12px rgba(20,20,20,0.05), inset 0 1px 0 rgba(255,255,255,1)'}; 
+                        : '0 10px 24px -4px rgba(212, 175, 90, 0.2), 0 4px 12px rgba(20,20,20,0.05), inset 0 1px 0 rgba(255,255,255,1)'}; 
                 }
                 .social-btn:hover::before {
                     opacity: 1;
                 }
 
                 .quick-btn { 
-                    width: 48px; height: 48px; border-radius: 16px; 
-                    background: ${isDark ? '#18181C' : '#FFFFFF'}; 
+                    width: 50px; height: 50px; border-radius: 18px; 
+                    background: ${isDark ? '#18181C' : 'linear-gradient(135deg, #FFFFFF 0%, #FDFCF9 100%)'}; 
                     backdrop-filter: blur(20px);
-                    border: 1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}; 
+                    border: 1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#E5E1D8'}; 
                     display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); 
                     box-shadow: ${isDark 
                         ? '0 6px 20px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.07)' 
-                        : '0 4px 14px rgba(20,20,20,0.05), inset 0 1px 0 rgba(255,255,255,0.9)'}; 
-                    color: ${isDark ? '#FFFFFF' : '#17171A'};
+                        : '0 6px 18px rgba(20,20,20,0.05), inset 0 1px 0 rgba(255,255,255,1)'}; 
+                    color: ${isDark ? '#FFFFFF' : '#111318'};
                 }
                 .quick-btn:hover { 
-                    transform: translateY(-3px) scale(1.05); 
-                    border-color: ${isDark ? 'rgba(212, 175, 90, 0.5)' : 'rgba(201, 162, 39, 0.5)'}; 
+                    transform: translateY(-3px) scale(1.04); 
+                    border-color: ${isDark ? 'rgba(212, 175, 90, 0.5)' : '#D4AF5A'}; 
                     box-shadow: ${isDark 
                         ? '0 10px 24px rgba(0,0,0,0.4), 0 0 12px rgba(212,175,90,0.15)' 
-                        : '0 8px 20px rgba(201, 162, 39, 0.12), inset 0 1px 0 rgba(255,255,255,1)'}; 
+                        : '0 10px 24px rgba(212, 175, 90, 0.22), inset 0 1px 0 rgba(255,255,255,1)'}; 
                 }
 
                 /* Cards */
@@ -533,10 +567,10 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                 .modal-overlay { position: fixed; inset: 0; background: rgba(8,10,24,0.85); backdrop-filter: blur(14px); z-index: 100; display: flex; align-items: flex-end; justify-content: center; overscroll-behavior: contain; }
                 @media (min-width: 640px) { .modal-overlay { align-items: center; } }
                 .modal-sheet { 
-                    background: ${isDark ? '#0D0D0F' : 'white'}; 
-                    color: ${isDark ? '#FFFFFF' : '#0D0D0F'}; 
-                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(0,0,0,0.06)'}; 
-                    box-shadow: 0 -20px 50px rgba(0,0,0,0.5); 
+                    background: ${isDark ? '#0D0D0F' : '#FCFBF8'}; 
+                    color: ${isDark ? '#FFFFFF' : '#111318'}; 
+                    border: 1px solid ${isDark ? '#2A2A2F' : 'rgba(212, 175, 90, 0.3)'}; 
+                    box-shadow: 0 -20px 50px rgba(0,0,0,0.4); 
                     border-radius: 32px 32px 0 0; 
                     width: 100%; 
                     max-width: 480px; 
@@ -709,17 +743,12 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                         </div>
                     )}
                     {/* Seamless gradient fade into card body */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#F5F3EE] dark:from-[#0D0D0F] via-transparent to-black/40 pointer-events-none" />
+                    <div className={`absolute inset-0 pointer-events-none ${isDark ? 'bg-gradient-to-t from-[#0C0D12] via-transparent to-black/40' : 'bg-gradient-to-t from-[#F4F1EA] via-[#F4F1EA]/35 to-black/25'}`} />
                     
-                    <div className="absolute bottom-4 right-6 pointer-events-none z-10 flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 text-xs text-white/70 font-mono tracking-wider uppercase font-bold">
-                            <div className="w-5 h-3.5 rounded-[3px] bg-gradient-to-tr from-[#D4AF5A] to-[#F4D77D] border border-[#F4D77D]/60 shadow-inner flex items-center justify-center">
-                                <div className="w-2.5 h-1.5 border border-[#8E7440] rounded-[1px]" />
-                            </div>
-                            <span className="text-[#B5B1A8]">ArhiLikha NFC</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#10B981] bg-[#10B981]/10 px-2.5 py-0.5 rounded-full border border-[#10B981]/30 backdrop-blur-sm shadow-sm">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
+                    {/* Active Chip Badge - desktop only, never overlaps avatar on mobile */}
+                    <div className="absolute bottom-4 right-6 pointer-events-none z-10 hidden sm:flex items-center gap-2">
+                        <div className={`flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md shadow-sm ${isDark ? 'text-[#10B981] bg-[#10B981]/10 border-[#10B981]/30' : 'text-emerald-700 bg-emerald-500/15 border-emerald-500/35'}`}>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             <span>Active Chip</span>
                         </div>
                     </div>
@@ -772,8 +801,8 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                         </div>
                                     )}
                                     {profile.account_type === 'business' && (
-                                        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.4, type: 'spring' }} className="absolute -bottom-1.5 -right-1.5 bg-[#151518] text-[#D4AF5A] text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-lg border border-[#D4AF5A]/40 z-20 tracking-wider flex items-center gap-1">
-                                            <Building className="w-2.5 h-2.5 text-[#D4AF5A]" />
+                                        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.4, type: 'spring' }} className={`absolute -bottom-1.5 -right-1.5 text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-lg z-20 tracking-wider flex items-center gap-1 border ${isDark ? 'bg-[#151518] text-[#D4AF5A] border-[#D4AF5A]/40' : 'bg-gradient-to-r from-[#D4AF5A] to-[#F4D77D] text-[#0D0D0F] border-white shadow-md'}`}>
+                                            <Building className="w-2.5 h-2.5" />
                                             <span>BIZ</span>
                                         </motion.div>
                                     )}
@@ -781,8 +810,8 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                 
                                 {/* Name & Tagline Lockup */}
                                 <div className="flex flex-col sm:mt-20 items-center sm:items-start">
-                                    <motion.h1 variants={fadeUp} className={`text-2xl sm:text-3xl font-black ${isDark ? 'text-white' : 'text-[#17171A]'} tracking-tight leading-tight mb-1 flex items-center justify-center sm:justify-start gap-2`}>
-                                        <span className={`font-heading ${isDark ? 'text-white' : 'text-[#17171A]'}`}>{profile.name}</span>
+                                    <motion.h1 variants={fadeUp} className={`text-2xl sm:text-3xl font-serif font-bold ${isDark ? 'text-white' : 'text-[#111318]'} tracking-tight leading-tight mb-1 flex items-center justify-center sm:justify-start gap-2`}>
+                                        <span className="font-serif">{profile.name}</span>
                                         {profile.account_type === "business" && (
                                             <span className="text-[#D4AF5A] shrink-0" title="Verified Business Profile">
                                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-[#D4AF5A] drop-shadow-sm"><path fillRule="evenodd" d="M8.603 3.799A4.49 4.49 0 0112 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 013.498 1.307 4.491 4.491 0 011.307 3.497A4.49 4.49 0 0121.75 12a4.49 4.49 0 01-1.549 3.397 4.491 4.491 0 01-1.307 3.497 4.491 4.491 0 01-3.497 1.307A4.49 4.49 0 0112 21.75a4.49 4.49 0 01-3.397-1.549 4.49 4.49 0 01-3.498-1.306 4.491 4.491 0 01-1.307-3.498A4.49 4.49 0 012.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 011.307-3.497 4.49 4.49 0 013.497-1.307zm7.007 6.387a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clipRule="evenodd" /></svg>
@@ -791,9 +820,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                     </motion.h1>
                                     
                                     {pd.tagline && (
-                                        <motion.p variants={fadeUp} className="text-[#D4AF5A] font-semibold text-center sm:text-left text-sm leading-snug">
-                                            {pd.tagline}
-                                        </motion.p>
+                                        <motion.p variants={fadeUp} className={`font-semibold text-center sm:text-left text-sm leading-snug ${isDark ? 'text-[#D4AF5A]' : 'text-[#966E12]'}`}>{pd.tagline}</motion.p>
                                     )}
 
                                     {pd.industry && (
@@ -841,29 +868,26 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                             : 'bg-white/95 border border-[#E5E1D8] shadow-md shadow-stone-200/50'
                                     }`}
                                 >
-                                    <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#D4AF5A]/40 to-transparent" />
-                                    <p className={`text-sm font-medium leading-relaxed tracking-normal ${isDark ? 'text-[#B5B1A8]' : 'text-[#3A3935]'}`}>
-                                        {pd.bio}
-                                    </p>
+                                    <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF5A]/60 to-transparent" /><p className={`text-sm font-medium leading-relaxed tracking-normal ${isDark ? 'text-[#B5B1A8]' : 'text-[#2B2925]'}`}>{pd.bio}</p>
                                 </motion.div>
                             )}
 
                             {/* Quick contact icons */}
-                            {(pd.phone || pd.email) && (
+                            {(canShowPhone || canShowEmail) && (
                                 <motion.div variants={fadeUp} className="flex gap-3 mt-4 justify-center">
-                                    {pd.phone && (
+                                    {canShowPhone && (
                                         <motion.a whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} href={`tel:${pd.phone}`} className="quick-btn" title="Call">
-                                            <Phone className="w-4 h-4 text-[#10B981]" />
+                                            <Phone className="w-4 h-4 text-[#C9A227]" />
                                         </motion.a>
                                     )}
-                                    {pd.phone && (
-                                        <motion.a whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} href={`sms:${pd.phone}`} className="quick-btn" title="Text">
-                                            <MessageCircle className="w-4 h-4 text-[#D4AF5A]" />
+                                    {canShowSMS && pd.phone && (
+                                        <motion.a whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} href={`sms:${pd.phone.replace(/[^0-9+]/g, '')}`} className="quick-btn" title="Text / SMS">
+                                            <MessageCircle className="w-4 h-4 text-[#C9A227]" />
                                         </motion.a>
                                     )}
-                                    {pd.email && (
-                                        <motion.a whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} href={`mailto:${pd.email}`} className="quick-btn" title="Email">
-                                            <Mail className="w-4 h-4 text-[#D4AF5A]" />
+                                    {canShowEmail && contactEmail && (
+                                        <motion.a whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} href={`mailto:${contactEmail}`} className="quick-btn" title="Email">
+                                            <Mail className="w-4 h-4 text-[#C9A227]" />
                                         </motion.a>
                                     )}
                                 </motion.div>
@@ -873,22 +897,24 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                         {/* ── PRIMARY ACTIONS HIERARCHY ──────────────────────────── */}
                         <motion.div variants={fadeUp} className="flex gap-3 mb-3 flex-wrap">
                             {/* Save Contact: Premium Gold Gradient with Dark Obsidian Text */}
-                            <motion.a 
-                                whileHover={{ scale: 1.02 }} 
-                                whileTap={{ scale: 0.98 }} 
-                                href={`/p/${profile.username}/vcard`} 
-                                download
-                                onClick={() => {
-                                    setTimeout(() => {
-                                        showToast('✓ Contact saved! Impressed? Tap here to get your own card →');
-                                    }, 800);
-                                }}
-                                className="flex-1 min-w-[150px] min-h-[48px] relative group overflow-hidden py-3.5 px-4 rounded-xl font-bold text-sm text-[#0D0D0F] shadow-[0_8px_20px_rgba(212,175,90,0.25)] transition-all flex items-center justify-center gap-2 border border-[#F4D77D]/60 text-center bg-gradient-to-r from-[#D4AF5A] to-[#F4D77D] hover:brightness-105 active:scale-[0.98]"
-                            >
-                                <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out pointer-events-none" />
-                                <Download className="w-4 h-4 text-[#0D0D0F] shrink-0" />
-                                <span className="tracking-tight font-extrabold text-[#0D0D0F]">Save Contact</span>
-                            </motion.a>
+                            {canDownloadVCard && (
+                                <motion.a 
+                                    whileHover={{ scale: 1.02 }} 
+                                    whileTap={{ scale: 0.98 }} 
+                                    href={`/p/${profile.username}/vcard`} 
+                                    download
+                                    onClick={() => {
+                                        setTimeout(() => {
+                                            showToast('✓ Contact saved! Impressed? Tap here to get your own card →');
+                                        }, 800);
+                                    }}
+                                    className="flex-1 min-w-[150px] min-h-[48px] relative group overflow-hidden py-3.5 px-4 rounded-xl font-bold text-sm text-[#0D0D0F] shadow-[0_10px_25px_-5px_rgba(212,175,90,0.38),_inset_0_1px_0_rgba(255,255,255,0.6)] border border-[#F4D77D]/80 transition-all flex items-center justify-center gap-2 border border-[#F4D77D]/60 text-center bg-gradient-to-r from-[#D4AF5A] to-[#F4D77D] hover:brightness-105 active:scale-[0.98]"
+                                >
+                                    <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out pointer-events-none" />
+                                    <Download className="w-4 h-4 text-[#0D0D0F] shrink-0" />
+                                    <span className="tracking-tight font-extrabold text-[#0D0D0F]">Save Contact</span>
+                                </motion.a>
+                            )}
 
                             {/* Connect: Dark Deep Navy Secondary Button with Champagne Gold hover */}
                             <motion.button 
@@ -896,12 +922,12 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                 whileTap={{ scale: 0.98 }} 
                                 onClick={handleSaveToNetwork} 
                                 disabled={saveLoading}
-                                className={`flex-1 min-w-[150px] min-h-[48px] py-3.5 px-4 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 text-center shadow-md ${
+                                className={`${canDownloadVCard ? 'flex-1 min-w-[150px]' : 'w-full'} min-h-[48px] py-3.5 px-4 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 text-center shadow-md ${
                                     isConnected 
                                         ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' 
                                         : isDark
                                             ? 'bg-[#151518] text-white hover:bg-[#222226] border border-[#2A2A2F] hover:border-[#D4AF5A] active:scale-[0.98]'
-                                            : 'bg-white text-[#17171A] hover:bg-[#FAF9F5] border border-[#E5E1D8] hover:border-[#C9A227] shadow-stone-200/50 active:scale-[0.98]'
+                                            : 'bg-white/95 backdrop-blur-xl text-[#111317] hover:bg-[#FDFCF9] border border-[#E0DCD3] hover:border-[#D4AF5A] shadow-[0_6px_20px_rgba(0,0,0,0.04),_inset_0_1px_0_#FFF] active:scale-[0.98]'
                                 }`}
                             >
                                 {saveLoading ? (
@@ -935,13 +961,13 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                     className={`w-full min-h-[46px] py-3 px-4 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2.5 shadow-sm group ${
                                         isDark 
                                             ? 'bg-[#151518] border border-[#2A2A2F] text-white hover:border-[#D4AF5A]/60 hover:bg-[#222226]' 
-                                            : 'bg-[#FFFFFF] border border-[#E5E1D8] text-[#17171A] hover:border-[#D4AF5A] hover:bg-[#F8F6F1]'
+                                            : 'bg-white/95 backdrop-blur-xl border border-[#E2DED5] text-[#17171A] hover:border-[#D4AF5A] hover:bg-[#FDFCF9] shadow-[0_4px_16px_rgba(20,20,20,0.03),_inset_0_1px_0_#FFF]'
                                     }`}
                                 >
                                     <div className="w-6 h-6 rounded-lg bg-[#D4AF5A]/15 text-[#D4AF5A] flex items-center justify-center border border-[#D4AF5A]/30 group-hover:scale-105 transition-transform">
                                         <CreditCard className="w-3.5 h-3.5" />
                                     </div>
-                                    <span className={`font-medium ${isDark ? 'text-white' : 'text-[#17171A]'}`}>Pay / Send Money</span>
+                                    <span className={`font-medium ${isDark ? 'text-white' : 'text-[#111318]'}`}>Pay / Send Money</span>
                                 </motion.button>
                             </motion.div>
                         )}
@@ -953,12 +979,12 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                     whileHover={{ scale: 1.01, y: -1 }}
                                     whileTap={{ scale: 0.98 }}
                                     href={pd.calendly_url && pd.calendly_url.startsWith('http') && !pd.calendly_url.includes('/meet/') ? pd.calendly_url : `/meet/${profile.username}`}
-                                    className="w-full min-h-[48px] py-3.5 px-4 rounded-xl text-sm font-bold shadow-[0_8px_24px_rgba(212,175,90,0.25)] transition-all flex items-center justify-center gap-2.5 border border-[#D4AF5A]/50 group bg-gradient-to-r from-[#D4AF5A] to-[#F4D77D] text-[#0D0D0F] hover:brightness-105"
+                                    className={`w-full min-h-[48px] py-3.5 px-4 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2.5 group ${isDark ? 'shadow-[0_8px_24px_rgba(212,175,90,0.25)] border border-[#D4AF5A]/50 bg-gradient-to-r from-[#D4AF5A] to-[#F4D77D] text-[#0D0D0F] hover:brightness-105' : 'bg-[#121316] hover:bg-black text-white border border-[#D4AF5A]/40 shadow-[0_10px_25px_rgba(18,19,22,0.18),_inset_0_1px_0_rgba(255,255,255,0.1)]'}`}
                                 >
-                                    <div className="w-6 h-6 rounded-lg bg-black/10 flex items-center justify-center text-[#0D0D0F] group-hover:scale-105 transition-transform">
-                                        <Calendar className="w-3.5 h-3.5 text-[#0D0D0F]" />
+                                    <div className={`w-6 h-6 rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform ${isDark ? 'bg-black/10 text-[#0D0D0F]' : 'bg-[#D4AF5A]/20 text-[#F4D77D]'}`}>
+                                        <Calendar className={`w-3.5 h-3.5 ${isDark ? 'text-[#0D0D0F]' : 'text-[#F4D77D]'}`} />
                                     </div>
-                                    <span className="tracking-tight text-[#0D0D0F] font-extrabold">Schedule a Meeting</span>
+                                    <span className={`tracking-tight font-extrabold ${isDark ? 'text-[#0D0D0F]' : 'text-white'}`}>Schedule a Meeting</span>
                                 </motion.a>
                             </motion.div>
                         )}
@@ -989,7 +1015,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                                         </div>
                                                         <div className="min-w-0 flex-1">
                                                             <div className="text-xs text-[#77746D] font-bold uppercase tracking-wider mb-0.5">Address</div>
-                                                            <div className={`text-sm font-medium leading-relaxed ${isDark ? 'text-white' : 'text-[#17171A]'}`}>{pd.address}</div>
+                                                            <div className={`text-sm font-medium leading-relaxed ${isDark ? 'text-white' : 'text-[#111318]'}`}>{pd.address}</div>
                                                         </div>
                                                     </div>
                                                 )}
@@ -1000,7 +1026,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                                         </div>
                                                         <div className="min-w-0 flex-1">
                                                             <div className="text-xs text-[#77746D] font-bold uppercase tracking-wider mb-0.5">Operating Hours</div>
-                                                            <div className={`text-sm font-medium leading-relaxed ${isDark ? 'text-white' : 'text-[#17171A]'}`}>{pd.business_hours}</div>
+                                                            <div className={`text-sm font-medium leading-relaxed ${isDark ? 'text-white' : 'text-[#111318]'}`}>{pd.business_hours}</div>
                                                         </div>
                                                     </div>
                                                 )}
@@ -1015,7 +1041,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                                 <div className="inline-flex w-11 h-11 rounded-xl items-center justify-center bg-[#1B1B1F] text-[#D4AF5A] border border-[#2A2A2F] mb-3 shadow-sm">
                                                     <Handshake className="w-5 h-5" />
                                                 </div>
-                                                <h3 className={`font-bold text-lg mb-1.5 tracking-tight font-heading ${isDark ? 'text-white' : 'text-[#17171A]'}`}>
+                                                <h3 className={`font-bold text-lg mb-1.5 tracking-tight font-heading ${isDark ? 'text-white' : 'text-[#111318]'}`}>
                                                     { (profile as any).parent_account 
                                                         ? `Connect with ${(profile as any).parent_account.name}` 
                                                         : `Connect with ${profile.name.split(' ')[0]}` 
@@ -1047,7 +1073,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                                 <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-[0.18em] border ${
                                                     isDark 
                                                         ? 'bg-[#151518] text-[#D4AF5A] border-[#2A2A2F]' 
-                                                        : 'bg-white text-[#A98225] border-[#E5E1D8] shadow-sm'
+                                                        : 'bg-white text-[#966E12] border-[#E5E1D8] shadow-sm'
                                                 }`}>
                                                     Links & Networks
                                                 </span>
@@ -1320,7 +1346,7 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                                 <Check className="w-3.5 h-3.5" />
                             </div>
                             <div className="text-xs leading-snug">
-                                <span className={`font-bold ${isDark ? 'text-white' : 'text-[#17171A]'}`}>One-time purchase, lifetime access. </span>
+                                <span className={`font-bold ${isDark ? 'text-white' : 'text-[#111318]'}`}>One-time purchase, lifetime access. </span>
                                 <span className={isDark ? 'text-[#B5B1A8]' : 'text-[#5F5D57]'}>No mandatory monthly contracts to keep your card working.</span>
                             </div>
                         </div>
@@ -1409,16 +1435,16 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                         <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: "spring", damping: 25, stiffness: 300 }} className="modal-sheet text-center" onClick={e => e.stopPropagation()}>
                             <button onClick={() => setGuestSaveOpen(false)} className="absolute top-6 right-6 w-8 h-8 rounded-full bg-[#151518] border border-[#2A2A2F] flex items-center justify-center text-sm text-[#77746D] hover:text-white transition-all">✕</button>
                             <div className="w-20 h-20 rounded-[24px] bg-gradient-to-br from-[#D4AF5A] to-[#A98225] border border-[#D4AF5A]/30 flex items-center justify-center text-4xl mx-auto mb-6 shadow-[0_12px_40px_rgba(124,58,237,0.3)]"><Globe className="w-8 h-8 text-[#F4D77D]" /></div>
-                            <h2 className="text-[24px] font-black mb-2 text-white">Save Profiles Forever</h2>
-                            <p className="text-[#B5B1A8] text-[14px] leading-relaxed mb-8 max-w-xs mx-auto">Create a free ArhiLikha account to build your personal digital address book.</p>
-                            <div className="glass rounded-[24px] p-5 mb-8 text-left space-y-4 border border-[#2A2A2F]">
+                            <h2 className={`text-[24px] font-black mb-2 ${isDark ? 'text-white' : 'text-[#111318]'}`}>Save Profiles Forever</h2>
+                            <p className={`text-[14px] leading-relaxed mb-8 max-w-xs mx-auto ${isDark ? 'text-[#B5B1A8]' : 'text-[#5F5D57]'}`}>Create a free ArhiLikha account to build your personal digital address book.</p>
+                            <div className={`glass rounded-[24px] p-5 mb-8 text-left space-y-4 border ${isDark ? 'border-[#2A2A2F]' : 'border-[#E8E4DC]'}`}>
                                 {[{ icon: <Smartphone className="w-5 h-5 text-[#D4AF5A]" />, text: "Save unlimited NFC profiles" }, { icon: <Search className="w-5 h-5 text-[#D4AF5A]" />, text: "Browse your network anytime" }, { icon: <Unlock className="w-5 h-5 text-[#D4AF5A]" />, text: "100% free to connect and save" }].map(({ icon, text }) => (
-                                    <div key={text} className="flex items-center gap-4 text-[14px] font-semibold text-white"><span className="bg-[#151518] border border-[#2A2A2F] w-10 h-10 flex items-center justify-center rounded-xl">{icon}</span><span>{text}</span></div>
+                                    <div key={text} className={`flex items-center gap-4 text-[14px] font-semibold ${isDark ? 'text-white' : 'text-[#17171A]'}`}><span className={`w-10 h-10 flex items-center justify-center rounded-xl border ${isDark ? 'bg-[#151518] border-[#2A2A2F]' : 'bg-[#FAF8F5] border-[#E5E1D8]'}`}>{icon}</span><span>{text}</span></div>
                                 ))}
                             </div>
                             <div className="space-y-3">
                                 <Link href={`/register?connect=${profile.id}&redirect=/p/${profile.username}`} className="block w-full btn-primary py-4 rounded-2xl font-bold text-white text-[15px]">Create Free Account →</Link>
-                                <Link href={`/login?connect=${profile.id}&redirect=/p/${profile.username}`} className="block w-full bg-[#151518] border border-[#2A2A2F] py-4 rounded-2xl text-[#B5B1A8] hover:text-white hover:bg-[#222226] text-[15px] font-bold transition-all">I already have an account</Link>
+                                <Link href={`/login?connect=${profile.id}&redirect=/p/${profile.username}`} className={`block w-full py-4 rounded-2xl text-[15px] font-bold border transition-all ${isDark ? 'bg-[#151518] border-[#2A2A2F] text-[#B5B1A8] hover:text-white hover:bg-[#222226]' : 'bg-white border-[#E0DCD3] text-[#5F5D57] hover:text-[#17171A] hover:bg-stone-50'}`}>I already have an account</Link>
                             </div>
                         </motion.div>
                     </motion.div>
@@ -1431,18 +1457,17 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="modal-overlay" onClick={() => { setPayOpen(false); setSelectedQr(null); }}>
                         <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: "spring", damping: 25, stiffness: 300 }} className="modal-sheet" onClick={e => e.stopPropagation()}>
                             <div className="flex items-center justify-between mb-6">
-                                <h2 className="text-[22px] font-black text-white flex items-center gap-2"><CreditCard className="w-5 h-5 text-[#D4AF5A]" /> Pay / Transfer</h2>
+                                <h2 className={`text-[22px] font-black flex items-center gap-2 ${isDark ? 'text-white' : 'text-[#111318]'}`}><CreditCard className={`w-5 h-5 ${isDark ? 'text-[#D4AF5A]' : 'text-[#966E12]'}`} /> Pay / Transfer</h2>
                                 <button onClick={() => { setPayOpen(false); setSelectedQr(null); }} className="w-8 h-8 rounded-full bg-[#151518] border border-[#2A2A2F] flex items-center justify-center text-sm text-[#77746D] hover:text-white transition-all">✕</button>
                             </div>
-                            <p className="text-[#B5B1A8] text-[14px] mb-6 font-medium">Select a payment method to view the QR code.</p>
+                            <p className={`text-[14px] mb-6 font-medium ${isDark ? 'text-[#B5B1A8]' : 'text-[#5F5D57]'}`}>Select a payment method to view the QR code.</p>
                             <div className="space-y-3 mb-6">
                                 {profile.payment_details.map(pm => (
                                     <button key={pm.id} onClick={() => setSelectedQr(selectedQr?.id === pm.id ? null : pm)}
-                                        className={`w-full flex items-center gap-4 p-4 rounded-[20px] text-left transition-all border ${selectedQr?.id === pm.id ? 'bg-[rgba(212, 175, 90, 0.16)] border-[#D4AF5A] shadow-lg' : 'bg-[#1B1B1F] border-[#2A2A2F] hover:bg-[#222226] hover:border-[#D4AF5A]/40'}`}>
+                                        className={`w-full flex items-center gap-4 p-4 rounded-[20px] text-left transition-all border ${selectedQr?.id === pm.id ? 'bg-[#D4AF5A]/15 border-[#D4AF5A] shadow-md' : isDark ? 'bg-[#1B1B1F] border-[#2A2A2F] hover:bg-[#222226] hover:border-[#D4AF5A]/40' : 'bg-white border-[#E5E1D8] hover:border-[#D4AF5A] hover:bg-stone-50 shadow-sm'}`}>
                                         <div className="w-12 h-12 rounded-2xl bg-[#151518] border border-[#D4AF5A]/30 text-[#D4AF5A] flex items-center justify-center text-xl font-bold flex-shrink-0 shadow-inner">{pm.bank_name?.[0] || <CreditCard className="w-5 h-5 text-[#D4AF5A]" />}</div>
                                         <div className="flex-1 min-w-0">
-                                            <div className="font-bold text-[15px] text-white">{pm.label}</div>
-                                            <div className="text-[#B5B1A8] text-[13px] font-medium">{pm.bank_name}{pm.account_number ? ` · ${pm.account_number}` : ''}</div>
+                                            <div className={`font-bold text-[15px] ${isDark ? 'text-white' : 'text-[#111318]'}`}>{pm.label}</div><div className={`text-[13px] font-medium ${isDark ? 'text-[#B5B1A8]' : 'text-[#5F5D57]'}`}>{pm.bank_name}{pm.account_number ? ` · ${pm.account_number}` : ''}</div>
                                         </div>
                                         <div className={`text-[#D4AF5A] text-sm transition-transform duration-300 ${selectedQr?.id === pm.id ? 'rotate-90' : ''}`}>▶</div>
                                     </button>
@@ -1479,27 +1504,24 @@ export default function ProfileShow({ profile }: ProfileShowProps) {
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="modal-overlay" onClick={() => setLeadOpen(false)}>
                         <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 25, stiffness: 300 }} className="modal-sheet" onClick={e => e.stopPropagation()}>
                             <div className="flex items-center justify-between mb-6">
-                                <h2 className="text-[22px] font-black text-white flex items-center gap-2"><Handshake className="w-5 h-5 text-[#D4AF5A]" /> Share Contact</h2>
+                                <h2 className={`text-[22px] font-black flex items-center gap-2 ${isDark ? 'text-white' : 'text-[#111318]'}`}><Handshake className={`w-5 h-5 ${isDark ? 'text-[#D4AF5A]' : 'text-[#966E12]'}`} /> Share Contact</h2>
                                 <button onClick={() => setLeadOpen(false)} className="w-8 h-8 rounded-full bg-[#151518] border border-[#2A2A2F] flex items-center justify-center text-sm text-[#77746D] hover:text-white transition-all">✕</button>
                             </div>
                             {leadSuccess ? (
                                 <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center py-10">
                                     <div className="text-6xl mb-5 text-[#F4D77D]"><PartyPopper className="w-14 h-14 mx-auto text-[#D4AF5A]" /></div>
-                                    <h3 className="text-[24px] font-black mb-2 text-white">Contact Sent!</h3>
-                                    <p className="text-[#B5B1A8] text-[15px]">{profile.name.split(' ')[0]} will be in touch soon.</p>
+                                    <h3 className={`text-[24px] font-black mb-2 ${isDark ? 'text-white' : 'text-[#111318]'}`}>Contact Sent!</h3><p className={`text-[15px] ${isDark ? 'text-[#B5B1A8]' : 'text-[#5F5D57]'}`}>{profile.name.split(' ')[0]} will be in touch soon.</p>
                                     <button onClick={() => setLeadOpen(false)} className="mt-8 btn-primary w-full py-4 rounded-2xl text-[15px] font-bold text-white shadow-lg">Done</button>
                                 </motion.div>
                             ) : (
                                 <form onSubmit={submitLead} className="space-y-4">
                                     {[{ label: 'Full Name *', type: 'text', key: 'lead_name', placeholder: 'Your full name', required: true }, { label: 'Email Address *', type: 'email', key: 'lead_email', placeholder: 'your@email.com', required: true }, { label: 'Phone Number', type: 'tel', key: 'lead_phone', placeholder: '+63 9xx xxx xxxx', required: false }].map(f => (
                                         <div key={f.key}>
-                                            <label className="text-[11px] text-[#B5B1A8] font-bold uppercase tracking-widest block mb-1.5">{f.label}</label>
-                                            <input type={f.type} required={f.required} placeholder={f.placeholder} value={(leadForm as any)[f.key]} onChange={e => setLeadForm({ ...leadForm, [f.key]: e.target.value })} className="w-full bg-[#1B1B1F] border border-[#2A2A2F] rounded-2xl px-4 py-3.5 text-[15px] font-medium focus:outline-none focus:border-[#D4AF5A] focus:bg-[#222226] text-white placeholder-[#77746D] transition-colors shadow-inner" />
+                                            <label className={`text-[11px] font-bold uppercase tracking-widest block mb-1.5 ${isDark ? 'text-[#B5B1A8]' : 'text-[#5F5D57]'}`}>{f.label}</label><input type={f.type} required={f.required} placeholder={f.placeholder} value={(leadForm as any)[f.key]} onChange={e => setLeadForm({ ...leadForm, [f.key]: e.target.value })} className={`w-full rounded-2xl px-4 py-3.5 text-[15px] font-medium focus:outline-none transition-colors border shadow-inner ${isDark ? 'bg-[#1B1B1F] border-[#2A2A2F] text-white placeholder-[#77746D] focus:border-[#D4AF5A] focus:bg-[#222226]' : 'bg-white border-[#E0DCD3] text-[#111318] placeholder-stone-400 focus:border-[#D4AF5A] focus:bg-white'}`} />
                                         </div>
                                     ))}
                                     <div>
-                                        <label className="text-[11px] text-[#B5B1A8] font-bold uppercase tracking-widest block mb-1.5">Message</label>
-                                        <textarea rows={3} placeholder="Hi, I'd love to connect..." value={leadForm.message} onChange={e => setLeadForm({ ...leadForm, message: e.target.value })} className="w-full bg-[#1B1B1F] border border-[#2A2A2F] rounded-2xl px-4 py-3.5 text-[15px] font-medium focus:outline-none focus:border-[#D4AF5A] focus:bg-[#222226] text-white placeholder-[#77746D] transition-colors resize-none shadow-inner" />
+                                        <label className={`text-[11px] font-bold uppercase tracking-widest block mb-1.5 ${isDark ? 'text-[#B5B1A8]' : 'text-[#5F5D57]'}`}>{ "Message" }</label><textarea rows={3} placeholder="Hi, I'd love to connect..." value={leadForm.message} onChange={e => setLeadForm({ ...leadForm, message: e.target.value })} className={`w-full rounded-2xl px-4 py-3.5 text-[15px] font-medium focus:outline-none transition-colors resize-none border shadow-inner ${isDark ? 'bg-[#1B1B1F] border-[#2A2A2F] text-white placeholder-[#77746D] focus:border-[#D4AF5A] focus:bg-[#222226]' : 'bg-white border-[#E0DCD3] text-[#111318] placeholder-stone-400 focus:border-[#D4AF5A] focus:bg-white'}`} />
                                     </div>
                                     {leadError && <p className="text-rose-400 text-sm font-semibold">{leadError}</p>}
                                     <button type="submit" disabled={leadLoading} className="w-full btn-primary py-4 mt-2 rounded-2xl font-bold text-[15px] text-white disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg">

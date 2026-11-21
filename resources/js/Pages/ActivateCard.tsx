@@ -43,6 +43,7 @@ export default function ActivateCard({
 }: ActivateCardProps) {
     const [activating, setActivating] = useState(false);
     const [showQrFallback, setShowQrFallback] = useState(false);
+    const [privacyConsent, setPrivacyConsent] = useState(false);
 
     const handleActivate = () => {
         if (!is_auth) {
@@ -154,11 +155,34 @@ export default function ActivateCard({
                                 </div>
                             )}
 
+                            {/* Data Privacy & Contact Sharing Disclosure */}
+                            <div className="rounded-2xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/30 p-3.5 text-left space-y-2">
+                                <div className="flex items-center gap-2 text-xs font-bold text-[#D4AF5A]">
+                                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                                    <span>Contact Exposure &amp; Privacy Notice</span>
+                                </div>
+                                <p className="text-[11px] text-white/70 leading-relaxed">
+                                    Tapping this physical smart card will direct nearby devices to your public card profile. Your phone number and email will be accessible to recipients unless you hide them in Dashboard &gt; Settings &gt; Data &amp; Privacy.
+                                </p>
+                                <div className="flex items-start gap-2 pt-1 border-t border-white/10">
+                                    <input
+                                        id="activate_privacy_consent"
+                                        type="checkbox"
+                                        checked={privacyConsent}
+                                        onChange={(e) => setPrivacyConsent(e.target.checked)}
+                                        className="mt-0.5 rounded border-white/20 bg-white/5 text-[#D4AF5A] focus:ring-[#D4AF5A]/40 cursor-pointer"
+                                    />
+                                    <label htmlFor="activate_privacy_consent" className="text-[11px] text-white/80 cursor-pointer select-none">
+                                        I understand and consent to broadcasting my designated contact channels on NFC tap.
+                                    </label>
+                                </div>
+                            </div>
+
                             {/* Primary Activation CTA */}
                             <button
                                 type="button"
                                 onClick={handleActivate}
-                                disabled={activating}
+                                disabled={activating || !privacyConsent}
                                 className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-[#D4AF5A] via-[#E8CB87] to-[#D4AF5A] text-[#0D0D12] font-black text-sm tracking-wide uppercase transition-all duration-200 hover:brightness-110 active:scale-[0.98] shadow-[0_8px_25px_rgba(212,175,90,0.3)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                             >
                                 {activating ? (

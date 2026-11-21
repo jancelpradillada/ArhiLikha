@@ -93,6 +93,16 @@ export interface ProfileData {
     address?: string;
     business_hours?: string;
     physical_card_photo?: string;
+    privacy?: {
+        show_phone?: boolean;
+        show_email?: boolean;
+        allow_vcard_download?: boolean;
+        allow_direct_messaging?: boolean;
+        search_engine_index?: boolean;
+        require_lead_capture?: boolean;
+        consent_agreed_at?: string;
+        [key: string]: any;
+    };
 }
 
 export interface PaymentMethod {

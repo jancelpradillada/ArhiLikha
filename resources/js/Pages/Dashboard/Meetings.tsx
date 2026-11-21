@@ -27,6 +27,7 @@ import {
     X,
     Lock,
     ArrowRight,
+    ArrowLeft,
     MapPin,
     AlertTriangle,
     SlidersHorizontal
@@ -128,6 +129,7 @@ export default function Meetings({
     };
 
     const [activeTab, setActiveTab] = useState<'upcoming' | 'types' | 'availability' | 'blocked' | 'history'>('upcoming');
+    const [mobileSubpage, setMobileSubpage] = useState<'hub' | 'upcoming' | 'types' | 'availability' | 'blocked' | 'history'>('hub');
     const [copiedUrl, setCopiedUrl] = useState(false);
     const [copiedMeetId, setCopiedMeetId] = useState<number | null>(null);
 
@@ -347,8 +349,19 @@ export default function Meetings({
         scrollTabToCenter(activeTab);
     }, [activeTab]);
 
+    const navigateToMobileSubpage = (subpage: 'hub' | 'upcoming' | 'types' | 'availability' | 'blocked' | 'history') => {
+        if (subpage !== 'hub') {
+            setActiveTab(subpage);
+        }
+        setMobileSubpage(subpage);
+        if (typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
+
     const handleSwitchTab = (tab: 'upcoming' | 'types' | 'availability' | 'blocked' | 'history') => {
         setActiveTab(tab);
+        setMobileSubpage(tab);
         setTimeout(() => scrollTabToCenter(tab), 50);
         if (typeof window !== 'undefined' && window.innerWidth < 1024) {
             setTimeout(() => {
@@ -634,10 +647,10 @@ export default function Meetings({
                     </form>
                 </div>
 
-                {/* ── Navigation Tabs ── */}
+                {/* ── Navigation Tabs (Desktop Only) ── */}
                 <div 
                     ref={tabsContainerRef}
-                    className="flex items-center gap-2 p-1.5 rounded-2xl t-bg-surface border t-border backdrop-blur-xl shadow-xl overflow-x-auto scrollbar-none scroll-smooth no-scrollbar"
+                    className="hidden md:flex items-center gap-2 p-1.5 rounded-2xl t-bg-surface border t-border backdrop-blur-xl shadow-xl overflow-x-auto scrollbar-none scroll-smooth no-scrollbar"
                     style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                 >
                     {[
@@ -655,7 +668,7 @@ export default function Meetings({
                                 ref={el => { tabRefs.current[tab.key] = el; }}
                                 type="button"
                                 onClick={() => handleSwitchTab(tab.key as any)}
-                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
+                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap flex-shrink-0 cursor-pointer ${
                                     isActive
                                         ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/20'
                                         : 't-text-secondary hover:t-text-primary hover:bg-white/[0.04]'
@@ -675,8 +688,167 @@ export default function Meetings({
                     })}
                 </div>
 
+                {/* ── MOBILE EDITORIAL NAVIGATION HUB (Mobile Only) ────────────── */}
+                {mobileSubpage === 'hub' && (
+                    <div className="block md:hidden space-y-4">
+                        <div className="text-center py-2">
+                            <h3 className="font-display text-lg font-extrabold t-text-primary tracking-tight">Meeting Management</h3>
+                            <p className="text-xs t-text-secondary mt-0.5">Select a subpage below to manage your calendar and bookings</p>
+                        </div>
+
+                        <div className="space-y-3">
+                            {/* Card 1: Upcoming Meetings */}
+                            <button
+                                type="button"
+                                onClick={() => navigateToMobileSubpage('upcoming')}
+                                className="w-full p-4 rounded-2xl t-bg-card border t-border hover:border-[#D4AF5A] transition-all flex items-center gap-3.5 text-left group shadow-sm active:scale-[0.99] cursor-pointer"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 flex items-center justify-center text-[#D4AF5A] shrink-0">
+                                    <Calendar className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-xs font-bold uppercase tracking-wider t-text-primary mb-0.5 flex items-center justify-between">
+                                        <span>Upcoming Meetings</span>
+                                        <span className="text-[10px] font-semibold text-[#D4AF5A] bg-[#D4AF5A]/10 px-2 py-0.5 rounded-full border border-[#D4AF5A]/20">
+                                            {upcomingBookings.length} Scheduled
+                                        </span>
+                                    </div>
+                                    <div className="text-[11px] t-text-muted truncate">
+                                        Confirmed appointments, video meeting links & client details
+                                    </div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 t-text-muted group-hover:text-[#D4AF5A] transition-transform group-hover:translate-x-0.5 shrink-0" />
+                            </button>
+
+                            {/* Card 2: Meeting Types */}
+                            <button
+                                type="button"
+                                onClick={() => navigateToMobileSubpage('types')}
+                                className="w-full p-4 rounded-2xl t-bg-card border t-border hover:border-[#D4AF5A] transition-all flex items-center gap-3.5 text-left group shadow-sm active:scale-[0.99] cursor-pointer"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 flex items-center justify-center text-[#D4AF5A] shrink-0">
+                                    <Clock className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-xs font-bold uppercase tracking-wider t-text-primary mb-0.5 flex items-center justify-between">
+                                        <span>Meeting Types & Formats</span>
+                                        <span className="text-[10px] font-semibold text-[#D4AF5A] bg-[#D4AF5A]/10 px-2 py-0.5 rounded-full border border-[#D4AF5A]/20">
+                                            {meetingTypes.length} Available
+                                        </span>
+                                    </div>
+                                    <div className="text-[11px] t-text-muted truncate">
+                                        Consultation durations, pricing, locations & descriptions
+                                    </div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 t-text-muted group-hover:text-[#D4AF5A] transition-transform group-hover:translate-x-0.5 shrink-0" />
+                            </button>
+
+                            {/* Card 3: Weekly Availability */}
+                            <button
+                                type="button"
+                                onClick={() => navigateToMobileSubpage('availability')}
+                                className="w-full p-4 rounded-2xl t-bg-card border t-border hover:border-[#D4AF5A] transition-all flex items-center gap-3.5 text-left group shadow-sm active:scale-[0.99] cursor-pointer"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 flex items-center justify-center text-[#D4AF5A] shrink-0">
+                                    <ShieldCheck className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-xs font-bold uppercase tracking-wider t-text-primary mb-0.5 flex items-center justify-between">
+                                        <span>Weekly Availability</span>
+                                        <span className="text-[10px] font-semibold text-[#D4AF5A] bg-[#D4AF5A]/10 px-2 py-0.5 rounded-full border border-[#D4AF5A]/20">
+                                            {availabilityForm.data.rules.filter((r: any) => r.is_available).length} Active Days
+                                        </span>
+                                    </div>
+                                    <div className="text-[11px] t-text-muted truncate">
+                                        Working hours, consultation slots & buffer intervals
+                                    </div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 t-text-muted group-hover:text-[#D4AF5A] transition-transform group-hover:translate-x-0.5 shrink-0" />
+                            </button>
+
+                            {/* Card 4: Blocked Dates */}
+                            <button
+                                type="button"
+                                onClick={() => navigateToMobileSubpage('blocked')}
+                                className="w-full p-4 rounded-2xl t-bg-card border t-border hover:border-[#D4AF5A] transition-all flex items-center gap-3.5 text-left group shadow-sm active:scale-[0.99] cursor-pointer"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 flex items-center justify-center text-[#D4AF5A] shrink-0">
+                                    <XCircle className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-xs font-bold uppercase tracking-wider t-text-primary mb-0.5 flex items-center justify-between">
+                                        <span>Blocked Dates & Overrides</span>
+                                        <span className="text-[10px] font-semibold text-[#D4AF5A] bg-[#D4AF5A]/10 px-2 py-0.5 rounded-full border border-[#D4AF5A]/20">
+                                            {blockedTimes.length} Overrides
+                                        </span>
+                                    </div>
+                                    <div className="text-[11px] t-text-muted truncate">
+                                        Vacation leaves, custom day overrides & blackout periods
+                                    </div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 t-text-muted group-hover:text-[#D4AF5A] transition-transform group-hover:translate-x-0.5 shrink-0" />
+                            </button>
+
+                            {/* Card 5: History & Completed */}
+                            <button
+                                type="button"
+                                onClick={() => navigateToMobileSubpage('history')}
+                                className="w-full p-4 rounded-2xl t-bg-card border t-border hover:border-[#D4AF5A] transition-all flex items-center gap-3.5 text-left group shadow-sm active:scale-[0.99] cursor-pointer"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 flex items-center justify-center text-[#D4AF5A] shrink-0">
+                                    <FileText className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-xs font-bold uppercase tracking-wider t-text-primary mb-0.5 flex items-center justify-between">
+                                        <span>History & Cancelled</span>
+                                        <span className="text-[10px] font-semibold text-[#D4AF5A] bg-[#D4AF5A]/10 px-2 py-0.5 rounded-full border border-[#D4AF5A]/20">
+                                            {pastBookings.length} Records
+                                        </span>
+                                    </div>
+                                    <div className="text-[11px] t-text-muted truncate">
+                                        Completed meetings, cancellations & past attendee records
+                                    </div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 t-text-muted group-hover:text-[#D4AF5A] transition-transform group-hover:translate-x-0.5 shrink-0" />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {/* ── STICKY TOP SUBPAGE PILL (Mobile Only when inside a subpage) ─ */}
+                {mobileSubpage !== 'hub' && (
+                    <div className="block md:hidden sticky top-2 z-30 mb-5">
+                        <div className="p-2 rounded-2xl t-bg-surface/95 border border-[#D4AF5A]/35 backdrop-blur-xl shadow-lg flex items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                onClick={() => navigateToMobileSubpage('hub')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/10 dark:bg-white/10 text-xs font-bold t-text-primary hover:bg-[#D4AF5A]/20 transition cursor-pointer"
+                            >
+                                <ArrowLeft className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                <span>Overview</span>
+                            </button>
+
+                            <div className="text-xs font-extrabold uppercase tracking-wider t-text-primary text-center truncate px-2">
+                                {mobileSubpage === 'upcoming' && 'Upcoming Meetings'}
+                                {mobileSubpage === 'types' && 'Meeting Types'}
+                                {mobileSubpage === 'availability' && 'Weekly Availability'}
+                                {mobileSubpage === 'blocked' && 'Blocked Dates'}
+                                {mobileSubpage === 'history' && 'Meeting History'}
+                            </div>
+
+                            <div className="px-2.5 py-1 rounded-full bg-[#D4AF5A]/20 text-[#D4AF5A] text-[10px] font-bold">
+                                {mobileSubpage === 'upcoming' && upcomingBookings.length}
+                                {mobileSubpage === 'types' && meetingTypes.length}
+                                {mobileSubpage === 'availability' && `${availabilityForm.data.rules.filter((r: any) => r.is_available).length}d`}
+                                {mobileSubpage === 'blocked' && blockedTimes.length}
+                                {mobileSubpage === 'history' && pastBookings.length}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* ── TAB CONTENT CONTAINER WITH MOBILE AUTO-SCROLL TARGET ── */}
-                <div id="meetings-tab-content" className="scroll-mt-20 space-y-6">
+                <div id="meetings-tab-content" className={mobileSubpage === 'hub' ? 'hidden md:block scroll-mt-20 space-y-6' : 'block scroll-mt-20 space-y-6'}>
 
                 {/* ── TAB 1: UPCOMING MEETINGS ── */}
                 {activeTab === 'upcoming' && (
@@ -1135,6 +1307,20 @@ export default function Meetings({
                         </div>
                     </div>
                 )}
+
+                    {/* ── MOBILE RETURN TO HUB BUTTON (Mobile Only when subpage active) ── */}
+                    {mobileSubpage !== 'hub' && (
+                        <div className="block md:hidden text-center pt-8 pb-4">
+                            <button
+                                type="button"
+                                onClick={() => navigateToMobileSubpage('hub')}
+                                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#D4AF5A]/40 t-bg-surface text-[#D4AF5A] text-xs font-bold shadow-md hover:bg-[#D4AF5A]/10 transition active:scale-95 cursor-pointer"
+                            >
+                                <ArrowLeft className="w-4 h-4" />
+                                <span>Back to Meetings Overview</span>
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
 

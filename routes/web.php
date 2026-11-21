@@ -106,6 +106,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     
     Route::patch('/profile/data', [\App\Http\Controllers\ProfileDataController::class, 'update'])->name('profile.data.update');
+    Route::get('/profile/privacy/export', [\App\Http\Controllers\ProfileDataController::class, 'exportData'])->name('profile.privacy.export');
 
     // My Network / Connections
     Route::get('/dashboard/network', [ConnectionController::class, 'index'])->name('network.index');

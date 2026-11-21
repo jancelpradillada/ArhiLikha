@@ -42,6 +42,7 @@ export default function UpdatePublicProfileDataForm({
     const coverInputRef = useRef<HTMLInputElement>(null);
 
     const { data, setData, patch, processing, recentlySuccessful, errors } = useForm({
+        name: user.name || '',
         job_title: pd.job_title || '',
         department: pd.department || '',
         industry: pd.industry || '',
@@ -315,6 +316,21 @@ export default function UpdatePublicProfileDataForm({
 
                             {isBusiness ? (
                                 <>
+                                    <div>
+                                        <label className="block text-xs font-semibold t-text-secondary uppercase tracking-wider mb-1.5">Business / Organization Name</label>
+                                        <input
+                                            type="text"
+                                            value={data.name}
+                                            onChange={(e) => setData('name', e.target.value)}
+                                            className="w-full t-input rounded-xl px-4 py-2.5 text-sm transition font-medium"
+                                            placeholder="e.g. Studio Likha Architecture"
+                                            required
+                                        />
+                                        <p className="text-[11px] t-text-muted mt-1 leading-snug">
+                                            Official corporate legal entity or studio name shown on your digital NFC card and public portfolio.
+                                        </p>
+                                    </div>
+
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                         <div>
                                             <label className="block text-xs font-semibold t-text-secondary uppercase tracking-wider mb-1.5">Industry / Category</label>
@@ -352,6 +368,21 @@ export default function UpdatePublicProfileDataForm({
                                 </>
                             ) : (
                                 <>
+                                    <div>
+                                        <label className="block text-xs font-semibold t-text-secondary uppercase tracking-wider mb-1.5">Public Display Name</label>
+                                        <input
+                                            type="text"
+                                            value={data.name}
+                                            onChange={(e) => setData('name', e.target.value)}
+                                            className="w-full t-input rounded-xl px-4 py-2.5 text-sm transition font-medium"
+                                            placeholder="e.g. Arch. Maria Santos"
+                                            required
+                                        />
+                                        <p className="text-[11px] t-text-muted mt-1 leading-snug">
+                                            The professional name cardholders and clients see across your digital card and portfolio.
+                                        </p>
+                                    </div>
+
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                         <div>
                                             <label className="block text-xs font-semibold t-text-secondary uppercase tracking-wider mb-1.5">Job Title / Role</label>

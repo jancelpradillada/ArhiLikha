@@ -45,6 +45,7 @@ class ProfileDataController extends Controller
         }
 
         $validated = $request->validate([
+            'name' => 'nullable|string|max:255',
             'job_title' => 'nullable|string|max:100',
             'department' => 'nullable|string|max:100',
             'industry' => 'nullable|string|max:100',
@@ -61,34 +62,57 @@ class ProfileDataController extends Controller
             'socials' => 'nullable|array',
             'socials.*.platform' => 'required|string',
             'socials.*.url' => 'required|url',
+            'privacy' => 'nullable|array',
         ]);
 
         $user = $request->user();
         
-        // Merge with existing profile data (to preserve avatar, cover_photo, etc.)
+        // Merge with existing profile data (to preserve avatar, cover_photo, and unsubmitted fields)
         $currentData = $user->profile_data ?? [];
-        
-        $newData = array_merge($currentData, [
-            'job_title' => $validated['job_title'] ?? null,
-            'department' => $validated['department'] ?? null,
-            'industry' => $validated['industry'] ?? null,
-            'tagline' => $validated['tagline'] ?? null,
-            'bio' => $validated['bio'] ?? null,
-            'location' => $validated['location'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'website' => $validated['website'] ?? null,
-            'calendly_url' => $validated['calendly_url'] ?? null,
-            'google_meet_link' => $request->has('google_meet_link')
-                ? ($validated['google_meet_link'] ?? null)
-                : ($currentData['google_meet_link'] ?? null),
-            'business_hours' => $validated['business_hours'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'socials' => $validated['socials'] ?? [],
-        ]);
+        $newData = $currentData;
+
+        // List of manageable profile fields - only update if present in request
+        $fields = [
+            'job_title',
+            'department',
+            'industry',
+            'tagline',
+            'bio',
+            'location',
+            'phone',
+            'email',
+            'website',
+            'calendly_url',
+            'business_hours',
+            'address',
+        ];
+
+        foreach ($fields as $field) {
+            if ($request->has($field)) {
+                $newData[$field] = $validated[$field] ?? null;
+            }
+        }
+
+        if ($request->has('google_meet_link')) {
+            $newData['google_meet_link'] = $validated['google_meet_link'] ?? null;
+        }
+
+        if ($request->has('socials')) {
+            $newData['socials'] = $validated['socials'] ?? [];
+        }
+
+        if ($request->has('privacy')) {
+            $existingPrivacy = $currentData['privacy'] ?? [];
+            $newData['privacy'] = array_merge($existingPrivacy, $validated['privacy'] ?? []);
+        }
+
+        if ($request->has('name') && filled($request->input('name'))) {
+            $user->name = trim((string) $request->input('name'));
+        }
 
         $user->profile_data = $newData;
         $user->save();
+        $user->clearUserCache();
 
         // Notify connected users
         $connectedUsers = \App\Models\User::whereIn('id', $user->connectedBy()->pluck('user_id'))->get();
@@ -97,5 +121,44 @@ class ProfileDataController extends Controller
         }
 
         return back()->with('status', 'profile-data-updated');
+    }
+
+    /**
+     * Export user personal data archive (DPA 2012 / GDPR Article 20 Right to Data Portability).
+     */
+    public function exportData(Request $request)
+    {
+        $user = $request->user();
+        $user->load(['portfolio', 'nfcCards']);
+
+        $leads = \App\Models\Lead::where('business_user_id', $user->id)->get();
+
+        $export = [
+            'arhilikhaph_compliance' => 'Data Privacy Act of 2012 / GDPR Article 20',
+            'exported_at' => now()->toIso8601String(),
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'account_type' => $user->account_type,
+                'system_role' => $user->system_role,
+                'created_at' => $user->created_at?->toIso8601String(),
+                'profile_data' => $user->profile_data,
+                'payment_details' => $user->payment_details,
+            ],
+            'nfc_cards' => $user->nfcCards?->makeHidden(['activation_token']),
+            'portfolio' => $user->portfolio,
+            'leads_received' => $leads,
+        ];
+
+        $filename = 'arhilikha-privacy-data-' . ($user->username ?: 'user-' . $user->id) . '.json';
+        $json = json_encode($export, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        return response($json, 200, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Length' => strlen($json),
+        ]);
     }
 }

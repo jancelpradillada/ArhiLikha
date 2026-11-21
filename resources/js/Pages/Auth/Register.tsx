@@ -6,11 +6,13 @@ import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
-import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, X, Lock } from 'lucide-react';
 
 export default function Register() {
     const [showPassword, setShowPassword] = useState(false);
     const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
+    const [privacyAgreed, setPrivacyAgreed] = useState(false);
+    const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
@@ -163,7 +165,32 @@ export default function Register() {
                     />
                 </div>
 
-                <PrimaryButton className="w-full mt-6 py-3.5 flex items-center justify-center gap-2" disabled={processing}>
+                {/* Data Privacy Notice & Consent Checkbox (RA 10173 / GDPR) */}
+                <div className="mt-5 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs space-y-2">
+                    <div className="flex items-start gap-2.5">
+                        <input
+                            id="privacy_consent"
+                            type="checkbox"
+                            checked={privacyAgreed}
+                            onChange={(e) => setPrivacyAgreed(e.target.checked)}
+                            className="mt-0.5 rounded border-white/20 bg-white/5 text-[#D4AF5A] focus:ring-[#D4AF5A]/40 cursor-pointer"
+                            required
+                        />
+                        <label htmlFor="privacy_consent" className="text-[11px] text-white/70 leading-relaxed cursor-pointer select-none">
+                            I agree to the{' '}
+                            <button
+                                type="button"
+                                onClick={() => setShowPrivacyModal(true)}
+                                className="text-[#D4AF5A] hover:underline font-semibold"
+                            >
+                                Data Privacy Policy
+                            </button>{' '}
+                            and consent to the processing of my contact info for NFC card and digital profile sharing in compliance with RA 10173 (Data Privacy Act of 2012).
+                        </label>
+                    </div>
+                </div>
+
+                <PrimaryButton className="w-full mt-6 py-3.5 flex items-center justify-center gap-2" disabled={processing || !privacyAgreed}>
                     {processing ? (
                         <span className="w-4 h-4 border-2 border-[#0D0D0F]/30 border-t-[#0D0D0F] rounded-full animate-spin" />
                     ) : (
@@ -173,6 +200,62 @@ export default function Register() {
                         </>
                     )}
                 </PrimaryButton>
+
+                {/* Privacy Policy Modal */}
+                {showPrivacyModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+                        <div className="relative w-full max-w-lg p-6 rounded-3xl bg-[#13141C] border border-[#D4AF5A]/30 text-white shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+                            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                                <div className="flex items-center gap-2 text-[#D4AF5A]">
+                                    <ShieldCheck className="w-5 h-5" />
+                                    <h3 className="font-bold text-sm text-white">ArhiLikha Data Privacy Commitment</h3>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPrivacyModal(false)}
+                                    className="p-1 text-white/60 hover:text-white rounded-lg hover:bg-white/10"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            <div className="space-y-3 text-xs text-white/80 leading-relaxed">
+                                <p>
+                                    Under the Philippine Data Privacy Act of 2012 (RA 10173) and international privacy frameworks (GDPR), we respect your right to privacy and sovereign data ownership:
+                                </p>
+                                <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+                                    <div className="font-semibold text-white">1. Contact &amp; NFC Hardware Tap Exposure</div>
+                                    <p className="text-[11px] text-white/70">
+                                        Your physical NFC card is linked to your public card URL (<code className="text-[#D4AF5A]">/p/username</code>). By default, this displays the contact channels (phone, email, socials) you choose to publish.
+                                    </p>
+                                </div>
+                                <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+                                    <div className="font-semibold text-white">2. Granular Privacy Management</div>
+                                    <p className="text-[11px] text-white/70">
+                                        You have full control. In your Dashboard Settings, you can hide your phone number, turn off direct email, disable vCard phonebook downloads, or make your profile unlisted from search engines at any time.
+                                    </p>
+                                </div>
+                                <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+                                    <div className="font-semibold text-white">3. Right to Data Portability &amp; Erasure</div>
+                                    <p className="text-[11px] text-white/70">
+                                        You may download a complete JSON archive of all your personal data or permanently wipe your profile and deactivate hardware tokens at any time.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setPrivacyAgreed(true);
+                                    setShowPrivacyModal(false);
+                                }}
+                                className="w-full py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs uppercase tracking-wider transition-all"
+                            >
+                                I Understand &amp; Consent
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 <div className="text-center mt-6 pt-5 border-t border-[#2A2A2F] text-xs text-[#77746D]">
                     Already have an account?{' '}

@@ -170,8 +170,8 @@ class PublicProfileController extends Controller
             'department' => $user->profile_data['department'] ?? null,
             'tagline'    => $user->profile_data['tagline'] ?? null,
             'bio'        => $user->profile_data['bio'] ?? null,
-            'email'        => $user->profile_data['email'] ?? $user->email,
-            'phone'        => $user->profile_data['phone'] ?? null,
+            'email'      => !empty($user->profile_data['email']) ? $user->profile_data['email'] : $user->email,
+            'phone'      => $user->profile_data['phone'] ?? null,
             'calendly_url' => !empty($user->profile_data['calendly_url'])
                 ? $user->profile_data['calendly_url']
                 : (!empty($user->profile_data['google_meet_link']) ? url("/meet/{$user->username}") : null),
@@ -269,6 +269,7 @@ class PublicProfileController extends Controller
                 'id'                => $user->id,
                 'name'              => $user->name,
                 'username'          => $user->username,
+                'email'             => $user->email,
                 'avatar'            => $user->profile_data['avatar'] ?? null,
                 'tagline'           => $user->profile_data['tagline'] ?? null,
                 'has_system_access' => true,

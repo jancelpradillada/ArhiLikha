@@ -12,17 +12,20 @@ import {
     ExternalLink, 
     Building2,
     ChevronRight,
-    Calendar
+    Calendar,
+    ShieldCheck
 } from 'lucide-react';
 import DeleteUserForm from './Partials/DeleteUserForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 import UpdatePublicProfileDataForm from './Partials/UpdatePublicProfileDataForm';
+import UpdatePrivacySettingsForm from './Partials/UpdatePrivacySettingsForm';
 
 type TabKey = 
     | 'profile-brand' 
     | 'profile-contact' 
     | 'profile-socials' 
+    | 'privacy'
     | 'account-info' 
     | 'security' 
     | 'danger';
@@ -45,7 +48,7 @@ export default function Edit({
             const hash = window.location.hash.replace('#', '') as any;
             if (hash === 'public-profile') {
                 setActiveTab('profile-brand');
-            } else if (['profile-brand', 'profile-contact', 'profile-socials', 'account-info', 'security', 'danger'].includes(hash)) {
+            } else if (['profile-brand', 'profile-contact', 'profile-socials', 'privacy', 'account-info', 'security', 'danger'].includes(hash)) {
                 setActiveTab(hash);
                 if (window.innerWidth < 1024) {
                     setTimeout(() => {
@@ -193,6 +196,22 @@ export default function Edit({
                                         </div>
                                         <ChevronRight className="w-3.5 h-3.5 opacity-40" />
                                     </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleTabChange('privacy')}
+                                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                                            activeTab === 'privacy'
+                                                ? 'bg-[rgba(212,175,90,0.12)] text-[#C9A227] dark:text-[#F4D58D] font-bold shadow-sm border border-[rgba(212,175,90,0.35)]'
+                                                : 't-text-secondary hover:t-text-primary hover:bg-black/[0.04] dark:hover:bg-white/[0.04] border border-transparent'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2.5">
+                                            <ShieldCheck className="w-4 h-4 text-[#D4AF5A]" />
+                                            <span>Data & Privacy</span>
+                                        </div>
+                                        <ChevronRight className="w-3.5 h-3.5 opacity-40" />
+                                    </button>
                                 </div>
                             </div>
 
@@ -267,6 +286,10 @@ export default function Edit({
 
                             {activeTab === 'profile-socials' && (
                                 <UpdatePublicProfileDataForm section="socials" />
+                            )}
+
+                            {activeTab === 'privacy' && (
+                                <UpdatePrivacySettingsForm />
                             )}
 
                             {activeTab === 'account-info' && (
