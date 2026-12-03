@@ -208,7 +208,7 @@ class ProfileTest extends TestCase
     {
         $parent = User::factory()->create(['account_type' => 'business']);
         $sub = User::factory()->create([
-            'parent_id'    => $parent->id,
+            'parent_id' => $parent->id,
             'account_type' => 'business',
         ]);
 
@@ -242,17 +242,17 @@ class ProfileTest extends TestCase
     {
         $parent = User::factory()->create(['account_type' => 'business']);
         $sub = User::factory()->create([
-            'parent_id'    => $parent->id,
+            'parent_id' => $parent->id,
             'account_type' => 'business',
-            'is_active'    => true,
+            'is_active' => true,
         ]);
 
         $card = \App\Models\NfcCard::create([
-            'card_uid'        => 'TEST-CORP-CARD-1',
+            'card_uid' => 'TEST-CORP-CARD-1',
             'activation_code' => 'CORP123',
-            'user_id'         => $sub->id,
-            'business_id'     => $parent->id,
-            'status'          => 'active',
+            'user_id' => $sub->id,
+            'business_id' => $parent->id,
+            'status' => 'active',
         ]);
 
         $response = $this
@@ -267,7 +267,7 @@ class ProfileTest extends TestCase
         $sub->refresh();
         $card->refresh();
 
-        $this->assertFalse((bool)$sub->is_active);
+        $this->assertFalse((bool) $sub->is_active);
         $this->assertNull($sub->parent_id);
         $this->assertSame('unassigned', $card->status);
         $this->assertNull($card->user_id);
