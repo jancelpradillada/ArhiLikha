@@ -89,7 +89,9 @@ class PublicMeetingController extends Controller
 
         $meetingType = null;
         if ($request->filled('meeting_type_id')) {
-            $meetingType = $host->meetingTypes()->find($request->input('meeting_type_id'));
+            $meetingType = $host->meetingTypes()
+                ->where('is_active', true)
+                ->find($request->input('meeting_type_id'));
         }
 
         $duration = $meetingType?->duration_minutes ?? 30;
@@ -138,7 +140,15 @@ class PublicMeetingController extends Controller
 
         $meetingType = null;
         if (!empty($validated['meeting_type_id'])) {
-            $meetingType = $host->meetingTypes()->findOrFail($validated['meeting_type_id']);
+            $meetingType = $host->meetingTypes()
+                ->where('is_active', true)
+                ->find($validated['meeting_type_id']);
+
+            if (!$meetingType) {
+                return back()->withErrors([
+                    'meeting_type_id' => 'The selected meeting type is unavailable or no longer active.',
+                ]);
+            }
         }
 
         try {
@@ -205,6 +215,10 @@ class PublicMeetingController extends Controller
 
         if ($booking->status === 'cancelled') {
             return back()->with('info', 'This meeting is already cancelled.');
+        }
+
+        if ($booking->status === 'completed') {
+            return back()->withErrors(['reason' => 'Completed meetings cannot be cancelled.']);
         }
 
         $booking->update([

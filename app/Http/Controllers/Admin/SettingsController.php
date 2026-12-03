@@ -46,6 +46,7 @@ class SettingsController extends Controller
                 'payment_accounts'    => $paymentAccounts,
 
                 // 3. Hardware & Fulfillment
+                'card_customization_fee'    => $settings['card_customization_fee'] ?? '150',
                 'shipping_fee_metro_manila' => $settings['shipping_fee_metro_manila'] ?? '100',
                 'shipping_fee_provincial'   => $settings['shipping_fee_provincial'] ?? '180',
                 'free_shipping_threshold'   => $settings['free_shipping_threshold'] ?? '2000',
@@ -100,6 +101,7 @@ class SettingsController extends Controller
             'social_tiktok'       => 'nullable|url|max:255',
 
             // Hardware & Shipping
+            'card_customization_fee'    => 'nullable|numeric|min:0',
             'shipping_fee_metro_manila' => 'nullable|numeric|min:0',
             'shipping_fee_provincial'   => 'nullable|numeric|min:0',
             'free_shipping_threshold'   => 'nullable|numeric|min:0',
@@ -157,6 +159,7 @@ class SettingsController extends Controller
             'social_instagram',
             'social_linkedin',
             'social_tiktok',
+            'card_customization_fee',
             'shipping_fee_metro_manila',
             'shipping_fee_provincial',
             'free_shipping_threshold',

@@ -45,6 +45,7 @@ interface ShippingRates {
     provincial: number;
     free_shipping_threshold: number;
     currency_symbol?: string;
+    customization_fee?: number;
 }
 
 const METRO_MANILA_KEYWORDS = [
@@ -132,7 +133,12 @@ export default function CardOrder({
         contact_number: '',
         shipping_address: '',
         shipping_region: 'metro_manila' as 'metro_manila' | 'provincial',
+        is_customized: false,
         card_name: user?.name || '',
+        card_company: '',
+        card_position: '',
+        card_contact_number: '',
+        card_email: user?.email || '',
         custom_logo: null as File | null,
         payment_method: payment_accounts.length > 0 ? payment_accounts[0].label : 'GCash',
         payment_account_id: payment_accounts.length > 0 ? payment_accounts[0].id : '',
@@ -150,21 +156,44 @@ export default function CardOrder({
         shipping_address: '',
         shipping_region: 'metro_manila' as 'metro_manila' | 'provincial',
         card_name: '',
+        card_company: '',
+        card_position: '',
+        card_contact_number: '',
+        card_email: '',
         payment_proof: null as File | null,
         custom_logo: null as File | null,
     });
     const [paymentProofPreview, setPaymentProofPreview] = useState<string | null>(null);
     const [customLogoPreview, setCustomLogoPreview] = useState<string | null>(null);
+    const [copiedTracking, setCopiedTracking] = useState(false);
+    const [isAcknowledging, setIsAcknowledging] = useState(false);
+
+    const handleAcknowledgeDelivery = (orderId: number) => {
+        if (!confirm('Have you received your physical card package from the courier? This will confirm delivery and prepare your card for immediate activation.')) return;
+        setIsAcknowledging(true);
+        router.post(`/dashboard/card-orders/${orderId}/acknowledge`, {}, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setIsAcknowledging(false);
+                setSelectedDetailOrder(null);
+            },
+            onError: () => {
+                setIsAcknowledging(false);
+            }
+        });
+    };
 
     // Active Selected Design Object
     const selectedDesign = designs.find(d => Number(d.id) === Number(data.nfc_design_id)) || designs[0] || null;
     const cardPrice = selectedDesign ? Number(selectedDesign.price) : 0;
+    const customizationFee = Number(shipping_rates?.customization_fee ?? 150);
+    const appliedCustomizationFee = data.is_customized ? customizationFee : 0;
     const rawShippingFee = data.shipping_region === 'metro_manila'
         ? Number(shipping_rates?.metro_manila ?? 100)
         : Number(shipping_rates?.provincial ?? 180);
     const isFreeShipping = Number(shipping_rates?.free_shipping_threshold ?? 0) > 0 && cardPrice >= Number(shipping_rates?.free_shipping_threshold ?? 0);
     const shippingFee = isFreeShipping ? 0 : rawShippingFee;
-    const totalAmount = cardPrice + shippingFee;
+    const totalAmount = cardPrice + appliedCustomizationFee + shippingFee;
     const currency = shipping_rates?.currency_symbol || 'PHP';
 
     const selectedAccount = payment_accounts.find(a => a.id === data.payment_account_id) ?? payment_accounts[0] ?? null;
@@ -190,6 +219,10 @@ export default function CardOrder({
             shipping_address: order.shipping_address || '',
             shipping_region: (order.shipping_region || detectShippingRegion(order.shipping_address || '')) as 'metro_manila' | 'provincial',
             card_name: order.card_name || '',
+            card_company: order.card_company || '',
+            card_position: order.card_position || '',
+            card_contact_number: order.card_contact_number || '',
+            card_email: order.card_email || '',
             payment_proof: null,
             custom_logo: null,
         });
@@ -208,6 +241,10 @@ export default function CardOrder({
         formData.append('shipping_address', editForm.shipping_address);
         formData.append('shipping_region', editForm.shipping_region);
         if (editForm.card_name) formData.append('card_name', editForm.card_name);
+        if (editForm.card_company) formData.append('card_company', editForm.card_company);
+        if (editForm.card_position) formData.append('card_position', editForm.card_position);
+        if (editForm.card_contact_number) formData.append('card_contact_number', editForm.card_contact_number);
+        if (editForm.card_email) formData.append('card_email', editForm.card_email);
         if (editForm.payment_proof) formData.append('payment_proof', editForm.payment_proof);
         if (editForm.custom_logo) formData.append('custom_logo', editForm.custom_logo);
 
@@ -224,6 +261,10 @@ export default function CardOrder({
                     shipping_address: editForm.shipping_address,
                     shipping_region: editForm.shipping_region,
                     card_name: editForm.card_name || prev.card_name,
+                    card_company: editForm.card_company || prev.card_company,
+                    card_position: editForm.card_position || prev.card_position,
+                    card_contact_number: editForm.card_contact_number || prev.card_contact_number,
+                    card_email: editForm.card_email || prev.card_email,
                     custom_logo_path: customLogoPreview || prev.custom_logo_path,
                     payment_proof_path: paymentProofPreview || prev.payment_proof_path,
                 }));
@@ -412,15 +453,17 @@ export default function CardOrder({
                                             {/* Front Gloss Sheen Overlay */}
                                             <div className="absolute inset-0 bg-gradient-to-tr from-white/10 via-transparent to-black/30 pointer-events-none" />
 
-                                            {/* Custom Uploaded Logo Preview on Card (if present) */}
-                                            {orderLogoPreview && (
-                                                <div className="relative z-10 self-end">
-                                                    <div className="w-10 h-10 rounded-lg p-1 t-bg-overlay backdrop-blur-md border t-border-subtle shadow-lg">
-                                                        <img 
-                                                            src={orderLogoPreview} 
-                                                            alt="Custom Logo" 
-                                                            className="w-full h-full object-contain"
-                                                        />
+                                            {/* Edition Indicator Badge (Clean mockup without overlaying customer details) */}
+                                            {data.is_customized ? (
+                                                <div className="relative z-10 self-end mt-auto pointer-events-none">
+                                                    <div className="text-[9px] font-mono font-bold px-2.5 py-1 rounded-full bg-black/60 border border-[#D4AF5A]/35 text-[#F4D58D] uppercase tracking-widest backdrop-blur-xs shadow-md">
+                                                        ✨ Custom Engraved
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="relative z-10 self-end mt-auto pointer-events-none">
+                                                    <div className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-black/50 border border-white/15 text-white/80 uppercase tracking-widest backdrop-blur-xs">
+                                                        Standard Generic Card
                                                     </div>
                                                 </div>
                                             )}
@@ -582,78 +625,229 @@ export default function CardOrder({
                                             <span>Card Customization &amp; Engraving</span>
                                         </h3>
                                         <p className="text-xs t-text-secondary mt-1">
-                                            Customize the physical laser-engraved details on your smart card.
+                                            Choose between a standard generic smart card or custom engraved hardware.
                                         </p>
                                     </div>
 
-                                    {/* Name to Print on Card */}
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-semibold t-text-on-dark-soft block">
-                                            Name to Print on Card <span className="t-text-on-dark-muted font-normal">(Renders in real time on preview)</span>
+                                    {/* ── CARD EDITION SELECTOR: GENERIC VS CUSTOMIZED ── */}
+                                    <div className="space-y-3">
+                                        <label className="text-xs font-bold uppercase tracking-wider t-text-primary block">
+                                            Card Edition Option
                                         </label>
-                                        <input
-                                            type="text"
-                                            value={data.card_name}
-                                            onChange={e => setData('card_name', e.target.value)}
-                                            placeholder={user?.name || "e.g. Juan dela Cruz / Studio Principal"}
-                                            className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-3 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
-                                        />
-                                        {errors.card_name && <p className="text-xs text-rose-400 mt-1">{errors.card_name}</p>}
-                                    </div>
-
-                                    {/* Custom Logo Upload */}
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-semibold t-text-on-dark-soft block">
-                                            Custom Brand Logo or Portrait <span className="t-text-on-dark-muted font-normal">(Optional)</span>
-                                        </label>
-
-                                        {!orderLogoPreview ? (
-                                            <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed t-border hover:border-[#D4AF5A]/50 bg-white/[0.02] hover:bg-[#D4AF5A]/5 transition-all cursor-pointer group">
-                                                <div className="w-10 h-10 rounded-xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20 text-[#D4AF5A] flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                    <Upload className="w-5 h-5" />
-                                                </div>
-                                                <div className="text-xs font-semibold t-text-on-dark-soft text-center">
-                                                    Click to upload custom logo file
-                                                </div>
-                                                <div className="text-[11px] t-text-secondary text-center">
-                                                    PNG, JPG or SVG up to 5MB (High-res transparent PNG recommended)
-                                                </div>
-                                                <input
-                                                    type="file"
-                                                    accept="image/*"
-                                                    className="hidden"
-                                                    onChange={e => {
-                                                        const file = e.target.files?.[0] || null;
-                                                        setData('custom_logo', file);
-                                                        setOrderLogoPreview(file ? URL.createObjectURL(file) : null);
-                                                    }}
-                                                />
-                                            </label>
-                                        ) : (
-                                            <div className="flex items-center gap-4 p-4 rounded-2xl t-bg-surface border t-border">
-                                                <div className="w-14 h-14 rounded-xl overflow-hidden bg-black/60 border t-border p-1 shrink-0 flex items-center justify-center">
-                                                    <img src={orderLogoPreview} alt="Selected Logo" className="w-full h-full object-contain" />
-                                                </div>
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="text-xs font-bold t-text-primary truncate">Logo attached for production</div>
-                                                    <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold mt-0.5">
-                                                        <CheckCircle2 className="w-3.5 h-3.5" /> Ready for hardware placement
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                            {/* Standard Generic Card */}
+                                            <div
+                                                onClick={() => {
+                                                    setData('is_customized', false);
+                                                    setData('custom_logo', null);
+                                                    setOrderLogoPreview(null);
+                                                }}
+                                                className={`p-4 rounded-2xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                                                    !data.is_customized
+                                                        ? 'border-[#D4AF5A] bg-[#D4AF5A]/10 shadow-lg shadow-[#D4AF5A]/10 ring-1 ring-[#D4AF5A]'
+                                                        : 'border-white/10 t-bg-surface hover:border-white/20'
+                                                }`}
+                                            >
+                                                <div>
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <span className="text-xs font-black t-text-primary flex items-center gap-1.5">
+                                                            <CreditCard className="w-4 h-4 text-[#D4AF5A]" />
+                                                            <span>Standard Generic Card</span>
+                                                        </span>
+                                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+                                                            Included (₱0)
+                                                        </span>
                                                     </div>
+                                                    <p className="text-xs t-text-secondary leading-relaxed">
+                                                        Clean minimalist ArhiLikha card programmed with your unique digital profile QR code and NFC chip at the back. No custom name, logo, or contact info on the front.
+                                                    </p>
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setData('custom_logo', null);
-                                                        setOrderLogoPreview(null);
-                                                    }}
-                                                    className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold transition-all cursor-pointer"
-                                                >
-                                                    Remove
-                                                </button>
+                                                <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center gap-1.5 text-[11px] font-semibold text-[#D4AF5A]">
+                                                    {!data.is_customized ? <CheckCircle2 className="w-3.5 h-3.5" /> : <div className="w-3.5 h-3.5 rounded-full border border-white/20" />}
+                                                    <span>Selected Edition</span>
+                                                </div>
                                             </div>
-                                        )}
-                                        {errors.custom_logo && <p className="text-xs text-rose-400 mt-1">{errors.custom_logo}</p>}
+
+                                            {/* Custom Engraved Card */}
+                                            <div
+                                                onClick={() => setData('is_customized', true)}
+                                                className={`p-4 rounded-2xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                                                    data.is_customized
+                                                        ? 'border-[#D4AF5A] bg-[#D4AF5A]/10 shadow-lg shadow-[#D4AF5A]/10 ring-1 ring-[#D4AF5A]'
+                                                        : 'border-white/10 t-bg-surface hover:border-white/20'
+                                                }`}
+                                            >
+                                                <div>
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <span className="text-xs font-black t-text-primary flex items-center gap-1.5">
+                                                            <Sparkles className="w-4 h-4 text-[#D4AF5A]" />
+                                                            <span>Custom Engraved</span>
+                                                        </span>
+                                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#D4AF5A]/20 border border-[#D4AF5A]/40 text-[#D4AF5A] font-mono">
+                                                            +{currency} {customizationFee.toLocaleString()}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-xs t-text-secondary leading-relaxed">
+                                                        Custom engraved with your personalized name, company, position, contact info, and logo on the card front along with the back QR code & NFC chip.
+                                                    </p>
+                                                </div>
+                                                <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center gap-1.5 text-[11px] font-semibold text-[#D4AF5A]">
+                                                    {data.is_customized ? <CheckCircle2 className="w-3.5 h-3.5" /> : <div className="w-3.5 h-3.5 rounded-full border border-white/20" />}
+                                                    <span>Selected Edition</span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
+
+                                    {/* Customization Inputs (Only when Custom Engraved is chosen) */}
+                                    {data.is_customized ? (
+                                        <div className="space-y-5 p-5 rounded-2xl bg-white/[0.02] border t-border">
+                                            <div className="text-xs font-bold uppercase tracking-wider text-[#D4AF5A] flex items-center gap-1.5 border-b border-white/10 pb-2.5">
+                                                <Sparkles className="w-4 h-4" />
+                                                <span>Custom Engraving Credentials</span>
+                                            </div>
+
+                                            {/* Name & Company in 2-Col */}
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div className="space-y-1.5">
+                                                    <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                        Name to Print on Card <span className="t-text-on-dark-muted font-normal">(Cardholder Name)</span>
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={data.card_name}
+                                                        onChange={e => setData('card_name', e.target.value)}
+                                                        placeholder={user?.name || "e.g. Juan dela Cruz"}
+                                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                                    />
+                                                    {errors.card_name && <p className="text-xs text-rose-400 mt-1">{errors.card_name}</p>}
+                                                </div>
+
+                                                <div className="space-y-1.5">
+                                                    <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                        Company / Organization <span className="t-text-on-dark-muted font-normal">(Optional)</span>
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={data.card_company}
+                                                        onChange={e => setData('card_company', e.target.value)}
+                                                        placeholder="e.g. ArhiLikha Studios / Southville"
+                                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                                    />
+                                                    {errors.card_company && <p className="text-xs text-rose-400 mt-1">{errors.card_company}</p>}
+                                                </div>
+                                            </div>
+
+                                            {/* Position & Contact Number in 2-Col */}
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div className="space-y-1.5">
+                                                    <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                        Position / Job Title <span className="t-text-on-dark-muted font-normal">(Optional)</span>
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={data.card_position}
+                                                        onChange={e => setData('card_position', e.target.value)}
+                                                        placeholder="e.g. Lead Architect / Managing Director"
+                                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                                    />
+                                                    {errors.card_position && <p className="text-xs text-rose-400 mt-1">{errors.card_position}</p>}
+                                                </div>
+
+                                                <div className="space-y-1.5">
+                                                    <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                        Contact Phone Number <span className="t-text-on-dark-muted font-normal">(To print on card)</span>
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={data.card_contact_number}
+                                                        onChange={e => setData('card_contact_number', e.target.value)}
+                                                        placeholder="e.g. +63 912 345 6789"
+                                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                                    />
+                                                    {errors.card_contact_number && <p className="text-xs text-rose-400 mt-1">{errors.card_contact_number}</p>}
+                                                </div>
+                                            </div>
+
+                                            {/* Contact Email to Engrave */}
+                                            <div className="space-y-1.5">
+                                                <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                    Contact Email Address <span className="t-text-on-dark-muted font-normal">(To print on card)</span>
+                                                </label>
+                                                <input
+                                                    type="email"
+                                                    value={data.card_email}
+                                                    onChange={e => setData('card_email', e.target.value)}
+                                                    placeholder={user?.email || "e.g. contact@domain.com"}
+                                                    className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition-all font-medium placeholder:t-text-muted"
+                                                />
+                                                {errors.card_email && <p className="text-xs text-rose-400 mt-1">{errors.card_email}</p>}
+                                            </div>
+
+                                            {/* Custom Logo Upload */}
+                                            <div className="space-y-2 pt-1 border-t border-white/5">
+                                                <label className="text-xs font-semibold t-text-on-dark-soft block">
+                                                    Custom Brand Logo or Portrait <span className="t-text-on-dark-muted font-normal">(Optional)</span>
+                                                </label>
+
+                                                {!orderLogoPreview ? (
+                                                    <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed t-border hover:border-[#D4AF5A]/50 bg-white/[0.02] hover:bg-[#D4AF5A]/5 transition-all cursor-pointer group">
+                                                        <div className="w-10 h-10 rounded-xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20 text-[#D4AF5A] flex items-center justify-center group-hover:scale-110 transition-transform">
+                                                            <Upload className="w-5 h-5" />
+                                                        </div>
+                                                        <div className="text-xs font-semibold t-text-on-dark-soft text-center">
+                                                            Click to upload custom logo file
+                                                        </div>
+                                                        <div className="text-[11px] t-text-secondary text-center">
+                                                            PNG, JPG or SVG up to 5MB (High-res transparent PNG recommended)
+                                                        </div>
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            className="hidden"
+                                                            onChange={e => {
+                                                                const file = e.target.files?.[0] || null;
+                                                                setData('custom_logo', file);
+                                                                setOrderLogoPreview(file ? URL.createObjectURL(file) : null);
+                                                            }}
+                                                        />
+                                                    </label>
+                                                ) : (
+                                                    <div className="flex items-center gap-4 p-4 rounded-2xl t-bg-surface border t-border">
+                                                        <div className="w-14 h-14 rounded-xl overflow-hidden bg-black/60 border t-border p-1 shrink-0 flex items-center justify-center">
+                                                            <img src={orderLogoPreview} alt="Selected Logo" className="w-full h-full object-contain" />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="text-xs font-bold t-text-primary truncate">Logo attached for production</div>
+                                                            <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold mt-0.5">
+                                                                <CheckCircle2 className="w-3.5 h-3.5" /> Ready for hardware placement
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setData('custom_logo', null);
+                                                                setOrderLogoPreview(null);
+                                                            }}
+                                                            className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold transition-all cursor-pointer"
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {errors.custom_logo && <p className="text-xs text-rose-400 mt-1">{errors.custom_logo}</p>}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center gap-3">
+                                            <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-[#D4AF5A] shrink-0">
+                                                <CreditCard className="w-5 h-5" />
+                                            </div>
+                                            <div className="text-xs t-text-secondary leading-relaxed">
+                                                <strong className="t-text-primary">Standard Generic Card selected:</strong> We will produce a pristine ArhiLikha branded card with your personalized QR code and NFC tag programmed on the back. To add your custom name, company, position, contact info, or logo on the front, select <button type="button" onClick={() => setData('is_customized', true)} className="text-[#D4AF5A] underline font-bold cursor-pointer">Custom Engraved</button> above.
+                                            </div>
+                                        </div>
+                                    )}
 
                                     {/* Shipping Recipient Details */}
                                     <div className="border-t t-border pt-6 space-y-4">
@@ -803,6 +997,17 @@ export default function CardOrder({
                                             <span>NFC Smart Card ({selectedDesign?.name})</span>
                                             <span className="font-mono t-text-primary font-semibold">
                                                 {currency} {cardPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-center justify-between text-xs t-text-on-dark-soft">
+                                            <span>Card Edition</span>
+                                            <span className="font-mono font-semibold">
+                                                {data.is_customized ? (
+                                                    <span className="text-[#D4AF5A]">Custom Engraved (+{currency} {customizationFee.toLocaleString(undefined, { minimumFractionDigits: 2 })})</span>
+                                                ) : (
+                                                    <span className="text-emerald-400">Standard Generic (₱0)</span>
+                                                )}
                                             </span>
                                         </div>
 
@@ -1083,9 +1288,13 @@ export default function CardOrder({
                                                             <span className="text-sm font-extrabold t-text-primary truncate">
                                                                 Order #{order.id.toString().padStart(4, '0')} — {order.nfc_design?.name || 'NFC Smart Card'}
                                                             </span>
-                                                            {order.card_name && (
+                                                            {order.is_customized ? (
                                                                 <span className="px-2 py-0.5 rounded-md bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 t-text-gold-label text-[10px] font-mono font-bold">
-                                                                    {order.card_name}
+                                                                    Custom: {order.card_name || 'Personalized'}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[10px] font-mono t-text-secondary">
+                                                                    Generic Card
                                                                 </span>
                                                             )}
                                                         </div>
@@ -1101,6 +1310,27 @@ export default function CardOrder({
                                                         {order.custom_logo_path && (
                                                             <div className="mt-1 text-[11px] text-[#D4AF5A] font-semibold flex items-center gap-1">
                                                                 <ImageIcon className="w-3 h-3" /> Custom Brand Logo Attached
+                                                            </div>
+                                                        )}
+
+                                                        {order.tracking_number && (
+                                                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 text-[#D4AF5A] text-[10px] font-bold">
+                                                                    <Truck className="w-3 h-3" />
+                                                                    {order.courier_name || 'Courier'}
+                                                                </span>
+                                                                <span className="font-mono text-[11px] t-text-secondary">
+                                                                    Waybill: <strong className="text-white">{order.tracking_number}</strong>
+                                                                </span>
+                                                                {order.acknowledged_at ? (
+                                                                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
+                                                                        <CheckCircle2 className="w-3 h-3" /> Confirmed Received
+                                                                    </span>
+                                                                ) : order.status === 'shipped' ? (
+                                                                    <span className="inline-flex items-center gap-1 text-[10px] text-blue-400 font-semibold">
+                                                                        <Clock className="w-3 h-3" /> In Transit
+                                                                    </span>
+                                                                ) : null}
                                                             </div>
                                                         )}
                                                     </div>
@@ -1324,9 +1554,37 @@ export default function CardOrder({
                                             <div className="text-sm font-extrabold t-text-primary truncate">
                                                 {selectedDetailOrder.nfc_design?.name || 'Smart NFC Card'}
                                             </div>
-                                            {selectedDetailOrder.card_name && (
-                                                <div className="text-xs t-text-on-dark-soft font-mono mt-0.5">
-                                                    Engraved: <strong className="t-text-primary">{selectedDetailOrder.card_name}</strong>
+                                            {selectedDetailOrder.is_customized ? (
+                                                <div className="mt-1 space-y-0.5 text-xs font-mono">
+                                                    {selectedDetailOrder.card_name && (
+                                                        <div className="t-text-on-dark-soft">
+                                                            Name: <strong className="t-text-primary">{selectedDetailOrder.card_name}</strong>
+                                                        </div>
+                                                    )}
+                                                    {selectedDetailOrder.card_company && (
+                                                        <div className="t-text-on-dark-soft">
+                                                            Company: <strong className="t-text-primary">{selectedDetailOrder.card_company}</strong>
+                                                        </div>
+                                                    )}
+                                                    {selectedDetailOrder.card_position && (
+                                                        <div className="t-text-on-dark-soft">
+                                                            Position: <strong className="t-text-primary">{selectedDetailOrder.card_position}</strong>
+                                                        </div>
+                                                    )}
+                                                    {selectedDetailOrder.card_contact_number && (
+                                                        <div className="t-text-on-dark-soft">
+                                                            Phone: <strong className="t-text-primary">{selectedDetailOrder.card_contact_number}</strong>
+                                                        </div>
+                                                    )}
+                                                    {selectedDetailOrder.card_email && (
+                                                        <div className="t-text-on-dark-soft">
+                                                            Email: <strong className="t-text-primary">{selectedDetailOrder.card_email}</strong>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <div className="text-[11px] t-text-muted mt-0.5">
+                                                    Standard Generic Edition (No Front Engraving)
                                                 </div>
                                             )}
                                         </div>
@@ -1363,6 +1621,16 @@ export default function CardOrder({
                                             <span className="t-text-primary font-semibold">{selectedDetailOrder.payment_method}</span>
                                         </div>
                                         <div className="flex items-center justify-between t-text-on-dark-soft">
+                                            <span>Card Edition</span>
+                                            <span className="font-semibold">
+                                                {selectedDetailOrder.is_customized ? (
+                                                    <span className="text-[#D4AF5A]">Custom Engraved (+{currency} {Number(selectedDetailOrder.customization_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})</span>
+                                                ) : (
+                                                    <span className="text-emerald-400">Standard Generic (₱0)</span>
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between t-text-on-dark-soft">
                                             <span>Shipping Fee</span>
                                             <span className="font-mono t-text-primary">
                                                 {currency} {Number(selectedDetailOrder.shipping_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1389,6 +1657,67 @@ export default function CardOrder({
                                             </div>
                                         )}
                                     </div>
+
+                                    {/* Courier Shipment Tracking & Delivery Acknowledgment */}
+                                    {selectedDetailOrder.tracking_number && (
+                                        <div className="p-4 rounded-2xl bg-[#0D0D15] border border-[#D4AF5A]/30 space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-[11px] font-bold text-[#D4AF5A] uppercase tracking-wider flex items-center gap-1.5">
+                                                    <Truck className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                                    <span>Courier Shipment Tracking</span>
+                                                </span>
+                                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 text-[#D4AF5A]">
+                                                    {selectedDetailOrder.courier_name || 'Courier'}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.03] border t-border">
+                                                <div>
+                                                    <span className="text-[10px] t-text-muted block font-semibold uppercase tracking-wider">
+                                                        Waybill / Tracking Number
+                                                    </span>
+                                                    <span className="font-mono text-sm font-bold text-white tracking-wide">
+                                                        {selectedDetailOrder.tracking_number}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        navigator.clipboard.writeText(selectedDetailOrder.tracking_number);
+                                                        setCopiedTracking(true);
+                                                        setTimeout(() => setCopiedTracking(false), 2000);
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.12] text-xs font-semibold t-text-primary transition shrink-0 cursor-pointer"
+                                                >
+                                                    {copiedTracking ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-[#D4AF5A]" />}
+                                                    <span>{copiedTracking ? 'Copied' : 'Copy Tracking #'}</span>
+                                                </button>
+                                            </div>
+
+                                            {/* Delivery Receipt Acknowledgment */}
+                                            {selectedDetailOrder.acknowledged_at ? (
+                                                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-xs text-emerald-300 font-semibold">
+                                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                                    <span>You confirmed delivery receipt on {new Date(selectedDetailOrder.acknowledged_at).toLocaleDateString()}.</span>
+                                                </div>
+                                            ) : selectedDetailOrder.status === 'shipped' ? (
+                                                <div className="pt-1 space-y-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleAcknowledgeDelivery(selectedDetailOrder.id)}
+                                                        disabled={isAcknowledging}
+                                                        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.98] cursor-pointer"
+                                                    >
+                                                        <CheckCircle2 className="w-4 h-4" />
+                                                        <span>{isAcknowledging ? 'Confirming Receipt...' : 'I Have Received My Package (Confirm Delivery)'}</span>
+                                                    </button>
+                                                    <p className="text-[10px] t-text-muted text-center">
+                                                        Click once the courier hands you the physical package to prepare your card for instant activation.
+                                                    </p>
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    )}
 
                                     {/* Order Lifecycle & Activation Stepper */}
                                     <div className="p-4 rounded-2xl bg-[#0D0D15] border border-[#D4AF5A]/30 space-y-3.5">
@@ -1502,6 +1831,50 @@ export default function CardOrder({
                                             onChange={e => setEditForm({ ...editForm, card_name: e.target.value })}
                                             className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
                                         />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-semibold t-text-on-dark-soft block">Company Name</label>
+                                            <input
+                                                type="text"
+                                                value={editForm.card_company}
+                                                onChange={e => setEditForm({ ...editForm, card_company: e.target.value })}
+                                                className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-semibold t-text-on-dark-soft block">Position / Title</label>
+                                            <input
+                                                type="text"
+                                                value={editForm.card_position}
+                                                onChange={e => setEditForm({ ...editForm, card_position: e.target.value })}
+                                                className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-semibold t-text-on-dark-soft block">Card Contact Phone</label>
+                                            <input
+                                                type="text"
+                                                value={editForm.card_contact_number}
+                                                onChange={e => setEditForm({ ...editForm, card_contact_number: e.target.value })}
+                                                className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-semibold t-text-on-dark-soft block">Card Contact Email</label>
+                                            <input
+                                                type="email"
+                                                value={editForm.card_email}
+                                                onChange={e => setEditForm({ ...editForm, card_email: e.target.value })}
+                                                className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-xl px-3.5 py-2 text-xs t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A]"
+                                            />
+                                        </div>
                                     </div>
 
                                     <div className="space-y-1">

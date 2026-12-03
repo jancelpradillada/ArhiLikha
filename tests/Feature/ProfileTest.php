@@ -169,7 +169,7 @@ class ProfileTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/json; charset=utf-8');
-        
+
         $content = $response->getContent();
         $data = json_decode($content, true);
 
@@ -202,5 +202,74 @@ class ProfileTest extends TestCase
         $this->assertSame('Studio Likha Architecture & Design', $user->name);
         $this->assertSame('Commercial Architecture', $user->profile_data['industry']);
         $this->assertSame('Bespoke spaces for modern living', $user->profile_data['tagline']);
+    }
+
+    public function test_sub_account_cannot_delete_their_own_account(): void
+    {
+        $parent = User::factory()->create(['account_type' => 'business']);
+        $sub = User::factory()->create([
+            'parent_id'    => $parent->id,
+            'account_type' => 'business',
+        ]);
+
+        $response = $this
+            ->actingAs($sub)
+            ->from('/profile')
+            ->delete('/profile', [
+                'password' => 'password',
+            ]);
+
+        $response->assertSessionHasErrors('password');
+        $this->assertNotNull($sub->fresh());
+    }
+
+    public function test_deactivated_user_with_active_session_is_logged_out_by_middleware(): void
+    {
+        $user = User::factory()->create([
+            'is_active' => false,
+        ]);
+
+        $response = $this
+            ->actingAs($user)
+            ->get('/dashboard');
+
+        $response->assertRedirect('/login');
+        $response->assertSessionHasErrors('login');
+        $this->assertGuest();
+    }
+
+    public function test_parent_deletion_deactivates_sub_accounts_and_unassigns_corporate_cards(): void
+    {
+        $parent = User::factory()->create(['account_type' => 'business']);
+        $sub = User::factory()->create([
+            'parent_id'    => $parent->id,
+            'account_type' => 'business',
+            'is_active'    => true,
+        ]);
+
+        $card = \App\Models\NfcCard::create([
+            'card_uid'        => 'TEST-CORP-CARD-1',
+            'activation_code' => 'CORP123',
+            'user_id'         => $sub->id,
+            'business_id'     => $parent->id,
+            'status'          => 'active',
+        ]);
+
+        $response = $this
+            ->actingAs($parent)
+            ->delete('/profile', [
+                'password' => 'password',
+            ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertRedirect('/');
+
+        $sub->refresh();
+        $card->refresh();
+
+        $this->assertFalse((bool)$sub->is_active);
+        $this->assertNull($sub->parent_id);
+        $this->assertSame('unassigned', $card->status);
+        $this->assertNull($card->user_id);
     }
 }

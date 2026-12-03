@@ -204,6 +204,13 @@ class ProductController extends Controller
         $this->ensureBusinessOwner($request->user());
         $this->authorizeProductAccess($request->user(), $product);
 
+        // Prevent deleting a product that has existing order items, because cascading deletion would erase past customer receipts
+        if (\App\Models\OrderItem::where('product_id', $product->id)->exists()) {
+            return back()->withErrors([
+                'error' => 'This product cannot be deleted because it has existing customer order records. Please set its stock to 0 or archive it instead to preserve sales history.',
+            ]);
+        }
+
         if ($product->image_path) {
             Storage::disk('public')->delete($product->image_path);
         }

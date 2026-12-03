@@ -1,5 +1,5 @@
-﻿import { useState, useMemo } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { useState, useMemo } from 'react';
+import { Head, router, Link, usePage } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import {
     Chart as ChartJS,
@@ -34,7 +34,9 @@ import {
     Zap,
     Building2,
     DollarSign,
-    X
+    X,
+    Lock,
+    Package
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -83,6 +85,7 @@ interface AnalyticsProps {
     end_date?: string;
     is_custom_range?: boolean;
     is_store_enabled?: boolean;
+    has_system_access?: boolean;
 }
 
 const DATE_FILTERS = [
@@ -93,6 +96,7 @@ const DATE_FILTERS = [
 ];
 
 export default function Analytics({
+    has_system_access = true,
     chartLabels,
     chartData,
     revenueChartData = [],
@@ -108,6 +112,9 @@ export default function Analytics({
     is_custom_range = false,
     is_store_enabled = true,
 }: AnalyticsProps) {
+
+    const { auth } = usePage<any>().props;
+    const isBusinessAccount = auth?.user?.account_type === 'business' || Boolean(auth?.user?.parent_id);
 
     // Graph Type Toggles: Line vs Bar
     const [chartType, setChartType] = useState<'line' | 'bar'>('line');
@@ -373,7 +380,7 @@ export default function Analytics({
         },
     ];
 
-    if (is_store_enabled) {
+    if (is_store_enabled && isBusinessAccount) {
         metricCards.push(
             { 
                 label: 'Store Orders',  
@@ -399,8 +406,29 @@ export default function Analytics({
             <Head title="Analytics — ArhiLikha" />
 
             <div className="max-w-7xl mx-auto space-y-6">
-
-                {/* ── HERO BANNER & FILTER TOOLBAR ───────────────────────── */}
+                {!has_system_access ? (
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.98 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="text-center py-20 px-6 rounded-3xl border t-border t-bg-card shadow-xl my-8"
+                    >
+                        <div className="w-16 h-16 rounded-2xl bg-[#C9A66B]/15 border border-[#C9A66B]/30 flex items-center justify-center text-3xl mx-auto mb-4 text-[#C9A66B]">
+                            <Lock className="w-8 h-8" />
+                        </div>
+                        <h3 className="text-2xl font-black t-text-primary mb-2">Analytics Locked</h3>
+                        <p className="t-text-on-dark-muted max-w-md mx-auto mb-6 text-sm leading-relaxed">
+                            To unlock your live dashboard, analytics, and CRM features, you need an activated ArhiLikha NFC Card.
+                        </p>
+                        <Link
+                            href="/dashboard/card-orders"
+                            className="inline-flex items-center gap-2 bg-[#C9A66B] hover:bg-[#D6B77A] text-[#0A0A0A] font-bold px-8 py-3.5 rounded-full shadow-xl shadow-[#C9A66B]/20 transition-all text-sm"
+                        >
+                            <Package className="w-4 h-4" /> Order Your Smart Card
+                        </Link>
+                    </motion.div>
+                ) : (
+                    <>
+                        {/* ── HERO BANNER & FILTER TOOLBAR ───────────────────────── */}
                 <div className="relative overflow-hidden rounded-3xl t-bg-card border t-border p-6 sm:p-8 shadow-2xl">
                     {/* Ambient subtle flares */}
                     <div className="absolute top-0 right-1/4 w-72 h-72 bg-[#D4AF5A]/10 rounded-full blur-3xl pointer-events-none" />
@@ -744,8 +772,8 @@ export default function Analytics({
                     </div>
                 )}
 
-                {/* ── STORE REVENUE & TOP PRODUCTS (WHEN STORE IS ENABLED) ── */}
-                {is_store_enabled && (
+                {/* ── STORE REVENUE & TOP PRODUCTS (WHEN STORE IS ENABLED AND USER IS BUSINESS) ── */}
+                {is_store_enabled && isBusinessAccount && (
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                         {/* Revenue Trend Chart */}
@@ -861,6 +889,8 @@ export default function Analytics({
                             </div>
                         </div>
                     </div>
+                )}
+                    </>
                 )}
             </div>
 

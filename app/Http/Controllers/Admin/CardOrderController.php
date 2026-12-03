@@ -9,6 +9,7 @@ use App\Models\NfcCard;
 use App\Models\User;
 use App\Services\CardActivationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class CardOrderController extends Controller
@@ -233,14 +234,35 @@ class CardOrderController extends Controller
      */
     public function update(Request $request, CardOrder $cardOrder)
     {
-        $validated = $request->validate([
-            'status'         => 'required|in:pending,processing,shipped,completed,cancelled',
-            'payment_status' => 'required|in:pending,paid,failed',
-        ]);
+        $isCash = function (?string $method): bool {
+            if (!$method) return false;
+            $m = strtolower(trim($method));
+            return $m === 'cash' || $m === 'cod' || str_contains($m, 'cash') || $m === 'in-person' || $m === 'in person';
+        };
+
+        $rules = [
+            'status'            => 'required|in:pending,processing,shipped,completed,cancelled',
+            'payment_status'    => 'required|in:pending,paid,failed,refunded',
+            'payment_method'    => 'nullable|string|max:255',
+            'payment_reference' => 'nullable|string|max:255',
+        ];
+
+        $paymentMethod = $request->input('payment_method') ?: $cardOrder->payment_method;
+        if ($request->input('payment_status') === 'paid' && !$isCash($paymentMethod)) {
+            $rules['payment_reference'] = 'required|string|max:255';
+        }
+
+        $validated = $request->validate($rules);
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($cardOrder, $validated) {
             $cardOrder->status         = $validated['status'];
             $cardOrder->payment_status = $validated['payment_status'];
+            if (array_key_exists('payment_method', $validated) && !empty($validated['payment_method'])) {
+                $cardOrder->payment_method = $validated['payment_method'];
+            }
+            if (array_key_exists('payment_reference', $validated)) {
+                $cardOrder->payment_reference = $validated['payment_reference'];
+            }
             $cardOrder->save();
 
             // 1. Auto-provision card on paid payment status (even for manual orders with null user_id)
@@ -362,13 +384,16 @@ class CardOrderController extends Controller
     }
 
     /**
-     * Admin records shipping information.
+     * Admin records shipping information and courier expenses.
      */
     public function ship(Request $request, CardOrder $cardOrder)
     {
         $validated = $request->validate([
-            'tracking_number' => 'required|string|max:100',
-            'courier_name'    => 'nullable|string|max:100',
+            'tracking_number'      => 'required|string|max:100',
+            'courier_name'         => 'nullable|string|max:100',
+            'actual_shipping_cost' => 'nullable|numeric|min:0',
+            'courier_receipt_no'   => 'nullable|string|max:100',
+            'courier_receipt'      => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120',
         ]);
 
         $card = $cardOrder->nfcCard;
@@ -376,14 +401,83 @@ class CardOrderController extends Controller
             $card = $this->activationService->provisionCardForOrder($cardOrder, auth()->user());
         }
 
+        $courierName = $validated['courier_name'] ?? 'Standard Express';
+
         $this->activationService->markShipped(
             card: $card,
             trackingNumber: $validated['tracking_number'],
-            courier: $validated['courier_name'] ?? 'Standard Express',
+            courier: $courierName,
             actor: auth()->user()
         );
 
+        $updateData = [];
+        if (array_key_exists('actual_shipping_cost', $validated)) {
+            $updateData['actual_shipping_cost'] = $validated['actual_shipping_cost'];
+        }
+        if (array_key_exists('courier_receipt_no', $validated)) {
+            $updateData['courier_receipt_no'] = $validated['courier_receipt_no'];
+        }
+        if ($request->hasFile('courier_receipt')) {
+            if ($cardOrder->courier_receipt_path && Storage::disk('public')->exists($cardOrder->courier_receipt_path)) {
+                Storage::disk('public')->delete($cardOrder->courier_receipt_path);
+            }
+            $updateData['courier_receipt_path'] = $request->file('courier_receipt')->store('courier_receipts', 'public');
+        }
+
+        if (!empty($updateData)) {
+            $cardOrder->update($updateData);
+        }
+
         return back()->with('success', "Order #{$cardOrder->id} marked as Shipped.");
+    }
+
+    /**
+     * Admin/Staff encodes or updates courier drop-off receipt details and actual expenses.
+     */
+    public function recordCourierExpense(Request $request, CardOrder $cardOrder)
+    {
+        $validated = $request->validate([
+            'courier_name'         => 'required|string|max:100',
+            'tracking_number'      => 'required|string|max:100',
+            'actual_shipping_cost' => 'required|numeric|min:0',
+            'courier_receipt_no'   => 'nullable|string|max:100',
+            'courier_receipt'      => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120',
+        ]);
+
+        $updateData = [
+            'courier_name'         => $validated['courier_name'],
+            'tracking_number'      => $validated['tracking_number'],
+            'actual_shipping_cost' => $validated['actual_shipping_cost'],
+            'courier_receipt_no'   => $validated['courier_receipt_no'] ?? null,
+        ];
+
+        if ($request->hasFile('courier_receipt')) {
+            if ($cardOrder->courier_receipt_path && Storage::disk('public')->exists($cardOrder->courier_receipt_path)) {
+                Storage::disk('public')->delete($cardOrder->courier_receipt_path);
+            }
+            $updateData['courier_receipt_path'] = $request->file('courier_receipt')->store('courier_receipts', 'public');
+        }
+
+        // If order was not yet marked shipped, set it to shipped as it has now been dropped off at the courier
+        if ($cardOrder->status !== 'completed' && $cardOrder->status !== 'shipped') {
+            $updateData['status'] = 'shipped';
+            $updateData['shipped_at'] = now();
+
+            $card = $cardOrder->nfcCard;
+            if (!$card) {
+                $card = $this->activationService->provisionCardForOrder($cardOrder, auth()->user());
+            }
+            if ($card && in_array($card->status, [NfcCard::STATUS_PREPARING, NfcCard::STATUS_READY_TO_SHIP, NfcCard::STATUS_ASSIGNED, NfcCard::STATUS_UNASSIGNED], true)) {
+                $card->update([
+                    'status' => NfcCard::STATUS_SHIPPED,
+                    'shipped_at' => now(),
+                ]);
+            }
+        }
+
+        $cardOrder->update($updateData);
+
+        return back()->with('success', "Courier drop-off receipt & expense recorded for Order #{$cardOrder->id}.");
     }
 
     /**
@@ -453,34 +547,48 @@ class CardOrderController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'user_id'          => 'nullable|exists:users,id',
-            'nfc_design_id'    => 'nullable|exists:nfc_designs,id',
-            'card_id'          => 'nullable|exists:nfc_cards,id',
-            'account_type'     => 'nullable|in:personal,business',
-            'shipping_name'    => 'required|string|max:255',
-            'shipping_address' => 'nullable|string',
-            'shipping_region'  => 'nullable|in:metro_manila,provincial',
-            'shipping_fee'     => 'nullable|numeric|min:0',
-            'contact_number'   => 'nullable|string|max:255',
-            'status'           => 'required|in:pending,processing,shipped,completed,cancelled',
-            'payment_status'   => 'required|in:pending,paid,failed',
-            'amount'           => 'required|numeric|min:0',
-            'payment_method'   => 'nullable|string|max:255',
-        ]);
+        $isCash = function (?string $method): bool {
+            if (!$method) return false;
+            $m = strtolower(trim($method));
+            return $m === 'cash' || $m === 'cod' || str_contains($m, 'cash') || $m === 'in-person' || $m === 'in person';
+        };
+
+        $rules = [
+            'user_id'           => 'nullable|exists:users,id',
+            'nfc_design_id'     => 'nullable|exists:nfc_designs,id',
+            'card_id'           => 'nullable|exists:nfc_cards,id',
+            'account_type'      => 'nullable|in:personal,business',
+            'shipping_name'     => 'required|string|max:255',
+            'shipping_address'  => 'nullable|string',
+            'shipping_region'   => 'nullable|in:metro_manila,provincial',
+            'shipping_fee'      => 'nullable|numeric|min:0',
+            'contact_number'    => 'nullable|string|max:255',
+            'status'            => 'required|in:pending,processing,shipped,completed,cancelled',
+            'payment_status'    => 'required|in:pending,paid,failed,refunded',
+            'amount'            => 'required|numeric|min:0',
+            'payment_method'    => 'nullable|string|max:255',
+            'payment_reference' => 'nullable|string|max:255',
+        ];
+
+        if ($request->input('payment_status') === 'paid' && !$isCash($request->input('payment_method'))) {
+            $rules['payment_reference'] = 'required|string|max:255';
+        }
+
+        $validated = $request->validate($rules);
 
         $order = CardOrder::create([
-            'user_id'          => $validated['user_id'] ?? null,
-            'nfc_design_id'    => $validated['nfc_design_id'] ?? null,
-            'shipping_name'    => $validated['shipping_name'],
-            'shipping_address' => !empty($validated['shipping_address']) ? $validated['shipping_address'] : 'In-person Handout / Store Pickup',
-            'shipping_region'  => $validated['shipping_region'] ?? 'metro_manila',
-            'shipping_fee'     => $validated['shipping_fee'] ?? 0,
-            'contact_number'   => !empty($validated['contact_number']) ? $validated['contact_number'] : 'N/A',
-            'status'           => $validated['status'],
-            'payment_status'   => $validated['payment_status'],
-            'amount'           => $validated['amount'],
-            'payment_method'   => $validated['payment_method'] ?? 'manual',
+            'user_id'           => $validated['user_id'] ?? null,
+            'nfc_design_id'     => $validated['nfc_design_id'] ?? null,
+            'shipping_name'     => $validated['shipping_name'],
+            'shipping_address'  => !empty($validated['shipping_address']) ? $validated['shipping_address'] : 'In-person Handout / Store Pickup',
+            'shipping_region'   => $validated['shipping_region'] ?? 'metro_manila',
+            'shipping_fee'      => $validated['shipping_fee'] ?? 0,
+            'contact_number'    => !empty($validated['contact_number']) ? $validated['contact_number'] : 'N/A',
+            'status'            => $validated['status'],
+            'payment_status'    => $validated['payment_status'],
+            'amount'            => $validated['amount'],
+            'payment_method'    => $validated['payment_method'] ?? 'manual',
+            'payment_reference' => $validated['payment_reference'] ?? null,
         ]);
 
         if (!empty($validated['user_id']) && $validated['payment_status'] === 'paid') {

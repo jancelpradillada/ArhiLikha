@@ -182,4 +182,61 @@ class LeadManagementTest extends TestCase
         $response->assertRedirect();
         $this->assertDatabaseMissing('leads', ['id' => $lead->id]);
     }
+
+    public function test_business_user_can_search_leads()
+    {
+        $business = User::factory()->create([
+            'account_type'      => 'business',
+            'email_verified_at' => now(),
+            'nfc_active'        => true,
+        ]);
+
+        Lead::create([
+            'business_user_id' => $business->id,
+            'lead_name'        => 'Target Architect',
+            'lead_email'       => 'target@architect.ph',
+            'lead_phone'       => '09171234567',
+        ]);
+
+        Lead::create([
+            'business_user_id' => $business->id,
+            'lead_name'        => 'Another Contact',
+            'lead_email'       => 'other@contact.com',
+            'lead_phone'       => '09187654321',
+        ]);
+
+        $response = $this->actingAs($business)->get(route('dashboard.leads.index', ['search' => 'Architect']));
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn ($page) => $page
+            ->component('Dashboard/Leads')
+            ->has('leads.data', 1)
+            ->where('leads.data.0.lead_name', 'Target Architect')
+        );
+    }
+
+    public function test_business_user_can_download_lead_vcard()
+    {
+        $business = User::factory()->create([
+            'account_type'      => 'business',
+            'email_verified_at' => now(),
+            'nfc_active'        => true,
+        ]);
+
+        $lead = Lead::create([
+            'business_user_id' => $business->id,
+            'lead_name'        => 'Maria Santos',
+            'lead_email'       => 'maria@design.ph',
+            'lead_phone'       => '+639171234567',
+            'message'          => 'Looking for custom residential blueprints.',
+        ]);
+
+        $response = $this->actingAs($business)->get(route('dashboard.leads.vcard', $lead));
+
+        $response->assertStatus(200);
+        $response->assertHeader('Content-Type', 'text/vcard; charset=utf-8');
+        $this->assertStringContainsString('FN:Maria Santos', $response->getContent());
+        $this->assertStringContainsString('EMAIL;TYPE=INTERNET:maria@design.ph', $response->getContent());
+        $this->assertStringContainsString('TEL;TYPE=CELL:+639171234567', $response->getContent());
+    }
 }

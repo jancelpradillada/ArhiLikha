@@ -429,6 +429,7 @@ class CardActivationTest extends TestCase
             'contact_number'   => 'N/A',
             'status'           => 'completed',
             'payment_status'   => 'paid',
+            'payment_method'   => 'cash',
             'amount'           => 1200,
         ]);
         $response->assertSessionHasNoErrors();
@@ -582,6 +583,7 @@ class CardActivationTest extends TestCase
         $this->actingAs($admin)->patch(route('admin.card-orders.update', ['cardOrder' => $order->id]), [
             'status'         => 'processing',
             'payment_status' => 'paid',
+            'payment_method' => 'cash',
         ]);
 
         $card = NfcCard::where('order_id', $order->id)->first();
@@ -720,6 +722,7 @@ class CardActivationTest extends TestCase
             'contact_number'   => '+639123456789',
             'status'           => 'completed',
             'payment_status'   => 'paid',
+            'payment_method'   => 'cash',
             'amount'           => 1500,
         ]);
 
@@ -792,5 +795,28 @@ class CardActivationTest extends TestCase
 
         // 6. Primary card relationship points to the stock card
         $this->assertEquals($stockCard->id, $order->fresh()->nfcCard->id);
+    }
+
+    public function test_23_existing_business_account_activating_personal_card_preserves_business_account_type()
+    {
+        $businessUser = User::factory()->create(['account_type' => 'business']);
+
+        $token = NfcCard::generateSecureToken();
+        $card = NfcCard::create([
+            'card_uid'              => NfcCard::generateCardUid(),
+            'user_id'               => $businessUser->id,
+            'activation_token'      => $token,
+            'activation_token_hash' => hash('sha256', $token),
+            'status'                => NfcCard::STATUS_AWAITING_ACTIVATION,
+            'account_type'          => 'personal',
+        ]);
+
+        // Business user activates a personal card
+        $response = $this->actingAs($businessUser)->post(route('card.activate.confirm', ['token' => $token]));
+        $response->assertRedirect(route('dashboard.card-setup'));
+
+        $this->assertEquals(NfcCard::STATUS_ACTIVE, $card->fresh()->status);
+        // User must retain their business account type (no silent downgrade)
+        $this->assertEquals('business', $businessUser->fresh()->account_type);
     }
 }

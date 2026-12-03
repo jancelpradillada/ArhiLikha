@@ -4,15 +4,19 @@ import InputLabel from '@/Components/InputLabel';
 import Modal from '@/Components/Modal';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useRef, useState } from 'react';
-import { AlertTriangle, Trash2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Trash2, ShieldAlert, Building2 } from 'lucide-react';
 
 export default function DeleteUserForm({
     className = '',
 }: {
     className?: string;
 }) {
+    const { auth } = usePage().props as any;
+    const user = auth?.user;
+    const isSubAccount = Boolean(user?.parent_id);
+
     const [confirmingUserDeletion, setConfirmingUserDeletion] = useState(false);
     const passwordInput = useRef<HTMLInputElement>(null);
 
@@ -48,6 +52,45 @@ export default function DeleteUserForm({
         clearErrors();
         reset();
     };
+
+    if (isSubAccount) {
+        return (
+            <section className={`space-y-6 ${className}`}>
+                <header className="border-b border-[#D4AF5A]/20 pb-5">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/30 flex items-center justify-center text-[#D4AF5A]">
+                            <Building2 className="w-5 h-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-semibold t-text-primary tracking-tight">
+                                Corporate Account Governance
+                            </h2>
+                            <p className="text-xs t-text-muted mt-0.5">
+                                Your account is provisioned and managed as part of a business team.
+                            </p>
+                        </div>
+                    </div>
+                </header>
+
+                <div className="rounded-2xl border border-[#D4AF5A]/30 bg-[#D4AF5A]/5 p-5 space-y-3">
+                    <div className="flex items-start gap-3">
+                        <ShieldAlert className="w-5 h-5 text-[#D4AF5A] shrink-0 mt-0.5" />
+                        <div className="space-y-1 text-xs leading-relaxed t-text-secondary">
+                            <p className="font-bold t-text-primary">
+                                Self-deletion is disabled for corporate team seats.
+                            </p>
+                            <p>
+                                To protect corporate CRM client leads, connected contact records, and physical hardware assignments, team representative seats cannot be deleted independently.
+                            </p>
+                            <p className="t-text-muted">
+                                If you are departing your organization or wish to offboard your account, please coordinate directly with your organization administrator.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        );
+    }
 
     return (
         <section className={`space-y-6 ${className}`}>

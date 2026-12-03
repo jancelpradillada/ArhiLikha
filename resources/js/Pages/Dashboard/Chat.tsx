@@ -1094,9 +1094,23 @@ export default function Chat({ connections, is_staff, support_user_id, guest_inq
                                 display: 'flex', alignItems: 'center', justifyContent: 'space-between'
                             }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                                    <button className="back-btn-mobile" onClick={() => { setActiveContact(null); setActiveGuestTicket(null); }}>
-                                        <ArrowLeft className="w-5 h-5" />
-                                    </button>
+                                    {(!isStaffUser || activeContact.is_support) ? (
+                                        <button 
+                                            className="back-btn-mobile" 
+                                            onClick={() => window.dispatchEvent(new Event('toggle-sidebar'))}
+                                            title="Open Navigation Menu"
+                                        >
+                                            <Menu className="w-5 h-5" />
+                                        </button>
+                                    ) : (
+                                        <button 
+                                            className="back-btn-mobile" 
+                                            onClick={() => { setActiveContact(null); setActiveGuestTicket(null); }}
+                                            title="Back to Inquiries"
+                                        >
+                                            <ArrowLeft className="w-5 h-5" />
+                                        </button>
+                                    )}
 
                                     {/* Avatar & Title */}
                                     <div style={{ position: 'relative', flexShrink: 0 }}>

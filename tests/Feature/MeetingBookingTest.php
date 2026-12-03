@@ -465,4 +465,166 @@ class MeetingBookingTest extends TestCase
                  ->where('profile.account_type', 'business')
         );
     }
+
+    public function test_weekly_availability_rejects_end_time_before_or_equal_start_time(): void
+    {
+        $host = User::factory()->create(['account_type' => 'personal']);
+
+        $rules = [];
+        for ($i = 0; $i <= 6; $i++) {
+            $rules[] = [
+                'day_of_week'  => $i,
+                'start_time'   => $i === 1 ? '17:00' : '09:00',
+                'end_time'     => $i === 1 ? '09:00' : '17:00',
+                'is_available' => $i === 1,
+            ];
+        }
+
+        $response = $this->actingAs($host)->post(route('dashboard.meetings.availability.update'), [
+            'rules' => $rules,
+        ]);
+
+        $response->assertSessionHasErrors('rules.1.end_time');
+    }
+
+    public function test_weekly_availability_rejects_invalid_time_format_and_duplicate_days(): void
+    {
+        $host = User::factory()->create(['account_type' => 'personal']);
+
+        $rules = [];
+        for ($i = 0; $i <= 6; $i++) {
+            $rules[] = [
+                'day_of_week'  => 1, // duplicate day
+                'start_time'   => 'invalid',
+                'end_time'     => '17:00',
+                'is_available' => true,
+            ];
+        }
+
+        $response = $this->actingAs($host)->post(route('dashboard.meetings.availability.update'), [
+            'rules' => $rules,
+        ]);
+
+        $response->assertSessionHasErrors(['rules.0.day_of_week', 'rules.0.start_time']);
+    }
+
+    public function test_blocked_time_rejects_past_or_inverted_window(): void
+    {
+        $host = User::factory()->create(['account_type' => 'personal']);
+
+        // Past window
+        $pastResponse = $this->actingAs($host)->post(route('dashboard.meetings.blocked.store'), [
+            'start_datetime' => now()->subDays(3)->format('Y-m-d\TH:i'),
+            'end_datetime'   => now()->subDays(2)->format('Y-m-d\TH:i'),
+            'reason'         => 'Past trip',
+            'is_all_day'     => false,
+        ]);
+        $pastResponse->assertSessionHasErrors('end_datetime');
+
+        // Zero-duration / equal start and end
+        $sameTime = now()->addDays(2)->format('Y-m-d\TH:i');
+        $zeroResponse = $this->actingAs($host)->post(route('dashboard.meetings.blocked.store'), [
+            'start_datetime' => $sameTime,
+            'end_datetime'   => $sameTime,
+            'reason'         => 'Zero duration',
+            'is_all_day'     => false,
+        ]);
+        $zeroResponse->assertSessionHasErrors('end_datetime');
+    }
+
+    public function test_google_meet_link_rejects_non_google_meet_urls(): void
+    {
+        $host = User::factory()->create(['account_type' => 'personal']);
+
+        $response = $this->actingAs($host)->post(route('dashboard.meetings.google-meet-link'), [
+            'google_meet_link' => 'https://evil.example.com/fake-room',
+        ]);
+
+        $response->assertSessionHasErrors('google_meet_link');
+    }
+
+    public function test_meeting_type_validates_hex_color_and_location_urls(): void
+    {
+        $host = User::factory()->create(['account_type' => 'personal']);
+
+        $response = $this->actingAs($host)->post(route('dashboard.meetings.types.store'), [
+            'name'                  => 'Zoom Consultation',
+            'duration_minutes'      => 30,
+            'buffer_before_minutes' => 0,
+            'buffer_after_minutes'  => 10,
+            'location_type'         => 'zoom',
+            'location_details'      => 'not-a-valid-url',
+            'color'                 => 'not-hex',
+            'is_active'             => true,
+        ]);
+
+        $response->assertSessionHasErrors(['color', 'location_details']);
+    }
+
+    public function test_booking_status_rejects_invalid_transitions(): void
+    {
+        $host = User::factory()->create(['account_type' => 'personal']);
+
+        $cancelledBooking = MeetingBooking::create([
+            'user_id'        => $host->id,
+            'visitor_name'   => 'Test Visitor',
+            'visitor_email'  => 'visitor@example.com',
+            'start_datetime' => now()->addDays(3),
+            'end_datetime'   => now()->addDays(3)->addMinutes(30),
+            'status'         => 'cancelled',
+        ]);
+
+        $response = $this->actingAs($host)->patch(route('dashboard.meetings.bookings.status', $cancelledBooking->id), [
+            'status' => 'completed',
+        ]);
+        $response->assertSessionHasErrors('status');
+
+        $completedBooking = MeetingBooking::create([
+            'user_id'        => $host->id,
+            'visitor_name'   => 'Completed Visitor',
+            'visitor_email'  => 'done@example.com',
+            'start_datetime' => now()->subDays(1),
+            'end_datetime'   => now()->subDays(1)->addMinutes(30),
+            'status'         => 'completed',
+        ]);
+
+        $cancelCompleted = $this->actingAs($host)->patch(route('dashboard.meetings.bookings.status', $completedBooking->id), [
+            'status' => 'cancelled',
+            'reason' => 'Too late',
+        ]);
+        $cancelCompleted->assertSessionHasErrors('status');
+    }
+
+    public function test_public_booking_rejects_slot_outside_weekly_operating_hours(): void
+    {
+        $host = User::factory()->create([
+            'username'     => 'strictschedulehost',
+            'account_type' => 'personal',
+            'nfc_active'   => true,
+        ]);
+
+        // Default rules: Sunday is unavailable, Monday is 09:00-17:00
+        $nextSunday = Carbon::now()->next(Carbon::SUNDAY)->addWeeks(1);
+        $sundayStart = $nextSunday->copy()->setTime(11, 0)->toDateTimeString();
+
+        $sundayRes = $this->from("/meet/{$host->username}")->post("/meet/{$host->username}/book", [
+            'start_datetime' => $sundayStart,
+            'visitor_name'   => 'Weekend Visitor',
+            'visitor_email'  => 'weekend@example.com',
+            'purpose'        => 'Sunday call',
+        ]);
+        $sundayRes->assertSessionHasErrors('start_datetime');
+
+        // Monday at 20:00 (outside 09:00-17:00)
+        $nextMonday = Carbon::now()->next(Carbon::MONDAY)->addWeeks(1);
+        $lateStart = $nextMonday->copy()->setTime(20, 0)->toDateTimeString();
+
+        $lateRes = $this->from("/meet/{$host->username}")->post("/meet/{$host->username}/book", [
+            'start_datetime' => $lateStart,
+            'visitor_name'   => 'Night Owl',
+            'visitor_email'  => 'night@example.com',
+            'purpose'        => 'Late night call',
+        ]);
+        $lateRes->assertSessionHasErrors('start_datetime');
+    }
 }

@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
     Calendar,
     Clock,
     Video,
-    Globe,
     ChevronLeft,
     ChevronRight,
     User,
@@ -21,7 +20,8 @@ import {
     ArrowRight,
     Lock,
     ShieldCheck,
-    Check
+    Sun,
+    Moon
 } from 'lucide-react';
 import axios from 'axios';
 
@@ -70,25 +70,74 @@ interface Props {
     meetingTypes: MeetingType[];
 }
 
+function formatLocalYmd(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function parseLocalDateTime(str: string): Date {
+    return new Date(str.replace(' ', 'T'));
+}
+
 export default function Book({ host, meetingTypes = [] }: Props) {
+    // Sync theme with public profile & portfolio ('arhilikha-public-theme')
+    const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem('arhilikha-public-theme');
+            if (saved === 'dark' || saved === 'light') return saved;
+        }
+        return 'dark';
+    });
+    const isDark = theme === 'dark';
+
+    useEffect(() => {
+        if (typeof document !== 'undefined') {
+            if (theme === 'dark') {
+                document.documentElement.classList.add('dark');
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+            try {
+                localStorage.setItem('arhilikha-public-theme', theme);
+            } catch {}
+        }
+    }, [theme]);
+
     const [selectedType, setSelectedType] = useState<MeetingType>(meetingTypes[0] || null);
 
-    // Calendar date state: formatted 'YYYY-MM-DD'
-    const today = new Date();
-    const todayString = today.toISOString().split('T')[0];
+    // Local timezone date bounds (Today through Today + 60 days)
+    const today = useMemo(() => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        return d;
+    }, []);
+    const todayString = useMemo(() => formatLocalYmd(today), [today]);
+
+    const maxDate = useMemo(() => {
+        const d = new Date(today);
+        d.setDate(d.getDate() + 60);
+        return d;
+    }, [today]);
+    const maxDateString = useMemo(() => formatLocalYmd(maxDate), [maxDate]);
 
     const [currentMonth, setCurrentMonth] = useState<Date>(new Date(today.getFullYear(), today.getMonth(), 1));
     const [selectedDate, setSelectedDate] = useState<string>(todayString);
     const [slots, setSlots] = useState<TimeSlot[]>([]);
     const [loadingSlots, setLoadingSlots] = useState<boolean>(false);
+    const [slotsError, setSlotsError] = useState<string>('');
 
     // Bracket Selection States
     const [selectedStartSlot, setSelectedStartSlot] = useState<TimeSlot | null>(null);
     const [selectedEndBracket, setSelectedEndBracket] = useState<DurationBracket | null>(null);
     const [isEnteringDetails, setIsEnteringDetails] = useState<boolean>(false);
+    const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
 
     // Form
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, clearErrors } = useForm({
         meeting_type_id: selectedType?.id || '',
         start_datetime: '',
         end_datetime: '',
@@ -113,6 +162,7 @@ export default function Book({ host, meetingTypes = [] }: Props) {
 
         let isMounted = true;
         setLoadingSlots(true);
+        setSlotsError('');
         setSelectedStartSlot(null);
         setSelectedEndBracket(null);
         setIsEnteringDetails(false);
@@ -121,40 +171,55 @@ export default function Book({ host, meetingTypes = [] }: Props) {
             params: {
                 date: selectedDate,
                 meeting_type_id: selectedType?.id || undefined,
-            }
+            },
         })
-        .then(res => {
-            if (isMounted) {
-                setSlots(res.data.slots || []);
-                setLoadingSlots(false);
-            }
-        })
-        .catch(err => {
-            console.error('Failed to load slots', err);
-            if (isMounted) {
-                setSlots([]);
-                setLoadingSlots(false);
-            }
-        });
+            .then(res => {
+                if (isMounted) {
+                    setSlots(res.data.slots || []);
+                    setLoadingSlots(false);
+                }
+            })
+            .catch(() => {
+                if (isMounted) {
+                    setSlots([]);
+                    setSlotsError('Unable to load available times. Please try again.');
+                    setLoadingSlots(false);
+                }
+            });
 
         return () => {
             isMounted = false;
         };
     }, [selectedDate, selectedType, host.username]);
 
-    // Compute continuous available time brackets from the selected start slot
+    // Compute continuous available time brackets from the selected start slot, capped at host closing hour
     const availableBrackets = useMemo(() => {
         if (!selectedStartSlot || slots.length === 0) return [];
 
-        const startDt = new Date(selectedStartSlot.start_datetime);
+        const startDt = parseLocalDateTime(selectedStartSlot.start_datetime);
         const startIndex = slots.findIndex(s => s.start_datetime === selectedStartSlot.start_datetime);
-        if (startIndex === -1) return [];
+        if (startIndex === -1 || Number.isNaN(startDt.getTime())) return [];
+
+        // Maximum operating closing boundary for this date based on the latest generated slot
+        const maxWindowEnd = slots.reduce((latest, s) => {
+            const slotEnd = parseLocalDateTime(s.end_datetime);
+            return slotEnd > latest ? slotEnd : latest;
+        }, parseLocalDateTime(selectedStartSlot.end_datetime));
 
         const brackets: DurationBracket[] = [];
-        const durationOptions = [15, 30, 45, 60, 90, 120, 150, 180, 240];
+        const preferred = selectedType?.duration_minutes || 30;
+        const durationSet = new Set([15, 30, 45, 60, 90, 120, 150, 180, 240, preferred]);
+        const durationOptions = Array.from(durationSet)
+            .filter(d => d >= 15 && d <= 480)
+            .sort((a, b) => a - b);
 
         for (const duration of durationOptions) {
             const endDt = new Date(startDt.getTime() + duration * 60000);
+
+            // Never offer brackets that exceed the host's operating closing hour
+            if (endDt > maxWindowEnd) {
+                break;
+            }
 
             const y = endDt.getFullYear();
             const m = String(endDt.getMonth() + 1).padStart(2, '0');
@@ -167,7 +232,7 @@ export default function Book({ host, meetingTypes = [] }: Props) {
             let isAllowed = true;
             for (let i = startIndex; i < slots.length; i++) {
                 const curSlot = slots[i];
-                const curSlotStart = new Date(curSlot.start_datetime);
+                const curSlotStart = parseLocalDateTime(curSlot.start_datetime);
                 if (curSlotStart >= endDt) break;
                 if (!curSlot.available) {
                     isAllowed = false;
@@ -202,7 +267,7 @@ export default function Book({ host, meetingTypes = [] }: Props) {
         }
 
         return brackets;
-    }, [selectedStartSlot, slots]);
+    }, [selectedStartSlot, slots, selectedType]);
 
     // Auto-select preferred duration bracket when start slot changes
     useEffect(() => {
@@ -237,9 +302,55 @@ export default function Book({ host, meetingTypes = [] }: Props) {
         e.preventDefault();
         if (!selectedStartSlot || !selectedEndBracket) return;
 
+        const nextErrors: Record<string, string> = {};
+        const nameTrimmed = data.visitor_name.trim();
+        const emailTrimmed = data.visitor_email.trim();
+        const phoneTrimmed = data.visitor_phone.trim();
+        const purposeTrimmed = data.purpose.trim();
+
+        if (!nameTrimmed) {
+            nextErrors.visitor_name = 'Please enter your full name.';
+        } else if (nameTrimmed.length > 100) {
+            nextErrors.visitor_name = 'Name cannot exceed 100 characters.';
+        }
+
+        if (!emailTrimmed) {
+            nextErrors.visitor_email = 'Please enter your email address.';
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+            nextErrors.visitor_email = 'Please enter a valid email address.';
+        }
+
+        if (phoneTrimmed && !/^[+\d\s()\-]{7,30}$/.test(phoneTrimmed)) {
+            nextErrors.visitor_phone = 'Please enter a valid mobile or phone number.';
+        }
+
+        if (!purposeTrimmed) {
+            nextErrors.purpose = 'Please describe the meeting agenda or purpose.';
+        } else if (purposeTrimmed.length > 500) {
+            nextErrors.purpose = 'Meeting purpose cannot exceed 500 characters.';
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setClientErrors(nextErrors);
+            return;
+        }
+
+        setClientErrors({});
+        clearErrors();
         post(`/meet/${host.username}/book`, {
             preserveScroll: true,
         });
+    };
+
+    const clearFieldError = (field: string) => {
+        if (clientErrors[field]) {
+            setClientErrors(prev => {
+                const next = { ...prev };
+                delete next[field];
+                return next;
+            });
+        }
+        clearErrors(field as any);
     };
 
     // Calendar helper functions
@@ -254,11 +365,11 @@ export default function Book({ host, meetingTypes = [] }: Props) {
     ];
 
     const prevMonth = () => {
-        setCurrentMonth(new Date(year, month - 1, 1));
+        if (canGoPrev) setCurrentMonth(new Date(year, month - 1, 1));
     };
 
     const nextMonth = () => {
-        setCurrentMonth(new Date(year, month + 1, 1));
+        if (canGoNext) setCurrentMonth(new Date(year, month + 1, 1));
     };
 
     const canGoPrev = useMemo(() => {
@@ -266,6 +377,12 @@ export default function Book({ host, meetingTypes = [] }: Props) {
         const currentMonthIdx = today.getMonth();
         return year > currentYear || (year === currentYear && month > currentMonthIdx);
     }, [year, month, today]);
+
+    const canGoNext = useMemo(() => {
+        const maxYear = maxDate.getFullYear();
+        const maxMonthIdx = maxDate.getMonth();
+        return year < maxYear || (year === maxYear && month < maxMonthIdx);
+    }, [year, month, maxDate]);
 
     const formatFullSelectedDate = (dateString: string) => {
         try {
@@ -281,133 +398,270 @@ export default function Book({ host, meetingTypes = [] }: Props) {
         }
     };
 
+    const formBannerError = errors.start_datetime || errors.end_datetime || errors.meeting_type_id;
+
+    const inputClasses = (hasErr: boolean) =>
+        `w-full rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm border transition focus:outline-none focus:ring-1 ${
+            isDark
+                ? `bg-[#0F0F12] text-[#F8F7F2] placeholder-[#6F6B63] ${hasErr ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-[#2A2A2F] focus:border-[#D4AF5A] focus:ring-[#D4AF5A]'}`
+                : `bg-white text-[#17171A] placeholder-[#9B978E] ${hasErr ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-[#DDD9D0] focus:border-[#C9A227] focus:ring-[#C9A227]'}`
+        }`;
+
     return (
-        <div className="min-h-screen bg-[#080A18] text-white selection:bg-[#7C3AED] selection:text-white relative overflow-x-hidden font-sans">
+        <div
+            className={`min-h-screen relative overflow-x-hidden font-sans transition-colors duration-300 ${
+                isDark
+                    ? 'bg-[#0C0D12] text-[#F8F7F2] selection:bg-[#D4AF5A] selection:text-[#0D0D0F]'
+                    : 'bg-[#F4F1EA] text-[#17171A] selection:bg-[#D4AF5A]/30 selection:text-[#17171A]'
+            }`}
+        >
             <Head title={`Schedule a Meeting with ${host.name} | ArhiLikha`} />
 
-            {/* Ambient Background Glows */}
-            <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute -top-32 left-1/4 w-[600px] h-[600px] bg-[#7C3AED]/15 rounded-full blur-[140px]" />
-                <div className="absolute top-1/2 right-1/4 w-[500px] h-[500px] bg-[#D4AF6A]/10 rounded-full blur-[140px]" />
-                <div className="absolute bottom-10 left-1/3 w-[500px] h-[500px] bg-[#5B21B6]/12 rounded-full blur-[140px]" />
+            {/* Ambient Champagne Gold Glows */}
+            <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+                <div
+                    className={`absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full blur-[140px] ${
+                        isDark ? 'bg-[#D4AF5A]/12' : 'bg-[#D4AF5A]/18'
+                    }`}
+                />
+                <div
+                    className={`absolute bottom-0 right-1/4 w-[480px] h-[480px] rounded-full blur-[140px] ${
+                        isDark ? 'bg-[#C9A66B]/8' : 'bg-[#F4D58D]/20'
+                    }`}
+                />
             </div>
 
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
-                {/* Header Back Link & Brand */}
-                <div className="flex items-center justify-between mb-6">
+            <div className="max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-10 relative z-10">
+                {/* Header Back Link, Brand & Theme Toggle */}
+                <div className="flex items-center justify-between gap-2 mb-5 sm:mb-6">
                     <Link
                         href={`/p/${host.username}`}
-                        className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] px-3.5 py-2 rounded-xl backdrop-blur-md border border-[#29283A] transition"
+                        className={`inline-flex items-center gap-1.5 sm:gap-2 h-9 text-xs font-semibold px-3 sm:px-3.5 rounded-xl backdrop-blur-md border transition min-w-0 shrink ${
+                            isDark
+                                ? 'text-[#B8B4A8] hover:text-[#F8F7F2] bg-[#151518]/90 hover:bg-[#1E1E22] border-[#2A2A2F]'
+                                : 'text-[#4F4C46] hover:text-[#17171A] bg-white/90 hover:bg-white border-[#E5E1D8] shadow-xs'
+                        }`}
                     >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        <span>Return to {host.name}'s Profile</span>
+                        <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-[#D4AF5A]" />
+                        <span className="sm:hidden whitespace-nowrap">Profile</span>
+                        <span className="hidden sm:inline truncate max-w-xs md:max-w-md">
+                            Return to {host.name}&apos;s Profile
+                        </span>
                     </Link>
 
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#D4AF6A] bg-[#7C3AED]/15 border border-[#7C3AED]/30 px-3 py-1.5 rounded-full">
-                        <Sparkles className="w-3.5 h-3.5 text-[#D4AF6A]" />
-                        <span>ArhiLikha Meetings</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <div
+                            className={`inline-flex items-center gap-1.5 h-9 text-[10px] sm:text-xs font-bold uppercase tracking-wider px-2.5 sm:px-3 rounded-xl sm:rounded-full border whitespace-nowrap ${
+                                isDark
+                                    ? 'text-[#F4D58D] bg-[#D4AF5A]/12 border-[#D4AF5A]/30'
+                                    : 'text-[#8A6D24] bg-[#D4AF5A]/12 border-[#D4AF5A]/35'
+                            }`}
+                        >
+                            <Sparkles className="w-3.5 h-3.5 text-[#D4AF5A] shrink-0" />
+                            <span>
+                                <span className="hidden min-[360px]:inline">ArhiLikha </span>Meetings
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition shrink-0 cursor-pointer ${
+                                isDark
+                                    ? 'bg-[#151518] hover:bg-[#1F1F24] border-[#2A2A2F] text-[#D4AF5A]'
+                                    : 'bg-white hover:bg-[#F8F6F1] border-[#E5E1D8] text-[#8A6D24] shadow-xs'
+                            }`}
+                        >
+                            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                        </button>
                     </div>
                 </div>
 
                 {/* Master Booking Card */}
-                <div className="bg-[#12172F]/90 border border-[#29283A] rounded-3xl backdrop-blur-2xl shadow-2xl overflow-hidden">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
-                        
+                <div
+                    className={`rounded-3xl backdrop-blur-2xl border overflow-hidden transition-colors ${
+                        isDark
+                            ? 'bg-[#151518]/95 border-[#2A2A2F] shadow-[0_25px_70px_rgba(0,0,0,0.65)]'
+                            : 'bg-white border-[#E5E1D8] shadow-[0_20px_55px_rgba(23,23,26,0.08)]'
+                    }`}
+                >
+                    <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[620px]">
                         {/* ── Left Column: Host & Meeting Details ── */}
-                        <div className="lg:col-span-4 p-6 sm:p-8 bg-[#11152B]/85 border-b lg:border-b-0 lg:border-r border-[#29283A] flex flex-col justify-between">
+                        <div
+                            className={`lg:col-span-4 p-4 sm:p-6 lg:p-8 border-b lg:border-b-0 lg:border-r flex flex-col justify-between gap-5 ${
+                                isDark
+                                    ? 'bg-[#121215] border-[#2A2A2F]'
+                                    : 'bg-[#F8F6F1] border-[#E5E1D8]'
+                            }`}
+                        >
                             <div>
                                 {/* Host Profile Info */}
-                                <div className="flex items-center gap-4 mb-6">
+                                <div className="flex items-center gap-3.5 sm:gap-4 mb-5 sm:mb-6">
                                     <div className="relative flex-shrink-0">
                                         {host.avatar ? (
                                             <img
                                                 src={host.avatar}
                                                 alt={host.name}
-                                                className="w-16 h-16 rounded-2xl object-cover ring-2 ring-violet-500/40 shadow-lg"
+                                                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 shadow-lg ${
+                                                    isDark ? 'ring-[#D4AF5A]/45' : 'ring-[#D4AF5A]/50'
+                                                }`}
                                             />
                                         ) : (
-                                            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white text-2xl font-extrabold shadow-lg">
+                                            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-[#C9A66B] via-[#D4AF5A] to-[#F4D58D] flex items-center justify-center text-[#0D0D0F] text-xl sm:text-2xl font-black shadow-lg">
                                                 {host.name.charAt(0)}
                                             </div>
                                         )}
                                         {host.is_online && (
                                             <span
-                                                className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-400 border-2 border-[#11152B] rounded-full"
+                                                className={`absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-400 border-2 rounded-full ${
+                                                    isDark ? 'border-[#121215]' : 'border-[#F8F6F1]'
+                                                }`}
                                                 title="Active now"
                                             />
                                         )}
                                     </div>
-                                    <div>
-                                        <h1 className="text-xl font-bold text-white tracking-tight">{host.name}</h1>
-                                        <p className="text-xs text-violet-300 font-mono mt-0.5">@{host.username}</p>
+                                    <div className="min-w-0 flex-1">
+                                        <h1
+                                            className={`text-lg sm:text-xl font-black tracking-tight leading-snug break-words ${
+                                                isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'
+                                            }`}
+                                        >
+                                            {host.name}
+                                        </h1>
+                                        <p
+                                            className={`text-xs font-mono mt-0.5 truncate ${
+                                                isDark ? 'text-[#D4AF5A]' : 'text-[#8A6D24]'
+                                            }`}
+                                        >
+                                            @{host.username}
+                                        </p>
                                         {host.headline && (
-                                            <p className="text-xs text-slate-300 font-medium mt-1 line-clamp-1">{host.headline}</p>
+                                            <p
+                                                className={`text-xs font-medium mt-1 line-clamp-2 ${
+                                                    isDark ? 'text-[#B8B4A8]' : 'text-[#5F5D57]'
+                                                }`}
+                                            >
+                                                {host.headline}
+                                            </p>
                                         )}
                                     </div>
                                 </div>
 
                                 {/* Meeting Type Selector if multiple */}
                                 {meetingTypes.length > 1 && (
-                                    <div className="mb-6">
-                                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 block">
+                                    <div className="mb-5 sm:mb-6">
+                                        <label
+                                            className={`text-[11px] font-bold uppercase tracking-wider mb-2.5 block ${
+                                                isDark ? 'text-[#8A867C]' : 'text-[#6F6B63]'
+                                            }`}
+                                        >
                                             Select Meeting Type
                                         </label>
                                         <div className="space-y-2">
-                                            {meetingTypes.map(type => (
-                                                <button
-                                                    key={type.id || 'default'}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setSelectedType(type);
-                                                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                                                            setTimeout(() => {
-                                                                document.getElementById('booking-calendar-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                                            }, 80);
-                                                        }
-                                                    }}
-                                                    className={`w-full text-left p-3.5 rounded-2xl transition-all border ${
-                                                        selectedType?.id === type.id
-                                                            ? 'bg-violet-600/20 border-violet-500 text-white shadow-md shadow-violet-600/20'
-                                                            : 'bg-white/[0.02] border-white/[0.06] text-slate-300 hover:bg-white/[0.05]'
-                                                    }`}
-                                                >
-                                                    <div className="flex items-center justify-between">
-                                                        <span className="font-bold text-sm text-white">{type.name}</span>
-                                                        <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold">
-                                                            {type.duration_minutes}m
-                                                        </span>
-                                                    </div>
-                                                    {type.description && (
-                                                        <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">{type.description}</p>
-                                                    )}
-                                                </button>
-                                            ))}
+                                            {meetingTypes.map(type => {
+                                                const active = selectedType?.id === type.id;
+                                                return (
+                                                    <button
+                                                        key={type.id || 'default'}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedType(type);
+                                                            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                                                                setTimeout(() => {
+                                                                    document.getElementById('booking-calendar-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                                }, 80);
+                                                            }
+                                                        }}
+                                                        className={`w-full text-left p-3.5 rounded-2xl transition-all border cursor-pointer ${
+                                                            active
+                                                                ? isDark
+                                                                    ? 'bg-[#D4AF5A]/15 border-[#D4AF5A] text-[#F8F7F2] shadow-md shadow-[#D4AF5A]/15'
+                                                                    : 'bg-[#D4AF5A]/14 border-[#C9A227] text-[#17171A] shadow-sm'
+                                                                : isDark
+                                                                    ? 'bg-white/[0.02] border-[#2A2A2F] text-[#B8B4A8] hover:bg-white/[0.05]'
+                                                                    : 'bg-white border-[#E5E1D8] text-[#4F4C46] hover:border-[#D4AF5A]/50'
+                                                        }`}
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span
+                                                                className={`font-bold text-sm truncate ${
+                                                                    isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'
+                                                                }`}
+                                                            >
+                                                                {type.name}
+                                                            </span>
+                                                            <span
+                                                                className={`text-xs px-2 py-0.5 rounded-full font-semibold shrink-0 border ${
+                                                                    isDark
+                                                                        ? 'bg-[#D4AF5A]/15 text-[#F4D58D] border-[#D4AF5A]/30'
+                                                                        : 'bg-[#D4AF5A]/15 text-[#8A6D24] border-[#D4AF5A]/35'
+                                                                }`}
+                                                            >
+                                                                {type.duration_minutes}m
+                                                            </span>
+                                                        </div>
+                                                        {type.description && (
+                                                            <p
+                                                                className={`text-xs mt-1 line-clamp-2 leading-relaxed ${
+                                                                    isDark ? 'text-[#8A867C]' : 'text-[#6F6B63]'
+                                                                }`}
+                                                            >
+                                                                {type.description}
+                                                            </p>
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 )}
 
                                 {/* Selected Meeting Type Metadata */}
                                 {selectedType && (
-                                    <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 space-y-3 mb-6">
-                                        <div className="flex items-center gap-3 text-slate-300 text-sm">
-                                            <div className="w-8 h-8 rounded-xl bg-violet-500/20 flex items-center justify-center text-violet-400 border border-violet-500/30">
+                                    <div
+                                        className={`border rounded-2xl p-4 space-y-3 ${
+                                            isDark
+                                                ? 'bg-[#18181B] border-[#2A2A2F]'
+                                                : 'bg-white border-[#E5E1D8]'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-3 text-sm">
+                                            <div
+                                                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
+                                                    isDark
+                                                        ? 'bg-[#D4AF5A]/15 text-[#D4AF5A] border-[#D4AF5A]/30'
+                                                        : 'bg-[#D4AF5A]/12 text-[#8A6D24] border-[#D4AF5A]/30'
+                                                }`}
+                                            >
                                                 <Clock className="w-4 h-4" />
                                             </div>
-                                            <div>
-                                                <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Duration</p>
-                                                <p className="font-bold text-white text-xs sm:text-sm">
-                                                    {selectedEndBracket ? `${selectedEndBracket.label} (Custom Bracket)` : `${selectedType.duration_minutes} minutes`}
+                                            <div className="min-w-0">
+                                                <p className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#8A867C]' : 'text-[#6F6B63]'}`}>
+                                                    Duration
+                                                </p>
+                                                <p className={`font-bold text-xs sm:text-sm ${isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'}`}>
+                                                    {selectedEndBracket ? `${selectedEndBracket.label} (Selected)` : `${selectedType.duration_minutes} minutes`}
                                                 </p>
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-3 text-slate-300 text-sm">
-                                            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400 border border-emerald-500/30">
+                                        <div className="flex items-center gap-3 text-sm">
+                                            <div
+                                                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
+                                                    isDark
+                                                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+                                                        : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/25'
+                                                }`}
+                                            >
                                                 <Video className="w-4 h-4" />
                                             </div>
-                                            <div>
-                                                <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Location</p>
-                                                <p className="font-bold text-white text-xs sm:text-sm">
+                                            <div className="min-w-0">
+                                                <p className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#8A867C]' : 'text-[#6F6B63]'}`}>
+                                                    Location
+                                                </p>
+                                                <p className={`font-bold text-xs sm:text-sm ${isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'}`}>
                                                     {selectedType.location_type === 'google_meet' ? 'Google Meet Video Call' :
                                                      selectedType.location_type === 'zoom' ? 'Zoom Video Call' :
                                                      selectedType.location_type === 'phone' ? 'Phone Call' :
@@ -417,7 +671,13 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                         </div>
 
                                         {selectedType.description && (
-                                            <div className="pt-2 border-t border-white/[0.06] text-xs text-slate-300 leading-relaxed">
+                                            <div
+                                                className={`pt-2.5 border-t text-xs leading-relaxed ${
+                                                    isDark
+                                                        ? 'border-[#2A2A2F] text-[#B8B4A8]'
+                                                        : 'border-[#EFECE4] text-[#5F5D57]'
+                                                }`}
+                                            >
                                                 {selectedType.description}
                                             </div>
                                         )}
@@ -426,57 +686,81 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                             </div>
 
                             {/* Trust & Privacy Notice Card */}
-                            <div className="bg-violet-950/30 border border-violet-500/20 rounded-2xl p-4 text-xs text-violet-200/80">
-                                <p className="font-bold text-violet-200 flex items-center gap-1.5 mb-1">
-                                    <ShieldCheck className="w-4 h-4 text-violet-400" />
-                                    <span>Encrypted & Private</span>
+                            <div
+                                className={`border rounded-2xl p-4 text-xs ${
+                                    isDark
+                                        ? 'bg-[#D4AF5A]/[0.07] border-[#D4AF5A]/25'
+                                        : 'bg-[#D4AF5A]/[0.08] border-[#D4AF5A]/30'
+                                }`}
+                            >
+                                <p
+                                    className={`font-bold flex items-center gap-1.5 mb-1 ${
+                                        isDark ? 'text-[#F4D58D]' : 'text-[#8A6D24]'
+                                    }`}
+                                >
+                                    <ShieldCheck className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#D4AF5A]' : 'text-[#A98225]'}`} />
+                                    <span>Encrypted &amp; Private</span>
                                 </p>
-                                <p className="text-[11px] leading-relaxed text-slate-400">
-                                    Host calendar details are shielded. Confirmed bookings include verified Google Meet rooms and calendar invitations.
+                                <p className={`text-[11px] leading-relaxed ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>
+                                    Host calendar details are shielded. Confirmed bookings include verified meeting details and calendar invitations.
                                 </p>
                             </div>
                         </div>
 
                         {/* ── Right Column: Booking Steps ── */}
-                        <div id="booking-calendar-section" className="lg:col-span-8 p-6 sm:p-8 flex flex-col justify-center scroll-mt-20">
-                            
+                        <div id="booking-calendar-section" className="lg:col-span-8 p-4 sm:p-6 lg:p-8 flex flex-col justify-center scroll-mt-16">
                             {host.has_system_access === false ? (
-                                <div className="bg-white/[0.02] border border-white/[0.08] rounded-3xl p-8 sm:p-12 text-center flex flex-col items-center justify-center my-auto">
-                                    <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center mx-auto mb-4">
+                                <div
+                                    className={`border rounded-3xl p-6 sm:p-10 text-center flex flex-col items-center justify-center my-auto ${
+                                        isDark ? 'bg-[#18181B] border-[#2A2A2F]' : 'bg-[#F8F6F1] border-[#E5E1D8]'
+                                    }`}
+                                >
+                                    <div className="w-16 h-16 rounded-2xl bg-[#D4AF5A]/15 text-[#D4AF5A] border border-[#D4AF5A]/30 flex items-center justify-center mx-auto mb-4">
                                         <Lock className="w-8 h-8" />
                                     </div>
-                                    <h2 className="text-xl font-bold text-white mb-2">Calendar Booking Unavailable</h2>
-                                    <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto leading-relaxed mb-6">
-                                        {host.name} has not yet paired their official ArhiLikha NFC Card. Calendar booking is only accessible for verified cardholders.
+                                    <h2 className={`text-xl font-bold mb-2 ${isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'}`}>
+                                        Calendar Booking Unavailable
+                                    </h2>
+                                    <p className={`text-xs sm:text-sm max-w-md mx-auto leading-relaxed mb-6 ${isDark ? 'text-[#B8B4A8]' : 'text-[#5F5D57]'}`}>
+                                        {host.name} has not yet activated their official ArhiLikha NFC Card. Calendar booking is only accessible for verified cardholders.
                                     </p>
-                                    <Link 
-                                        href={`/p/${host.username}`} 
-                                        className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-white text-xs sm:text-sm font-semibold border border-white/10 transition"
+                                    <Link
+                                        href={`/p/${host.username}`}
+                                        className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-bold border transition ${
+                                            isDark
+                                                ? 'bg-[#222226] hover:bg-[#2A2A2F] text-[#F8F7F2] border-[#2A2A2F]'
+                                                : 'bg-white hover:bg-[#F4F1EA] text-[#17171A] border-[#DDD9D0]'
+                                        }`}
                                     >
-                                        <ArrowLeft className="w-4 h-4" />
-                                        <span>Return to {host.name}'s Profile</span>
+                                        <ArrowLeft className="w-4 h-4 text-[#D4AF5A]" />
+                                        <span>Return to {host.name}&apos;s Profile</span>
                                     </Link>
                                 </div>
                             ) : !isEnteringDetails ? (
                                 /* Step 1: Select Date & Time Bracket */
-                                <div className="space-y-6">
+                                <div className="space-y-5 sm:space-y-6">
                                     <div>
-                                        <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-                                            <Calendar className="w-5 h-5 text-violet-400" />
-                                            <span>Select a Date & Time Bracket</span>
+                                        <h2 className={`text-lg sm:text-xl font-black tracking-tight flex items-center gap-2 ${isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'}`}>
+                                            <Calendar className={`w-5 h-5 shrink-0 ${isDark ? 'text-[#D4AF5A]' : 'text-[#A98225]'}`} />
+                                            <span>Select a Date &amp; Time Bracket</span>
                                         </h2>
-                                        <p className="text-xs text-slate-400 mt-1">
-                                            Pick a day, start time, and flexible meeting duration bracket.
+                                        <p className={`text-xs mt-1 ${isDark ? 'text-[#8A867C]' : 'text-[#6F6B63]'}`}>
+                                            Pick a day (up to 60 days ahead), start time, and meeting duration bracket.
                                         </p>
                                     </div>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                                        
+                                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6">
                                         {/* Calendar Grid (MD 7 cols) */}
-                                        <div className="md:col-span-7 bg-white/[0.02] border border-white/[0.08] rounded-2xl p-5 shadow-lg">
+                                        <div
+                                            className={`md:col-span-7 border rounded-2xl p-3.5 sm:p-5 ${
+                                                isDark
+                                                    ? 'bg-[#18181B] border-[#2A2A2F]'
+                                                    : 'bg-[#F8F6F1] border-[#E5E1D8]'
+                                            }`}
+                                        >
                                             {/* Calendar Month Header */}
                                             <div className="flex items-center justify-between mb-4">
-                                                <h3 className="font-bold text-sm text-white">
+                                                <h3 className={`font-bold text-sm ${isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'}`}>
                                                     {monthNames[month]} {year}
                                                 </h3>
                                                 <div className="flex items-center gap-1">
@@ -484,14 +768,25 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                                         type="button"
                                                         onClick={prevMonth}
                                                         disabled={!canGoPrev}
-                                                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed text-slate-300 transition"
+                                                        aria-label="Previous month"
+                                                        className={`w-8 h-8 rounded-lg flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer ${
+                                                            isDark
+                                                                ? 'hover:bg-white/10 text-[#B8B4A8]'
+                                                                : 'hover:bg-black/5 text-[#4F4C46]'
+                                                        }`}
                                                     >
                                                         <ChevronLeft className="w-4 h-4" />
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={nextMonth}
-                                                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 text-slate-300 transition"
+                                                        disabled={!canGoNext}
+                                                        aria-label="Next month"
+                                                        className={`w-8 h-8 rounded-lg flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer ${
+                                                            isDark
+                                                                ? 'hover:bg-white/10 text-[#B8B4A8]'
+                                                                : 'hover:bg-black/5 text-[#4F4C46]'
+                                                        }`}
                                                     >
                                                         <ChevronRight className="w-4 h-4" />
                                                     </button>
@@ -499,7 +794,7 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                             </div>
 
                                             {/* Weekday Labels */}
-                                            <div className="grid grid-cols-7 text-center text-xs font-semibold text-slate-500 mb-2">
+                                            <div className={`grid grid-cols-7 text-center text-[11px] font-bold uppercase mb-2 ${isDark ? 'text-[#77746D]' : 'text-[#858179]'}`}>
                                                 {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day, i) => (
                                                     <div key={i} className="py-1">{day}</div>
                                                 ))}
@@ -508,13 +803,15 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                             {/* Days Matrix */}
                                             <div className="grid grid-cols-7 gap-1">
                                                 {Array.from({ length: firstDayIndex }).map((_, i) => (
-                                                    <div key={`empty-${i}`} className="h-10" />
+                                                    <div key={`empty-${i}`} className="h-9 sm:h-10" />
                                                 ))}
 
                                                 {Array.from({ length: daysInMonth }).map((_, i) => {
                                                     const dayNum = i + 1;
                                                     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
                                                     const isPast = dateStr < todayString;
+                                                    const isBeyondLimit = dateStr > maxDateString;
+                                                    const isDisabled = isPast || isBeyondLimit;
                                                     const isSelected = selectedDate === dateStr;
                                                     const isToday = dateStr === todayString;
 
@@ -522,19 +819,23 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                                         <button
                                                             key={dateStr}
                                                             type="button"
-                                                            disabled={isPast}
+                                                            disabled={isDisabled}
                                                             onClick={() => setSelectedDate(dateStr)}
-                                                            className={`h-10 rounded-xl text-xs font-medium transition-all relative flex flex-col items-center justify-center ${
+                                                            className={`h-9 sm:h-10 rounded-xl text-xs transition-all relative flex flex-col items-center justify-center ${
                                                                 isSelected
-                                                                    ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-extrabold shadow-lg shadow-violet-600/30 scale-105 z-10'
-                                                                    : isPast
-                                                                    ? 'text-slate-600 cursor-not-allowed opacity-40'
-                                                                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                                                                    ? 'bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] text-[#0D0D0F] font-black shadow-md shadow-[#D4AF5A]/30 scale-105 z-10 cursor-pointer'
+                                                                    : isDisabled
+                                                                        ? isDark
+                                                                            ? 'text-[#4A4843] cursor-not-allowed opacity-40'
+                                                                            : 'text-[#B5B1A8] cursor-not-allowed opacity-50'
+                                                                        : isDark
+                                                                            ? 'text-[#E8E5DE] font-semibold hover:bg-[#D4AF5A]/15 hover:text-[#F4D58D] cursor-pointer'
+                                                                            : 'text-[#17171A] font-semibold hover:bg-[#D4AF5A]/15 hover:text-[#8A6D24] cursor-pointer'
                                                             }`}
                                                         >
                                                             <span>{dayNum}</span>
                                                             {isToday && !isSelected && (
-                                                                <span className="w-1 h-1 rounded-full bg-violet-400 absolute bottom-1.5" />
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF5A] absolute bottom-1" />
                                                             )}
                                                         </button>
                                                     );
@@ -543,56 +844,83 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                         </div>
 
                                         {/* Time Slots & Bracket Column (MD 5 cols) */}
-                                        <div className="md:col-span-5 bg-white/[0.02] border border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between shadow-lg">
+                                        <div
+                                            className={`md:col-span-5 border rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between ${
+                                                isDark
+                                                    ? 'bg-[#18181B] border-[#2A2A2F]'
+                                                    : 'bg-[#F8F6F1] border-[#E5E1D8]'
+                                            }`}
+                                        >
                                             <div>
-                                                <div className="flex items-center justify-between mb-3">
-                                                    <h3 className="font-bold text-xs uppercase tracking-wider text-slate-300">
+                                                <div className="flex items-center justify-between gap-2 mb-3">
+                                                    <h3 className={`font-bold text-xs uppercase tracking-wider ${isDark ? 'text-[#B8B4A8]' : 'text-[#5F5D57]'}`}>
                                                         {selectedStartSlot ? '1. Start Time' : 'Available Times'}
                                                     </h3>
-                                                    <span className="text-[11px] text-violet-300 font-semibold">
+                                                    <span className={`text-[11px] font-bold shrink-0 ${isDark ? 'text-[#D4AF5A]' : 'text-[#8A6D24]'}`}>
                                                         {formatFullSelectedDate(selectedDate)}
                                                     </span>
                                                 </div>
 
                                                 {/* Start Time Slots List */}
-                                                <div className="overflow-y-auto max-h-[180px] pr-1 space-y-1.5 mb-4 scrollbar-thin">
+                                                <div className="overflow-y-auto max-h-[210px] pr-1 mb-4 scrollbar-thin">
                                                     {loadingSlots ? (
-                                                        <div className="h-32 flex flex-col items-center justify-center text-slate-400 gap-2">
-                                                            <Loader2 className="w-6 h-6 animate-spin text-violet-400" />
+                                                        <div className={`h-32 flex flex-col items-center justify-center gap-2 ${isDark ? 'text-[#8A867C]' : 'text-[#6F6B63]'}`}>
+                                                            <Loader2 className="w-6 h-6 animate-spin text-[#D4AF5A]" />
                                                             <span className="text-xs">Finding available slots...</span>
                                                         </div>
+                                                    ) : slotsError ? (
+                                                        <div className="h-32 flex flex-col items-center justify-center text-rose-500 text-center px-3">
+                                                            <AlertCircle className="w-6 h-6 mb-1.5" />
+                                                            <p className="text-xs font-semibold">{slotsError}</p>
+                                                        </div>
                                                     ) : slots.length === 0 ? (
-                                                        <div className="h-32 flex flex-col items-center justify-center text-slate-400 text-center px-4">
-                                                            <AlertCircle className="w-7 h-7 text-slate-500 mb-1.5" />
-                                                            <p className="text-xs font-semibold text-slate-300">No slots available</p>
-                                                            <p className="text-[11px] text-slate-500 mt-0.5">Please try another date</p>
+                                                        <div className="h-32 flex flex-col items-center justify-center text-center px-3">
+                                                            <AlertCircle className={`w-7 h-7 mb-1.5 ${isDark ? 'text-[#6F6B63]' : 'text-[#9B978E]'}`} />
+                                                            <p className={`text-xs font-bold ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>No slots available</p>
+                                                            <p className={`text-[11px] mt-0.5 ${isDark ? 'text-[#77746D]' : 'text-[#6F6B63]'}`}>Please try another date</p>
                                                         </div>
                                                     ) : (
-                                                        slots.map(slot => {
-                                                            const isSelected = selectedStartSlot?.start_datetime === slot.start_datetime;
-                                                            return (
-                                                                <button
-                                                                    key={slot.start_datetime}
-                                                                    type="button"
-                                                                    disabled={!slot.available}
-                                                                    onClick={() => setSelectedStartSlot(slot)}
-                                                                    className={`w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
-                                                                        isSelected
-                                                                            ? 'bg-violet-600 text-white shadow-md shadow-violet-600/30 font-bold border border-violet-400'
-                                                                            : slot.available
-                                                                            ? 'bg-violet-600/10 hover:bg-violet-600/20 text-violet-200 border border-violet-500/20'
-                                                                            : 'bg-white/[0.02] text-slate-600 cursor-not-allowed border border-white/[0.04] opacity-50'
-                                                                    }`}
-                                                                >
-                                                                    <span>{slot.formatted_time}</span>
-                                                                    <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                                                                        isSelected ? 'bg-white/20 text-white' : slot.available ? 'bg-violet-500/20 text-violet-300' : 'bg-slate-800 text-slate-600'
-                                                                    }`}>
-                                                                        {isSelected ? 'Selected' : slot.available ? 'Pick' : 'Busy'}
-                                                                    </span>
-                                                                </button>
-                                                            );
-                                                        })
+                                                        <div className="grid grid-cols-2 md:grid-cols-1 gap-1.5">
+                                                            {slots.map(slot => {
+                                                                const isSelected = selectedStartSlot?.start_datetime === slot.start_datetime;
+                                                                return (
+                                                                    <button
+                                                                        key={slot.start_datetime}
+                                                                        type="button"
+                                                                        disabled={!slot.available}
+                                                                        onClick={() => setSelectedStartSlot(slot)}
+                                                                        className={`w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-between gap-1.5 transition-all border ${
+                                                                            isSelected
+                                                                                ? 'bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/25 font-black border-[#D4AF5A] cursor-pointer'
+                                                                                : slot.available
+                                                                                    ? isDark
+                                                                                        ? 'bg-[#D4AF5A]/10 hover:bg-[#D4AF5A]/20 text-[#F4D58D] border-[#D4AF5A]/25 cursor-pointer'
+                                                                                        : 'bg-white hover:bg-[#D4AF5A]/12 text-[#17171A] border-[#DDD9D0] hover:border-[#D4AF5A] cursor-pointer'
+                                                                                    : isDark
+                                                                                        ? 'bg-white/[0.02] text-[#55534D] cursor-not-allowed border-[#222226] opacity-55'
+                                                                                        : 'bg-black/[0.03] text-[#9B978E] cursor-not-allowed border-[#E5E1D8] opacity-60'
+                                                                        }`}
+                                                                    >
+                                                                        <span className="truncate">{slot.formatted_time}</span>
+                                                                        <span
+                                                                            className={`text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0 ${
+                                                                                isSelected
+                                                                                    ? 'bg-[#0D0D0F]/15 text-[#0D0D0F] font-bold'
+                                                                                    : slot.available
+                                                                                        ? isDark
+                                                                                            ? 'bg-[#D4AF5A]/15 text-[#D4AF5A]'
+                                                                                            : 'bg-[#D4AF5A]/15 text-[#8A6D24]'
+                                                                                        : isDark
+                                                                                            ? 'bg-white/[0.04] text-[#55534D]'
+                                                                                            : 'bg-black/[0.05] text-[#9B978E]'
+                                                                            }`}
+                                                                        >
+                                                                            {isSelected ? 'Picked' : slot.available ? 'Pick' : 'Busy'}
+                                                                        </span>
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
                                                     )}
                                                 </div>
 
@@ -601,12 +929,12 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                                     <motion.div
                                                         initial={{ opacity: 0, height: 0 }}
                                                         animate={{ opacity: 1, height: 'auto' }}
-                                                        className="pt-3 border-t border-white/[0.08]"
+                                                        className={`pt-3 border-t ${isDark ? 'border-[#2A2A2F]' : 'border-[#E5E1D8]'}`}
                                                     >
                                                         <div className="flex items-center justify-between mb-2">
-                                                            <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                                                                <Clock className="w-3.5 h-3.5 text-violet-400" />
-                                                                <span>2. Duration Bracket:</span>
+                                                            <h4 className={`text-xs font-bold flex items-center gap-1.5 ${isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'}`}>
+                                                                <Clock className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                                                <span>2. Duration Bracket</span>
                                                             </h4>
                                                         </div>
 
@@ -618,14 +946,16 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                                                         key={bracket.datetime}
                                                                         type="button"
                                                                         onClick={() => setSelectedEndBracket(bracket)}
-                                                                        className={`py-2 px-2 rounded-xl text-[11px] font-semibold flex flex-col items-center justify-center transition-all ${
+                                                                        className={`py-2 px-2 rounded-xl text-[11px] font-semibold flex flex-col items-center justify-center transition-all border cursor-pointer ${
                                                                             isBracketSelected
-                                                                                ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-bold shadow-md shadow-violet-600/30 scale-102 border border-violet-400'
-                                                                                : 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10'
+                                                                                ? 'bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] text-[#0D0D0F] font-black shadow-md shadow-[#D4AF5A]/25 border-[#D4AF5A]'
+                                                                                : isDark
+                                                                                    ? 'bg-[#121215] hover:bg-white/[0.06] text-[#B8B4A8] border-[#2A2A2F]'
+                                                                                    : 'bg-white hover:bg-[#D4AF5A]/10 text-[#4F4C46] border-[#DDD9D0]'
                                                                         }`}
                                                                     >
                                                                         <span>{bracket.label}</span>
-                                                                        <span className="text-[10px] opacity-75 font-normal">until {bracket.formatted_time}</span>
+                                                                        <span className="text-[10px] opacity-80 font-normal">until {bracket.formatted_time}</span>
                                                                     </button>
                                                                 );
                                                             })}
@@ -639,27 +969,35 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                                 <motion.div
                                                     initial={{ opacity: 0, y: 5 }}
                                                     animate={{ opacity: 1, y: 0 }}
-                                                    className="pt-3 border-t border-white/[0.08]"
+                                                    className={`pt-3 border-t ${isDark ? 'border-[#2A2A2F]' : 'border-[#E5E1D8]'}`}
                                                 >
-                                                    <div className="bg-violet-950/40 border border-violet-500/25 rounded-xl p-2.5 text-center mb-3">
-                                                        <p className="text-[11px] text-violet-300 font-semibold">
+                                                    <div
+                                                        className={`border rounded-xl p-2.5 text-center mb-3 ${
+                                                            isDark
+                                                                ? 'bg-[#D4AF5A]/12 border-[#D4AF5A]/30'
+                                                                : 'bg-[#D4AF5A]/12 border-[#D4AF5A]/35'
+                                                        }`}
+                                                    >
+                                                        <p className={`text-[11px] font-bold ${isDark ? 'text-[#F4D58D]' : 'text-[#8A6D24]'}`}>
                                                             {selectedStartSlot.formatted_time} – {selectedEndBracket.formatted_time} ({selectedEndBracket.label})
                                                         </p>
                                                     </div>
 
                                                     <button
                                                         type="button"
-                                                        onClick={() => setIsEnteringDetails(true)}
-                                                        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 hover:from-violet-500 hover:to-pink-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-violet-600/30 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
+                                                        onClick={() => {
+                                                            setClientErrors({});
+                                                            clearErrors();
+                                                            setIsEnteringDetails(true);
+                                                        }}
+                                                        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:brightness-105 text-[#0D0D0F] font-black text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-[#D4AF5A]/25 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
                                                     >
                                                         <span>Continue to Details</span>
                                                         <ArrowRight className="w-3.5 h-3.5" />
                                                     </button>
                                                 </motion.div>
                                             )}
-
                                         </div>
-
                                     </div>
                                 </div>
                             ) : (
@@ -668,158 +1006,227 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     onSubmit={handleSubmit}
+                                    noValidate
                                     className="space-y-6 flex-1 flex flex-col justify-between"
                                 >
                                     <div>
                                         {/* Back to Slot Selection & Summary Banner */}
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-white/[0.08] mb-6 gap-2">
+                                        <div
+                                            className={`flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b mb-5 gap-2.5 ${
+                                                isDark ? 'border-[#2A2A2F]' : 'border-[#E5E1D8]'
+                                            }`}
+                                        >
                                             <button
                                                 type="button"
                                                 onClick={() => setIsEnteringDetails(false)}
-                                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition"
+                                                className={`inline-flex items-center gap-1.5 text-xs font-bold transition self-start cursor-pointer ${
+                                                    isDark ? 'text-[#B8B4A8] hover:text-[#F8F7F2]' : 'text-[#5F5D57] hover:text-[#17171A]'
+                                                }`}
                                             >
-                                                <ChevronLeft className="w-4 h-4" />
+                                                <ChevronLeft className="w-4 h-4 text-[#D4AF5A]" />
                                                 <span>Change Time Bracket</span>
                                             </button>
 
                                             <div className="text-left sm:text-right">
-                                                <span className="text-xs text-violet-300 font-semibold bg-violet-500/10 border border-violet-500/20 px-3 py-1 rounded-full">
+                                                <span
+                                                    className={`inline-block max-w-full break-words text-xs font-bold px-3 py-1 rounded-full border ${
+                                                        isDark
+                                                            ? 'text-[#F4D58D] bg-[#D4AF5A]/12 border-[#D4AF5A]/30'
+                                                            : 'text-[#8A6D24] bg-[#D4AF5A]/12 border-[#D4AF5A]/35'
+                                                    }`}
+                                                >
                                                     {formatFullSelectedDate(selectedDate)} • {selectedStartSlot?.formatted_time} – {selectedEndBracket?.formatted_time} ({selectedEndBracket?.label})
                                                 </span>
                                             </div>
                                         </div>
 
-                                        <h2 className="text-xl font-bold text-white tracking-tight mb-1">
+                                        <h2 className={`text-lg sm:text-xl font-black tracking-tight mb-1 ${isDark ? 'text-[#F8F7F2]' : 'text-[#17171A]'}`}>
                                             Enter Your Details
                                         </h2>
-                                        <p className="text-xs text-slate-400 mb-6 leading-relaxed">
-                                            An authentic Google Meet link and calendar invitation will be dispatched directly to your email address.
+                                        <p className={`text-xs mb-5 leading-relaxed ${isDark ? 'text-[#8A867C]' : 'text-[#6F6B63]'}`}>
+                                            Your verified meeting link and calendar invitation will be dispatched directly to your email address.
                                         </p>
 
-                                        {errors.start_datetime && (
-                                            <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 text-xs text-rose-300 flex items-center gap-2 mb-4">
+                                        {formBannerError && (
+                                            <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 text-xs text-rose-500 dark:text-rose-400 flex items-center gap-2 mb-4 font-medium">
                                                 <AlertCircle className="w-4 h-4 shrink-0" />
-                                                <span>{errors.start_datetime}</span>
+                                                <span>{formBannerError}</span>
                                             </div>
                                         )}
 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             {/* Visitor Name */}
                                             <div>
-                                                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                                                    Your Full Name <span className="text-rose-400">*</span>
+                                                <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>
+                                                    Your Full Name <span className="text-rose-500">*</span>
                                                 </label>
                                                 <div className="relative">
-                                                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                    <User className="w-4 h-4 text-[#8A867C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                                     <input
                                                         type="text"
                                                         required
+                                                        maxLength={100}
                                                         placeholder="Juan Dela Cruz"
                                                         value={data.visitor_name}
-                                                        onChange={e => setData('visitor_name', e.target.value)}
-                                                        className="w-full bg-white/[0.04] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"
+                                                        onChange={e => {
+                                                            clearFieldError('visitor_name');
+                                                            setData('visitor_name', e.target.value);
+                                                        }}
+                                                        className={inputClasses(Boolean(clientErrors.visitor_name || errors.visitor_name))}
                                                     />
                                                 </div>
-                                                {errors.visitor_name && <p className="text-xs text-rose-400 mt-1">{errors.visitor_name}</p>}
+                                                {(clientErrors.visitor_name || errors.visitor_name) && (
+                                                    <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">
+                                                        {clientErrors.visitor_name || errors.visitor_name}
+                                                    </p>
+                                                )}
                                             </div>
 
                                             {/* Visitor Email */}
                                             <div>
-                                                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                                                    Email Address <span className="text-rose-400">*</span>
+                                                <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>
+                                                    Email Address <span className="text-rose-500">*</span>
                                                 </label>
                                                 <div className="relative">
-                                                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                    <Mail className="w-4 h-4 text-[#8A867C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                                     <input
                                                         type="email"
                                                         required
+                                                        maxLength={150}
                                                         placeholder="juan@example.com"
                                                         value={data.visitor_email}
-                                                        onChange={e => setData('visitor_email', e.target.value)}
-                                                        className="w-full bg-white/[0.04] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"
+                                                        onChange={e => {
+                                                            clearFieldError('visitor_email');
+                                                            setData('visitor_email', e.target.value);
+                                                        }}
+                                                        className={inputClasses(Boolean(clientErrors.visitor_email || errors.visitor_email))}
                                                     />
                                                 </div>
-                                                {errors.visitor_email && <p className="text-xs text-rose-400 mt-1">{errors.visitor_email}</p>}
+                                                {(clientErrors.visitor_email || errors.visitor_email) && (
+                                                    <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">
+                                                        {clientErrors.visitor_email || errors.visitor_email}
+                                                    </p>
+                                                )}
                                             </div>
 
                                             {/* Visitor Phone */}
                                             <div>
-                                                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                                                <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>
                                                     Mobile Number (Optional)
                                                 </label>
                                                 <div className="relative">
-                                                    <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                    <Phone className="w-4 h-4 text-[#8A867C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                                     <input
                                                         type="tel"
+                                                        maxLength={30}
                                                         placeholder="+63 912 345 6789"
                                                         value={data.visitor_phone}
-                                                        onChange={e => setData('visitor_phone', e.target.value)}
-                                                        className="w-full bg-white/[0.04] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"
+                                                        onChange={e => {
+                                                            clearFieldError('visitor_phone');
+                                                            setData('visitor_phone', e.target.value);
+                                                        }}
+                                                        className={inputClasses(Boolean(clientErrors.visitor_phone || errors.visitor_phone))}
                                                     />
                                                 </div>
-                                                {errors.visitor_phone && <p className="text-xs text-rose-400 mt-1">{errors.visitor_phone}</p>}
+                                                {(clientErrors.visitor_phone || errors.visitor_phone) && (
+                                                    <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">
+                                                        {clientErrors.visitor_phone || errors.visitor_phone}
+                                                    </p>
+                                                )}
                                             </div>
 
                                             {/* Visitor Company */}
                                             <div>
-                                                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                                                <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>
                                                     Company / Studio (Optional)
                                                 </label>
                                                 <div className="relative">
-                                                    <Building className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                    <Building className="w-4 h-4 text-[#8A867C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                                     <input
                                                         type="text"
+                                                        maxLength={100}
                                                         placeholder="Studio Design Inc."
                                                         value={data.visitor_company}
-                                                        onChange={e => setData('visitor_company', e.target.value)}
-                                                        className="w-full bg-white/[0.04] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"
+                                                        onChange={e => {
+                                                            clearFieldError('visitor_company');
+                                                            setData('visitor_company', e.target.value);
+                                                        }}
+                                                        className={inputClasses(Boolean(errors.visitor_company))}
                                                     />
                                                 </div>
-                                                {errors.visitor_company && <p className="text-xs text-rose-400 mt-1">{errors.visitor_company}</p>}
+                                                {errors.visitor_company && (
+                                                    <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">{errors.visitor_company}</p>
+                                                )}
                                             </div>
                                         </div>
 
                                         {/* Meeting Purpose */}
                                         <div className="mt-4">
-                                            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                                                Meeting Agenda / Purpose <span className="text-rose-400">*</span>
+                                            <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>
+                                                Meeting Agenda / Purpose <span className="text-rose-500">*</span>
                                             </label>
                                             <div className="relative">
-                                                <FileText className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
+                                                <FileText className="w-4 h-4 text-[#8A867C] absolute left-3.5 top-3 pointer-events-none" />
                                                 <input
                                                     type="text"
                                                     required
+                                                    maxLength={500}
                                                     placeholder="e.g. Project Consultation, Partnership Pitch"
                                                     value={data.purpose}
-                                                    onChange={e => setData('purpose', e.target.value)}
-                                                    className="w-full bg-white/[0.04] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"
+                                                    onChange={e => {
+                                                        clearFieldError('purpose');
+                                                        setData('purpose', e.target.value);
+                                                    }}
+                                                    className={inputClasses(Boolean(clientErrors.purpose || errors.purpose))}
                                                 />
                                             </div>
-                                            {errors.purpose && <p className="text-xs text-rose-400 mt-1">{errors.purpose}</p>}
+                                            {(clientErrors.purpose || errors.purpose) && (
+                                                <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">
+                                                    {clientErrors.purpose || errors.purpose}
+                                                </p>
+                                            )}
                                         </div>
 
                                         {/* Additional Notes */}
                                         <div className="mt-4">
-                                            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                                            <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-[#B8B4A8]' : 'text-[#4F4C46]'}`}>
                                                 Additional Notes or Questions (Optional)
                                             </label>
                                             <textarea
                                                 rows={2}
+                                                maxLength={1000}
                                                 placeholder="Share any files, goals, or preparation questions beforehand..."
                                                 value={data.message}
-                                                onChange={e => setData('message', e.target.value)}
-                                                className="w-full bg-white/[0.04] border border-white/10 rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition resize-none"
+                                                onChange={e => {
+                                                    clearFieldError('message');
+                                                    setData('message', e.target.value);
+                                                }}
+                                                className={`w-full rounded-xl p-3 text-xs sm:text-sm border transition resize-none focus:outline-none focus:ring-1 ${
+                                                    isDark
+                                                        ? 'bg-[#0F0F12] border-[#2A2A2F] text-[#F8F7F2] placeholder-[#6F6B63] focus:border-[#D4AF5A] focus:ring-[#D4AF5A]'
+                                                        : 'bg-white border-[#DDD9D0] text-[#17171A] placeholder-[#9B978E] focus:border-[#C9A227] focus:ring-[#C9A227]'
+                                                }`}
                                             />
-                                            {errors.message && <p className="text-xs text-rose-400 mt-1">{errors.message}</p>}
+                                            {errors.message && (
+                                                <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">{errors.message}</p>
+                                            )}
                                         </div>
                                     </div>
 
                                     {/* Action Buttons */}
-                                    <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between gap-4">
+                                    <div
+                                        className={`pt-4 border-t flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 ${
+                                            isDark ? 'border-[#2A2A2F]' : 'border-[#E5E1D8]'
+                                        }`}
+                                    >
                                         <button
                                             type="button"
                                             onClick={() => setIsEnteringDetails(false)}
-                                            className="px-5 py-2.5 rounded-xl border border-white/10 text-slate-300 hover:text-white hover:bg-white/5 text-xs font-semibold transition"
+                                            className={`w-full sm:w-auto px-5 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                                                isDark
+                                                    ? 'border-[#2A2A2F] bg-[#18181B] hover:bg-[#222226] text-[#B8B4A8] hover:text-[#F8F7F2]'
+                                                    : 'border-[#DDD9D0] bg-[#F8F6F1] hover:bg-[#EFECE4] text-[#4F4C46] hover:text-[#17171A]'
+                                            }`}
                                         >
                                             Back
                                         </button>
@@ -827,7 +1234,7 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                         <button
                                             type="submit"
                                             disabled={processing}
-                                            className="px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 hover:from-violet-500 hover:to-pink-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-violet-600/30 hover:shadow-violet-600/50 transition-all transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 flex items-center gap-2"
+                                            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:brightness-105 text-[#0D0D0F] font-black text-xs sm:text-sm shadow-lg shadow-[#D4AF5A]/25 transition-all transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                                         >
                                             {processing ? (
                                                 <>
@@ -844,15 +1251,19 @@ export default function Book({ host, meetingTypes = [] }: Props) {
                                     </div>
                                 </motion.form>
                             )}
-
                         </div>
-
                     </div>
                 </div>
 
                 {/* Footer Branding */}
-                <div className="mt-8 text-center text-xs text-slate-500">
-                    <p>Powered by <span className="font-semibold text-slate-400">ArhiLikha Meetings</span> • NFC-Connected Digital Ecosystem</p>
+                <div className={`mt-6 sm:mt-8 text-center text-xs ${isDark ? 'text-[#77746D]' : 'text-[#6F6B63]'}`}>
+                    <p>
+                        Powered by{' '}
+                        <span className={`font-bold ${isDark ? 'text-[#D4AF5A]' : 'text-[#8A6D24]'}`}>
+                            ArhiLikha Meetings
+                        </span>{' '}
+                        • NFC-Connected Digital Ecosystem
+                    </p>
                 </div>
             </div>
         </div>

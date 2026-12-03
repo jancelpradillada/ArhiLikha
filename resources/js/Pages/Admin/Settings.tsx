@@ -68,6 +68,7 @@ interface AdminSettingsProps {
         payment_accounts?: PaymentAccount[];
 
         // Hardware & Shipping
+        card_customization_fee?: string;
         shipping_fee_metro_manila?: string;
         shipping_fee_provincial?: string;
         free_shipping_threshold?: string;
@@ -203,6 +204,7 @@ export default function AdminSettings({ settings }: AdminSettingsProps) {
         recentlySuccessful: shippingSaved,
         errors: shippingErrors 
     } = useForm({
+        card_customization_fee: settings.card_customization_fee || '150',
         shipping_fee_metro_manila: settings.shipping_fee_metro_manila || '100',
         shipping_fee_provincial: settings.shipping_fee_provincial || '180',
         free_shipping_threshold: settings.free_shipping_threshold || '2000',
@@ -757,6 +759,27 @@ export default function AdminSettings({ settings }: AdminSettingsProps) {
                                                     <CheckCircle2 className="w-4 h-4" /> Saved
                                                 </span>
                                             )}
+                                        </div>
+
+                                        <div className="p-4 rounded-2xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/30">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <div>
+                                                    <label className="text-xs font-bold t-text-primary block">Card Customization Fee (PHP)</label>
+                                                    <p className="text-[11px] t-text-secondary mt-0.5">
+                                                        Additional charge applied when a customer chooses personalized name, logo, or custom front engraving instead of a standard generic card.
+                                                    </p>
+                                                </div>
+                                                <div className="w-full sm:w-44 shrink-0">
+                                                    <input
+                                                        type="number"
+                                                        value={shippingData.card_customization_fee}
+                                                        onChange={e => setShippingData('card_customization_fee', e.target.value)}
+                                                        required
+                                                        min="0"
+                                                        className="w-full t-bg-surface border t-border focus:border-[#D4AF5A] rounded-2xl px-4 py-2.5 text-sm t-text-primary focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] font-mono font-bold"
+                                                    />
+                                                </div>
+                                            </div>
                                         </div>
 
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

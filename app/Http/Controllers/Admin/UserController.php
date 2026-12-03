@@ -212,6 +212,18 @@ class UserController extends Controller
             return redirect()->back()->withErrors(['error' => 'You cannot delete your own admin account.']);
         }
 
+        // Prevent deletion if the user has historical transactions to preserve audit trail
+        $hasCardOrders = \App\Models\CardOrder::where('user_id', $user->id)->exists();
+        $hasStoreOrders = \App\Models\Order::where('buyer_user_id', $user->id)
+            ->orWhere('seller_user_id', $user->id)
+            ->exists();
+
+        if ($hasCardOrders || $hasStoreOrders) {
+            return redirect()->back()->withErrors([
+                'error' => "Cannot delete @{$user->username} because they have historical sales/order transactions. Please suspend their account instead to maintain financial audit integrity."
+            ]);
+        }
+
         $user->delete();
 
         return redirect()->back()->with('message', 'User deleted successfully.');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\NfcCard;
+use App\Models\CardOrder;
 use App\Services\CardActivationService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -190,17 +191,66 @@ class CardActivationController extends Controller
     {
         $user = $request->user();
 
-        // Load active card
+        // 1. Look for active card first
         $card = NfcCard::where('user_id', $user->id)
             ->where('status', NfcCard::STATUS_ACTIVE)
             ->latest()
             ->first();
 
+        $order = null;
+        if (!$card) {
+            $order = CardOrder::with('nfcCard')
+                ->where('user_id', $user->id)
+                ->latest()
+                ->first();
+
+            if ($order && $order->nfcCard) {
+                $card = $order->nfcCard;
+            } else {
+                $card = NfcCard::where('user_id', $user->id)
+                    ->whereIn('status', [
+                        NfcCard::STATUS_AWAITING_ACTIVATION, 
+                        NfcCard::STATUS_DELIVERED, 
+                        NfcCard::STATUS_SHIPPED, 
+                        NfcCard::STATUS_READY_TO_SHIP, 
+                        NfcCard::STATUS_PREPARING
+                    ])
+                    ->latest()
+                    ->first();
+            }
+        } else {
+            $order = $card->order;
+        }
+
+        $isDelivered = $order && (
+            $order->status === 'delivered' ||
+            $order->status === 'completed' ||
+            !empty($order->delivered_at) ||
+            ($card && in_array($card->status, [NfcCard::STATUS_DELIVERED, NfcCard::STATUS_AWAITING_ACTIVATION]))
+        );
+
+        $effectiveToken = $card?->getEffectiveToken();
+
         return Inertia::render('Dashboard/CardSetup', [
             'user'            => $user,
-            'card'            => $card,
+            'card'            => $card ? [
+                'id'              => $card->id,
+                'status'          => $card->status,
+                'card_label'      => $card->card_label,
+                'card_uid'        => $card->card_uid,
+                'account_type'    => $card->account_type,
+                'activation_code' => $effectiveToken,
+                'is_active'       => $card->status === NfcCard::STATUS_ACTIVE,
+            ] : null,
+            'order'           => $order ? [
+                'id'           => $order->id,
+                'status'       => $order->status,
+                'delivered_at' => $order->delivered_at?->toIso8601String(),
+                'card_name'    => $order->card_name,
+            ] : null,
+            'is_delivered'    => (bool) $isDelivered,
             'public_url'      => url('/p/' . $user->username),
-            'activation_code' => $card?->getEffectiveToken(),
+            'activation_code' => $effectiveToken,
         ]);
     }
 

@@ -59,12 +59,19 @@ class NfcDesignController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            // Optionally delete old image here
+            if ($nfcDesign->image_path) {
+                $oldPath = ltrim(str_replace('/storage/', '', $nfcDesign->image_path), '/');
+                Storage::disk('public')->delete($oldPath);
+            }
             $path = $request->file('image')->store('nfc_designs', 'public');
             $nfcDesign->image_path = '/storage/' . $path;
         }
 
         if ($request->hasFile('back_image')) {
+            if ($nfcDesign->back_image_path) {
+                $oldPath = ltrim(str_replace('/storage/', '', $nfcDesign->back_image_path), '/');
+                Storage::disk('public')->delete($oldPath);
+            }
             $backPath = $request->file('back_image')->store('nfc_designs', 'public');
             $nfcDesign->back_image_path = '/storage/' . $backPath;
         }
@@ -80,6 +87,15 @@ class NfcDesignController extends Controller
 
     public function destroy(NfcDesign $nfcDesign)
     {
+        if ($nfcDesign->image_path) {
+            $path = ltrim(str_replace('/storage/', '', $nfcDesign->image_path), '/');
+            Storage::disk('public')->delete($path);
+        }
+        if ($nfcDesign->back_image_path) {
+            $path = ltrim(str_replace('/storage/', '', $nfcDesign->back_image_path), '/');
+            Storage::disk('public')->delete($path);
+        }
+
         $nfcDesign->delete();
         return back()->with('success', 'NFC Design deleted.');
     }

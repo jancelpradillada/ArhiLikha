@@ -112,20 +112,20 @@ export default function Meetings({
 
     // ── Theme color map (no hardcoded hex in JSX) ──────────────────────────
     const tc = {
-        card:       isDark ? '#1B1B1F' : '#FFFFFF',
-        cardInner:  isDark ? '#151518' : '#F8F6F1',
-        canvas:     isDark ? '#0D0D0F' : '#F5F3EE',
-        elevated:   isDark ? '#222226' : '#FFFFFF',
-        border:     isDark ? '#2A2A2F' : '#E5E1D8',
+        card: isDark ? '#1B1B1F' : '#FFFFFF',
+        cardInner: isDark ? '#151518' : '#F8F6F1',
+        canvas: isDark ? '#0D0D0F' : '#F5F3EE',
+        elevated: isDark ? '#222226' : '#FFFFFF',
+        border: isDark ? '#2A2A2F' : '#E5E1D8',
         borderStrong: isDark ? '#34343A' : '#D8D3C8',
-        textPrimary:  isDark ? '#F8F7F2' : '#17171A',
+        textPrimary: isDark ? '#F8F7F2' : '#17171A',
         textSecondary: isDark ? '#B5B1A8' : '#5F5D57',
-        textMuted:  isDark ? '#77746D' : '#858179',
-        gold:       isDark ? '#D4AF5A' : '#C9A227',
-        goldLight:  isDark ? '#F4D58D' : '#D4AF5A',
-        inputBg:    isDark ? '#0D0D0F' : '#FFFFFF',
-        shadow:     isDark ? '0 4px 20px rgba(0,0,0,0.35)' : '0 4px 20px rgba(20,20,20,0.06)',
-        shadowLg:   isDark ? '0 10px 30px rgba(0,0,0,0.5)' : '0 10px 30px rgba(20,20,20,0.08)',
+        textMuted: isDark ? '#77746D' : '#858179',
+        gold: isDark ? '#D4AF5A' : '#C9A227',
+        goldLight: isDark ? '#F4D58D' : '#D4AF5A',
+        inputBg: isDark ? '#0D0D0F' : '#FFFFFF',
+        shadow: isDark ? '0 4px 20px rgba(0,0,0,0.35)' : '0 4px 20px rgba(20,20,20,0.06)',
+        shadowLg: isDark ? '0 10px 30px rgba(0,0,0,0.5)' : '0 10px 30px rgba(20,20,20,0.08)',
     };
 
     const [activeTab, setActiveTab] = useState<'upcoming' | 'types' | 'availability' | 'blocked' | 'history'>('upcoming');
@@ -137,9 +137,25 @@ export default function Meetings({
     const meetForm = useForm({
         google_meet_link: googleMeetLink,
     });
+    const [meetClientError, setMeetClientError] = useState('');
+    const [availabilityClientErrors, setAvailabilityClientErrors] = useState<Record<number, string>>({});
+    const [blockedClientError, setBlockedClientError] = useState('');
+
+    const getMinDateTimeLocal = () => {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        return now.toISOString().slice(0, 16);
+    };
 
     const handleSaveMeetLink = (e: React.FormEvent) => {
         e.preventDefault();
+        const trimmed = meetForm.data.google_meet_link.trim();
+        if (trimmed !== '' && !trimmed.startsWith('https://meet.google.com/')) {
+            setMeetClientError('Google Meet link must start with https://meet.google.com/.');
+            return;
+        }
+        setMeetClientError('');
+        meetForm.clearErrors();
         meetForm.post('/dashboard/meetings/google-meet-link', {
             preserveScroll: true,
         });
@@ -203,6 +219,7 @@ export default function Meetings({
 
     const openCreateTypeModal = () => {
         setEditingType(null);
+        typeForm.clearErrors();
         typeForm.setData({
             name: '',
             description: '',
@@ -219,6 +236,7 @@ export default function Meetings({
 
     const openEditTypeModal = (type: MeetingType) => {
         setEditingType(type);
+        typeForm.clearErrors();
         typeForm.setData({
             name: type.name,
             description: type.description || '',
@@ -256,6 +274,24 @@ export default function Meetings({
 
     const handleSaveAvailability = (e: React.FormEvent) => {
         e.preventDefault();
+        const clientErrors: Record<number, string> = {};
+        availabilityForm.data.rules.forEach((rule, idx) => {
+            if (rule.is_available) {
+                if (!rule.start_time || !rule.end_time) {
+                    clientErrors[idx] = `Please enter both start and end times for ${dayNames[rule.day_of_week]}.`;
+                } else if (rule.end_time <= rule.start_time) {
+                    clientErrors[idx] = `End time must be after start time for ${dayNames[rule.day_of_week]}.`;
+                }
+            }
+        });
+
+        if (Object.keys(clientErrors).length > 0) {
+            setAvailabilityClientErrors(clientErrors);
+            return;
+        }
+
+        setAvailabilityClientErrors({});
+        availabilityForm.clearErrors();
         availabilityForm.post('/dashboard/meetings/availability', { preserveScroll: true });
     };
 
@@ -270,16 +306,37 @@ export default function Meetings({
                 is_available: isWeekday,
             };
         });
+        setAvailabilityClientErrors({});
+        availabilityForm.clearErrors();
         availabilityForm.setData('rules', updated);
     };
 
     const handleSaveBlocked = (e: React.FormEvent) => {
         e.preventDefault();
+        const start = blockedForm.data.start_datetime ? new Date(blockedForm.data.start_datetime) : null;
+        const end = blockedForm.data.end_datetime ? new Date(blockedForm.data.end_datetime) : null;
+
+        if (!start || !end) {
+            setBlockedClientError('Both start and end date & time are required.');
+            return;
+        }
+        if (end <= start) {
+            setBlockedClientError('End date & time must be later than start date & time.');
+            return;
+        }
+        if (end <= new Date()) {
+            setBlockedClientError('Blocked window cannot be completely in the past.');
+            return;
+        }
+
+        setBlockedClientError('');
+        blockedForm.clearErrors();
         blockedForm.post('/dashboard/meetings/blocked', {
             preserveScroll: true,
             onSuccess: () => {
                 setBlockedModalOpen(false);
                 blockedForm.reset();
+                setBlockedClientError('');
             },
         });
     };
@@ -378,7 +435,7 @@ export default function Meetings({
             <Head title="Meeting Booking & Scheduling Engine — ArhiLikha" />
 
             <div className="space-y-6 max-w-7xl mx-auto pb-16">
-                
+
                 {/* ── NFC Card Inactive Alert Banner ── */}
                 {!has_system_access && (
                     <div className="relative overflow-hidden rounded-2xl bg-amber-500/10 border border-amber-500/25 p-5 backdrop-blur-xl shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -476,9 +533,8 @@ export default function Meetings({
                     <button
                         type="button"
                         onClick={() => handleSwitchTab('upcoming')}
-                        className={`text-left relative group overflow-hidden rounded-2xl t-bg-surface border p-5 backdrop-blur-xl shadow-xl transition-all hover:scale-[1.01] cursor-pointer ${
-                            activeTab === 'upcoming' ? 't-bg-elevated border-[#D4AF5A] ring-1 ring-[var(--color-gold)]/50' : 't-border hover:border-[#D4AF5A]/40'
-                        }`}
+                        className={`text-left relative group overflow-hidden rounded-2xl t-bg-surface border p-5 backdrop-blur-xl shadow-xl transition-all hover:scale-[1.01] cursor-pointer ${activeTab === 'upcoming' ? 't-bg-elevated border-[#D4AF5A] ring-1 ring-[var(--color-gold)]/50' : 't-border hover:border-[#D4AF5A]/40'
+                            }`}
                     >
                         <div className="absolute top-0 right-0 w-28 h-28 bg-[#D4AF5A]/10 rounded-full blur-2xl group-hover:bg-[#D4AF5A]/20 transition-all pointer-events-none" />
                         <div className="flex items-center justify-between">
@@ -506,9 +562,8 @@ export default function Meetings({
                     <button
                         type="button"
                         onClick={() => handleSwitchTab('history')}
-                        className={`text-left relative group overflow-hidden rounded-2xl t-bg-surface border p-5 backdrop-blur-xl shadow-xl transition-all hover:scale-[1.01] cursor-pointer ${
-                            activeTab === 'history' ? 't-bg-elevated border-emerald-500 ring-1 ring-emerald-500/50' : 't-border hover:border-emerald-500/40'
-                        }`}
+                        className={`text-left relative group overflow-hidden rounded-2xl t-bg-surface border p-5 backdrop-blur-xl shadow-xl transition-all hover:scale-[1.01] cursor-pointer ${activeTab === 'history' ? 't-bg-elevated border-emerald-500 ring-1 ring-emerald-500/50' : 't-border hover:border-emerald-500/40'
+                            }`}
                     >
                         <div className="absolute top-0 right-0 w-28 h-28 bg-emerald-500/10 rounded-full blur-2xl group-hover:bg-emerald-500/20 transition-all pointer-events-none" />
                         <div className="flex items-center justify-between">
@@ -533,9 +588,8 @@ export default function Meetings({
                     <button
                         type="button"
                         onClick={() => handleSwitchTab('types')}
-                        className={`text-left relative group overflow-hidden rounded-2xl t-bg-surface border p-5 backdrop-blur-xl shadow-xl transition-all hover:scale-[1.01] cursor-pointer ${
-                            activeTab === 'types' ? 't-bg-elevated border-[#D4AF5A] ring-1 ring-[var(--color-gold)]/50' : 't-border hover:border-[#D4AF5A]/40'
-                        }`}
+                        className={`text-left relative group overflow-hidden rounded-2xl t-bg-surface border p-5 backdrop-blur-xl shadow-xl transition-all hover:scale-[1.01] cursor-pointer ${activeTab === 'types' ? 't-bg-elevated border-[#D4AF5A] ring-1 ring-[var(--color-gold)]/50' : 't-border hover:border-[#D4AF5A]/40'
+                            }`}
                     >
                         <div className="absolute top-0 right-0 w-28 h-28 bg-[#D4AF5A]/10 rounded-full blur-2xl group-hover:bg-[#D4AF5A]/20 transition-all pointer-events-none" />
                         <div className="flex items-center justify-between">
@@ -601,11 +655,10 @@ export default function Meetings({
                                 <h3 className="text-sm font-bold t-text-primary">
                                     {isBusiness ? "Business Google Meet Room" : "Personal Google Meet Room"}
                                 </h3>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                    meetForm.data.google_meet_link
-                                        ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
-                                        : 'text-amber-400 bg-amber-500/10 border border-amber-500/20'
-                                }`}>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${meetForm.data.google_meet_link
+                                    ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
+                                    : 'text-amber-400 bg-amber-500/10 border border-amber-500/20'
+                                    }`}>
                                     {meetForm.data.google_meet_link ? 'Active' : 'Unconfigured'}
                                 </span>
                             </div>
@@ -633,22 +686,31 @@ export default function Meetings({
                                 type="url"
                                 placeholder="https://meet.google.com/xxx-yyyy-zzz"
                                 value={meetForm.data.google_meet_link}
-                                onChange={e => meetForm.setData('google_meet_link', e.target.value)}
-                                className="w-full pl-10 pr-4 py-2.5 rounded-xl t-bg-canvas border t-border focus:border-[#D4AF5A] t-text-primary placeholder-[var(--text-muted)] text-xs font-mono focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition"
+                                onChange={e => {
+                                    setMeetClientError('');
+                                    meetForm.clearErrors('google_meet_link');
+                                    meetForm.setData('google_meet_link', e.target.value);
+                                }}
+                                className={`w-full pl-10 pr-4 py-2.5 rounded-xl t-bg-canvas border ${meetClientError || meetForm.errors.google_meet_link ? 'border-rose-500' : 't-border focus:border-[#D4AF5A]'} t-text-primary placeholder-[var(--text-muted)] text-xs font-mono focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition`}
                             />
                         </div>
                         <button
                             type="submit"
                             disabled={meetForm.processing}
-                            className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-md shadow-[#D4AF5A]/20 transition disabled:opacity-50 shrink-0"
+                            className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-md shadow-[#D4AF5A]/20 transition disabled:opacity-50 shrink-0 cursor-pointer"
                         >
                             {meetForm.processing ? 'Saving...' : 'Save Room Link'}
                         </button>
                     </form>
+                    {(meetClientError || meetForm.errors.google_meet_link) && (
+                        <p className="mt-2 text-xs font-medium text-rose-500 dark:text-rose-400">
+                            {meetClientError || meetForm.errors.google_meet_link}
+                        </p>
+                    )}
                 </div>
 
                 {/* ── Navigation Tabs (Desktop Only) ── */}
-                <div 
+                <div
                     ref={tabsContainerRef}
                     className="hidden md:flex items-center gap-2 p-1.5 rounded-2xl t-bg-surface border t-border backdrop-blur-xl shadow-xl overflow-x-auto scrollbar-none scroll-smooth no-scrollbar"
                     style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
@@ -668,18 +730,16 @@ export default function Meetings({
                                 ref={el => { tabRefs.current[tab.key] = el; }}
                                 type="button"
                                 onClick={() => handleSwitchTab(tab.key as any)}
-                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap flex-shrink-0 cursor-pointer ${
-                                    isActive
-                                        ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/20'
-                                        : 't-text-secondary hover:t-text-primary hover:bg-white/[0.04]'
-                                }`}
+                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap flex-shrink-0 cursor-pointer ${isActive
+                                    ? 'bg-[#D4AF5A] text-[#0D0D0F] shadow-md shadow-[#D4AF5A]/20'
+                                    : 't-text-secondary hover:t-text-primary hover:bg-white/[0.04]'
+                                    }`}
                             >
                                 <Icon className="w-4 h-4" />
                                 <span>{tab.label}</span>
                                 {tab.count !== undefined && (
-                                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${
-                                        isActive ? 't-bg-canvas/20 text-[#0D0D0F]' : 't-bg-soft t-text-secondary'
-                                    }`}>
+                                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${isActive ? 't-bg-canvas/20 text-[#0D0D0F]' : 't-bg-soft t-text-secondary'
+                                        }`}>
                                         {tab.count}
                                     </span>
                                 )}
@@ -850,463 +910,528 @@ export default function Meetings({
                 {/* ── TAB CONTENT CONTAINER WITH MOBILE AUTO-SCROLL TARGET ── */}
                 <div id="meetings-tab-content" className={mobileSubpage === 'hub' ? 'hidden md:block scroll-mt-20 space-y-6' : 'block scroll-mt-20 space-y-6'}>
 
-                {/* ── TAB 1: UPCOMING MEETINGS ── */}
-                {activeTab === 'upcoming' && (
-                    <div className="space-y-4">
-                        {upcomingBookings.length === 0 ? (
-                            <div className="rounded-2xl t-bg-surface border t-border p-12 text-center backdrop-blur-xl shadow-xl">
-                                <div className="w-14 h-14 rounded-2xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20 text-[#D4AF5A] flex items-center justify-center mx-auto mb-3">
-                                    <Calendar className="w-7 h-7" />
-                                </div>
-                                <h3 className="text-base font-bold t-text-primary mb-1">No Upcoming Meetings Scheduled</h3>
-                                <p className="text-xs t-text-secondary max-w-sm mx-auto mb-5 leading-relaxed">
-                                    Share your booking link or tap your NFC card with contacts to start receiving appointments directly on your calendar.
-                                </p>
-                                {bookingUrl && (
-                                    <button
-                                        type="button"
-                                        onClick={copyBookingUrl}
-                                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold shadow-lg shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
-                                    >
-                                        <Copy className="w-3.5 h-3.5" />
-                                        <span>Copy Booking Link</span>
-                                    </button>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {upcomingBookings.map(booking => {
-                                    const meetLink = booking.google_meet_link || booking.location_details;
-                                    return (
-                                        <div
-                                            key={booking.id}
-                                            className="rounded-2xl t-bg-surface border t-border p-5 hover:border-[#D4AF5A]/40 transition-all backdrop-blur-xl shadow-xl flex flex-col justify-between"
+                    {/* ── TAB 1: UPCOMING MEETINGS ── */}
+                    {activeTab === 'upcoming' && (
+                        <div className="space-y-4">
+                            {upcomingBookings.length === 0 ? (
+                                <div className="rounded-2xl t-bg-surface border t-border p-12 text-center backdrop-blur-xl shadow-xl">
+                                    <div className="w-14 h-14 rounded-2xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20 text-[#D4AF5A] flex items-center justify-center mx-auto mb-3">
+                                        <Calendar className="w-7 h-7" />
+                                    </div>
+                                    <h3 className="text-base font-bold t-text-primary mb-1">No Upcoming Meetings Scheduled</h3>
+                                    <p className="text-xs t-text-secondary max-w-sm mx-auto mb-5 leading-relaxed">
+                                        Share your booking link or tap your NFC card with contacts to start receiving appointments directly on your calendar.
+                                    </p>
+                                    {bookingUrl && (
+                                        <button
+                                            type="button"
+                                            onClick={copyBookingUrl}
+                                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold shadow-lg shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
                                         >
-                                            <div>
-                                                <div className="flex items-center justify-between gap-2 mb-3">
-                                                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-[#D4AF5A]/15 t-text-gold-label border border-[#D4AF5A]/30">
-                                                        {booking.meeting_type?.name || 'Meeting'} ({booking.meeting_type?.duration_minutes || 30}m)
-                                                    </span>
-                                                    <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                                        Confirmed
-                                                    </span>
-                                                </div>
+                                            <Copy className="w-3.5 h-3.5" />
+                                            <span>Copy Booking Link</span>
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {upcomingBookings.map(booking => {
+                                        const meetLink = booking.google_meet_link || booking.location_details;
+                                        return (
+                                            <div
+                                                key={booking.id}
+                                                className="rounded-2xl t-bg-surface border t-border p-5 hover:border-[#D4AF5A]/40 transition-all backdrop-blur-xl shadow-xl flex flex-col justify-between"
+                                            >
+                                                <div>
+                                                    <div className="flex items-center justify-between gap-2 mb-3">
+                                                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-[#D4AF5A]/15 t-text-gold-label border border-[#D4AF5A]/30">
+                                                            {booking.meeting_type?.name || 'Meeting'} ({booking.meeting_type?.duration_minutes || 30}m)
+                                                        </span>
+                                                        <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                                            Confirmed
+                                                        </span>
+                                                    </div>
 
-                                                <h3 className="text-base font-bold t-text-primary flex items-center gap-2">
-                                                    <User className="w-4 h-4 text-[#D4AF5A] shrink-0" />
-                                                    <span>{booking.visitor_name}</span>
-                                                </h3>
+                                                    <h3 className="text-base font-bold t-text-primary flex items-center gap-2">
+                                                        <User className="w-4 h-4 text-[#D4AF5A] shrink-0" />
+                                                        <span>{booking.visitor_name}</span>
+                                                    </h3>
 
-                                                <div className="text-xs t-text-secondary space-y-1 mt-2">
-                                                    <a
-                                                        href={`mailto:${booking.visitor_email}`}
-                                                        className="flex items-center gap-1.5 hover:t-text-gold-label transition"
-                                                    >
-                                                        <Mail className="w-3.5 h-3.5 t-text-muted" />
-                                                        <span>{booking.visitor_email}</span>
-                                                    </a>
-                                                    {booking.visitor_phone && (
-                                                        <p className="flex items-center gap-1.5">
-                                                            <Phone className="w-3.5 h-3.5 t-text-muted" />
-                                                            <span>{booking.visitor_phone}</span>
-                                                        </p>
-                                                    )}
-                                                    {booking.visitor_company && (
-                                                        <p className="flex items-center gap-1.5">
-                                                            <Building className="w-3.5 h-3.5 t-text-muted" />
-                                                            <span>{booking.visitor_company}</span>
-                                                        </p>
-                                                    )}
-                                                </div>
-
-                                                {/* Date & Time Pill */}
-                                                <div className="t-bg-card border t-border rounded-xl p-3 my-3 text-xs flex items-center gap-2.5 t-text-secondary">
-                                                    <Clock className="w-4 h-4 text-[#D4AF5A] shrink-0" />
-                                                    <span className="font-semibold t-text-primary">
-                                                        {formatDateDisplay(booking.start_datetime)}
-                                                    </span>
-                                                </div>
-
-                                                {/* Purpose Note */}
-                                                {booking.purpose && (
-                                                    <p className="text-xs t-text-secondary t-bg-card/60 p-2.5 rounded-xl border t-border mb-4 line-clamp-2">
-                                                        <span className="font-bold t-text-muted">Purpose: </span>
-                                                        {booking.purpose}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            {/* Action Buttons */}
-                                            <div className="pt-3 border-t t-border space-y-2">
-                                                {meetLink && (
-                                                    <div className="flex items-center gap-2">
+                                                    <div className="text-xs t-text-secondary space-y-1 mt-2">
                                                         <a
-                                                            href={meetLink}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="flex-1 py-2 px-3 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
+                                                            href={`mailto:${booking.visitor_email}`}
+                                                            className="flex items-center gap-1.5 hover:t-text-gold-label transition"
                                                         >
-                                                            <Video className="w-3.5 h-3.5" />
-                                                            <span>Join Google Meet</span>
-                                                            <ExternalLink className="w-3 h-3 opacity-70" />
+                                                            <Mail className="w-3.5 h-3.5 t-text-muted" />
+                                                            <span>{booking.visitor_email}</span>
                                                         </a>
+                                                        {booking.visitor_phone && (
+                                                            <p className="flex items-center gap-1.5">
+                                                                <Phone className="w-3.5 h-3.5 t-text-muted" />
+                                                                <span>{booking.visitor_phone}</span>
+                                                            </p>
+                                                        )}
+                                                        {booking.visitor_company && (
+                                                            <p className="flex items-center gap-1.5">
+                                                                <Building className="w-3.5 h-3.5 t-text-muted" />
+                                                                <span>{booking.visitor_company}</span>
+                                                            </p>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Date & Time Pill */}
+                                                    <div className="t-bg-card border t-border rounded-xl p-3 my-3 text-xs flex items-center gap-2.5 t-text-secondary">
+                                                        <Clock className="w-4 h-4 text-[#D4AF5A] shrink-0" />
+                                                        <span className="font-semibold t-text-primary">
+                                                            {formatDateDisplay(booking.start_datetime)}
+                                                        </span>
+                                                    </div>
+
+                                                    {/* Purpose Note */}
+                                                    {booking.purpose && (
+                                                        <p className="text-xs t-text-secondary t-bg-card/60 p-2.5 rounded-xl border t-border mb-4 line-clamp-2">
+                                                            <span className="font-bold t-text-muted">Purpose: </span>
+                                                            {booking.purpose}
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                {/* Action Buttons */}
+                                                <div className="pt-3 border-t t-border space-y-2">
+                                                    {meetLink && (
+                                                        <div className="flex items-center gap-2">
+                                                            <a
+                                                                href={meetLink}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="flex-1 py-2 px-3 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
+                                                            >
+                                                                <Video className="w-3.5 h-3.5" />
+                                                                <span>Join Google Meet</span>
+                                                                <ExternalLink className="w-3 h-3 opacity-70" />
+                                                            </a>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => copyMeetLink(booking.id, meetLink)}
+                                                                className="py-2 px-3 rounded-xl t-bg-card t-hover-bg-elevated t-text-primary text-xs font-medium border t-border transition"
+                                                                title="Copy Meet Link"
+                                                            >
+                                                                {copiedMeetId === booking.id ? (
+                                                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                                                ) : (
+                                                                    <Copy className="w-3.5 h-3.5" />
+                                                                )}
+                                                            </button>
+                                                        </div>
+                                                    )}
+
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleCompleteBooking(booking.id)}
+                                                            className="py-1.5 px-3 rounded-lg text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition flex items-center gap-1"
+                                                        >
+                                                            <CheckCircle2 className="w-3.5 h-3.5" />
+                                                            <span>Mark Completed</span>
+                                                        </button>
 
                                                         <button
                                                             type="button"
-                                                            onClick={() => copyMeetLink(booking.id, meetLink)}
-                                                            className="py-2 px-3 rounded-xl t-bg-card t-hover-bg-elevated t-text-primary text-xs font-medium border t-border transition"
-                                                            title="Copy Meet Link"
+                                                            onClick={() => {
+                                                                cancelForm.clearErrors();
+                                                                setCancelModalBooking(booking);
+                                                            }}
+                                                            className="py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition flex items-center gap-1"
                                                         >
-                                                            {copiedMeetId === booking.id ? (
-                                                                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                                            ) : (
-                                                                <Copy className="w-3.5 h-3.5" />
-                                                            )}
+                                                            <XCircle className="w-3.5 h-3.5" />
+                                                            <span>Cancel Meeting</span>
                                                         </button>
                                                     </div>
-                                                )}
-
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleCompleteBooking(booking.id)}
-                                                        className="py-1.5 px-3 rounded-lg text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition flex items-center gap-1"
-                                                    >
-                                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                                        <span>Mark Completed</span>
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setCancelModalBooking(booking)}
-                                                        className="py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition flex items-center gap-1"
-                                                    >
-                                                        <XCircle className="w-3.5 h-3.5" />
-                                                        <span>Cancel Meeting</span>
-                                                    </button>
                                                 </div>
                                             </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* ── TAB 2: MEETING TYPES ── */}
-                {activeTab === 'types' && (
-                    <div className="space-y-6">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <h2 className="text-lg font-bold t-text-primary">Configured Meeting Templates</h2>
-                                <p className="text-xs t-text-secondary">Define the duration, buffer times, and locations visitors can book with you.</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={openCreateTypeModal}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-lg shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0 shrink-0"
-                            >
-                                <Plus className="w-4 h-4" />
-                                <span>Create Meeting Type</span>
-                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
+                    )}
 
-                        {meetingTypes.length === 0 ? (
-                            <div className="rounded-2xl t-bg-surface border t-border p-12 text-center backdrop-blur-xl shadow-xl">
-                                <Clock className="w-12 h-12 t-text-muted mx-auto mb-3" />
-                                <h3 className="text-base font-bold t-text-primary mb-1">No Custom Meeting Types</h3>
-                                <p className="text-xs t-text-secondary mb-6 max-w-sm mx-auto leading-relaxed">
-                                    You are currently using the default 30-minute General Consultation. Create specialized templates for 15-min discovery calls, 60-min project reviews, or in-person sessions.
-                                </p>
+                    {/* ── TAB 2: MEETING TYPES ── */}
+                    {activeTab === 'types' && (
+                        <div className="space-y-6">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h2 className="text-lg font-bold t-text-primary">Configured Meeting Templates</h2>
+                                    <p className="text-xs t-text-secondary">Define the duration, buffer times, and locations visitors can book with you.</p>
+                                </div>
                                 <button
                                     type="button"
                                     onClick={openCreateTypeModal}
-                                    className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold transition shadow-md shadow-[#D4AF5A]/20"
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-lg shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0 shrink-0"
                                 >
-                                    Create First Template
+                                    <Plus className="w-4 h-4" />
+                                    <span>Create Meeting Type</span>
                                 </button>
                             </div>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                {meetingTypes.map(type => (
-                                    <div
-                                        key={type.id}
-                                        className="rounded-2xl t-bg-surface border t-border p-5 hover:border-[#D4AF5A]/40 transition-all backdrop-blur-xl shadow-xl flex flex-col justify-between"
+
+                            {meetingTypes.length === 0 ? (
+                                <div className="rounded-2xl t-bg-surface border t-border p-12 text-center backdrop-blur-xl shadow-xl">
+                                    <Clock className="w-12 h-12 t-text-muted mx-auto mb-3" />
+                                    <h3 className="text-base font-bold t-text-primary mb-1">No Custom Meeting Types</h3>
+                                    <p className="text-xs t-text-secondary mb-6 max-w-sm mx-auto leading-relaxed">
+                                        You are currently using the default 30-minute General Consultation. Create specialized templates for 15-min discovery calls, 60-min project reviews, or in-person sessions.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={openCreateTypeModal}
+                                        className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold transition shadow-md shadow-[#D4AF5A]/20"
                                     >
-                                        <div>
-                                            <div className="flex items-center justify-between mb-3">
-                                                <span
-                                                    className="w-3.5 h-3.5 rounded-full ring-2 ring-white/10"
-                                                    style={{ backgroundColor: type.color || '#D4AF5A' }}
-                                                />
-                                                <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
-                                                    type.is_active ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'
-                                                }`}>
-                                                    {type.is_active ? 'Active' : 'Disabled'}
-                                                </span>
-                                            </div>
-
-                                            <h3 className="text-base font-bold t-text-primary mb-1">{type.name}</h3>
-                                            {type.description && (
-                                                <p className="text-xs t-text-secondary mb-4 line-clamp-2 leading-relaxed">{type.description}</p>
-                                            )}
-
-                                            <div className="space-y-2 py-3 border-y t-border text-xs t-text-secondary">
-                                                <div className="flex items-center justify-between">
-                                                    <span className="t-text-muted">Duration:</span>
-                                                    <span className="font-bold t-text-primary">{type.duration_minutes} minutes</span>
-                                                </div>
-                                                <div className="flex items-center justify-between">
-                                                    <span className="t-text-muted">Buffer Time:</span>
-                                                    <span>{type.buffer_before_minutes}m before / {type.buffer_after_minutes}m after</span>
-                                                </div>
-                                                <div className="flex items-center justify-between">
-                                                    <span className="t-text-muted">Location:</span>
-                                                    <span className="capitalize font-semibold text-[#D4AF5A]">
-                                                        {type.location_type.replace('_', ' ')}
+                                        Create First Template
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    {meetingTypes.map(type => (
+                                        <div
+                                            key={type.id}
+                                            className="rounded-2xl t-bg-surface border t-border p-5 hover:border-[#D4AF5A]/40 transition-all backdrop-blur-xl shadow-xl flex flex-col justify-between"
+                                        >
+                                            <div>
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <span
+                                                        className="w-3.5 h-3.5 rounded-full ring-2 ring-white/10"
+                                                        style={{ backgroundColor: type.color || '#D4AF5A' }}
+                                                    />
+                                                    <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${type.is_active ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'
+                                                        }`}>
+                                                        {type.is_active ? 'Active' : 'Disabled'}
                                                     </span>
                                                 </div>
+
+                                                <h3 className="text-base font-bold t-text-primary mb-1">{type.name}</h3>
+                                                {type.description && (
+                                                    <p className="text-xs t-text-secondary mb-4 line-clamp-2 leading-relaxed">{type.description}</p>
+                                                )}
+
+                                                <div className="space-y-2 py-3 border-y t-border text-xs t-text-secondary">
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="t-text-muted">Duration:</span>
+                                                        <span className="font-bold t-text-primary">{type.duration_minutes} minutes</span>
+                                                    </div>
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="t-text-muted">Buffer Time:</span>
+                                                        <span>{type.buffer_before_minutes}m before / {type.buffer_after_minutes}m after</span>
+                                                    </div>
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="t-text-muted">Location:</span>
+                                                        <span className="capitalize font-semibold text-[#D4AF5A]">
+                                                            {type.location_type.replace('_', ' ')}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="pt-4 flex items-center justify-end gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEditTypeModal(type)}
+                                                    className="p-2 rounded-xl t-bg-card t-hover-bg-elevated t-text-secondary hover:t-text-primary border t-border transition"
+                                                    title="Edit Template"
+                                                >
+                                                    <Edit3 className="w-4 h-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteType(type.id)}
+                                                    className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
+                                                    title="Delete Template"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
                                             </div>
                                         </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
-                                        <div className="pt-4 flex items-center justify-end gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => openEditTypeModal(type)}
-                                                className="p-2 rounded-xl t-bg-card t-hover-bg-elevated t-text-secondary hover:t-text-primary border t-border transition"
-                                                title="Edit Template"
+                    {/* ── TAB 3: WEEKLY AVAILABILITY ── */}
+                    {activeTab === 'availability' && (
+                        <div className="rounded-2xl t-bg-surface border t-border p-4 sm:p-6 backdrop-blur-xl shadow-xl space-y-5 sm:space-y-6 overflow-hidden">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b t-border pb-4">
+                                <div>
+                                    <h2 className="text-lg font-bold t-text-primary">Weekly Availability Schedule</h2>
+                                    <p className="text-xs t-text-secondary">Set the default active operating hours when clients can book meetings with you.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={applyWeekdayPreset}
+                                    className="w-full sm:w-auto px-3.5 py-2 sm:py-1.5 rounded-xl bg-[#D4AF5A]/10 hover:bg-[#D4AF5A]/20 t-text-gold-label border border-[#D4AF5A]/25 text-xs font-semibold transition shrink-0 text-center cursor-pointer"
+                                >
+                                    Apply 9 AM - 5 PM Weekdays
+                                </button>
+                            </div>
+
+                            <form onSubmit={handleSaveAvailability} className="space-y-3">
+                                {(availabilityForm.errors as Record<string, string>).rules && (
+                                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-medium text-rose-500 dark:text-rose-400">
+                                        {(availabilityForm.errors as Record<string, string>).rules}
+                                    </div>
+                                )}
+                                {availabilityForm.data.rules.map((rule, idx) => {
+                                    const isDayActive = rule.is_available;
+                                    const serverErrors = availabilityForm.errors as Record<string, string>;
+                                    const dayError =
+                                        availabilityClientErrors[idx] ||
+                                        serverErrors[`rules.${idx}.end_time`] ||
+                                        serverErrors[`rules.${idx}.start_time`] ||
+                                        serverErrors[`rules.${idx}.day_of_week`];
+                                    const clearDayError = () => {
+                                        if (availabilityClientErrors[idx]) {
+                                            setAvailabilityClientErrors(prev => {
+                                                const next = { ...prev };
+                                                delete next[idx];
+                                                return next;
+                                            });
+                                        }
+                                    };
+                                    const toggleDay = (nextVal?: boolean) => {
+                                        clearDayError();
+                                        const updated = availabilityForm.data.rules.map((r, i) =>
+                                            i === idx ? { ...r, is_available: nextVal ?? !r.is_available } : r
+                                        );
+                                        availabilityForm.setData('rules', updated);
+                                    };
+                                    return (
+                                        <div key={rule.day_of_week} className="space-y-1.5">
+                                            <div
+                                                onClick={() => toggleDay()}
+                                                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-xl border transition overflow-hidden cursor-pointer select-none hover:border-[#D4AF5A]/50 ${dayError
+                                                    ? 't-bg-card border-rose-500/70'
+                                                    : isDayActive
+                                                        ? 't-bg-card t-border'
+                                                        : 't-bg-canvas/40 t-border/50 opacity-60 hover:opacity-85'
+                                                    }`}
                                             >
-                                                <Edit3 className="w-4 h-4" />
-                                            </button>
+                                                {/* Day Name & Toggle */}
+                                                <div className="flex items-center justify-between sm:justify-start gap-3 sm:w-44 shrink-0">
+                                                    <div className="flex items-center gap-3">
+                                                        <input
+                                                            type="checkbox"
+                                                            id={`day-${rule.day_of_week}`}
+                                                            aria-label={`Toggle ${dayNames[rule.day_of_week]} availability`}
+                                                            checked={rule.is_available}
+                                                            onClick={e => e.stopPropagation()}
+                                                            onChange={e => toggleDay(e.target.checked)}
+                                                            className="w-4 h-4 rounded text-[#D4AF5A] focus:ring-[#D4AF5A] accent-[#D4AF5A] t-bg-canvas t-border cursor-pointer"
+                                                        />
+                                                        <span className="text-sm font-bold t-text-primary select-none">
+                                                            {dayNames[rule.day_of_week]}
+                                                        </span>
+                                                    </div>
+                                                    <span
+                                                        className={`sm:hidden text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${isDayActive
+                                                            ? 'bg-[#D4AF5A]/12 text-[#8A6D24] dark:text-[#D4AF5A] border-[#D4AF5A]/30'
+                                                            : 't-bg-subtle t-text-muted t-border'
+                                                            }`}
+                                                    >
+                                                        {isDayActive ? 'Active' : 'Off'}
+                                                    </span>
+                                                </div>
+
+                                                {/* Time Inputs */}
+                                                {isDayActive ? (
+                                                    <div
+                                                        onClick={e => e.stopPropagation()}
+                                                        className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto text-xs min-w-0 cursor-default"
+                                                    >
+                                                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+                                                            <span className="text-[10px] sm:text-xs font-semibold uppercase sm:normal-case tracking-wider sm:tracking-normal t-text-secondary">
+                                                                From
+                                                            </span>
+                                                            <input
+                                                                type="time"
+                                                                required
+                                                                value={rule.start_time}
+                                                                onChange={e => {
+                                                                    clearDayError();
+                                                                    const updated = availabilityForm.data.rules.map((r, i) =>
+                                                                        i === idx ? { ...r, start_time: e.target.value } : r
+                                                                    );
+                                                                    availabilityForm.setData('rules', updated);
+                                                                }}
+                                                                className={`w-full sm:w-auto min-w-0 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg t-bg-canvas border ${dayError ? 'border-rose-500' : 't-border'} t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none`}
+                                                            />
+                                                        </div>
+                                                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+                                                            <span className="text-[10px] sm:text-xs font-semibold uppercase sm:normal-case tracking-wider sm:tracking-normal t-text-secondary">
+                                                                to
+                                                            </span>
+                                                            <input
+                                                                type="time"
+                                                                required
+                                                                value={rule.end_time}
+                                                                onChange={e => {
+                                                                    clearDayError();
+                                                                    const updated = availabilityForm.data.rules.map((r, i) =>
+                                                                        i === idx ? { ...r, end_time: e.target.value } : r
+                                                                    );
+                                                                    availabilityForm.setData('rules', updated);
+                                                                }}
+                                                                className={`w-full sm:w-auto min-w-0 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg t-bg-canvas border ${dayError ? 'border-rose-500' : 't-border'} t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none`}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <span className="hidden sm:inline text-xs t-text-muted font-semibold italic">Unavailable</span>
+                                                )}
+                                            </div>
+                                            {dayError && (
+                                                <p className="text-xs font-medium text-rose-500 dark:text-rose-400 px-1">
+                                                    {dayError}
+                                                </p>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+
+                                <div className="flex justify-end pt-4">
+                                    <button
+                                        type="submit"
+                                        disabled={availabilityForm.processing}
+                                        className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-lg shadow-[#D4AF5A]/20 transition disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {availabilityForm.processing ? 'Saving...' : 'Save Availability'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    )}
+
+                    {/* ── TAB 4: BLOCKED DATES ── */}
+                    {activeTab === 'blocked' && (
+                        <div className="space-y-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h2 className="text-lg font-bold t-text-primary">Blocked Dates & Vacations</h2>
+                                    <p className="text-xs t-text-secondary">Prevent appointments during holidays, personal leaves, or busy project sprints.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setBlockedClientError('');
+                                        blockedForm.clearErrors();
+                                        setBlockedModalOpen(true);
+                                    }}
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-lg shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    <span>Block New Window</span>
+                                </button>
+                            </div>
+
+                            {blockedTimes.length === 0 ? (
+                                <div className="rounded-2xl t-bg-surface border t-border p-12 text-center backdrop-blur-xl shadow-xl">
+                                    <CheckCircle2 className="w-12 h-12 t-text-muted mx-auto mb-3" />
+                                    <h3 className="text-base font-bold t-text-primary mb-1">No Blocked Windows</h3>
+                                    <p className="text-xs t-text-secondary max-w-sm mx-auto mb-5 leading-relaxed">
+                                        Your calendar follows your regular weekly availability without any date overrides.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {blockedTimes.map(blocked => (
+                                        <div
+                                            key={blocked.id}
+                                            className="rounded-2xl t-bg-surface border t-border p-5 backdrop-blur-xl shadow-xl flex items-center justify-between gap-4"
+                                        >
+                                            <div>
+                                                <div className="flex items-center gap-2 mb-1">
+                                                    <span className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2.5 py-0.5 rounded-md">
+                                                        Blocked
+                                                    </span>
+                                                    {blocked.reason && (
+                                                        <span className="text-xs font-semibold t-text-primary">{blocked.reason}</span>
+                                                    )}
+                                                </div>
+                                                <p className="text-xs t-text-secondary mt-1">
+                                                    {formatDateDisplay(blocked.start_datetime)} → {formatDateDisplay(blocked.end_datetime)}
+                                                </p>
+                                            </div>
+
                                             <button
                                                 type="button"
-                                                onClick={() => handleDeleteType(type.id)}
+                                                onClick={() => handleDeleteBlocked(blocked.id)}
                                                 className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
-                                                title="Delete Template"
+                                                title="Delete Block"
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </button>
                                         </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* ── TAB 3: WEEKLY AVAILABILITY ── */}
-                {activeTab === 'availability' && (
-                    <div className="rounded-2xl t-bg-surface border t-border p-6 backdrop-blur-xl shadow-xl space-y-6">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b t-border pb-4">
-                            <div>
-                                <h2 className="text-lg font-bold t-text-primary">Weekly Availability Schedule</h2>
-                                <p className="text-xs t-text-secondary">Set the default active operating hours when clients can book meetings with you.</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={applyWeekdayPreset}
-                                className="px-3.5 py-1.5 rounded-xl bg-[#D4AF5A]/10 hover:bg-[#D4AF5A]/20 t-text-gold-label border border-[#D4AF5A]/25 text-xs font-semibold transition shrink-0"
-                            >
-                                Apply 9 AM - 5 PM Weekdays
-                            </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
+                    )}
 
-                        <form onSubmit={handleSaveAvailability} className="space-y-3">
-                            {availabilityForm.data.rules.map((rule, idx) => {
-                                const isDayActive = rule.is_available;
-                                return (
-                                    <div
-                                        key={rule.day_of_week}
-                                        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border transition ${
-                                            isDayActive
-                                                ? 't-bg-card t-border'
-                                                : 't-bg-canvas/40 t-border/50 opacity-50'
-                                        }`}
-                                    >
-                                        {/* Day Name & Toggle */}
-                                        <div className="flex items-center gap-3 sm:w-44">
-                                            <input
-                                                type="checkbox"
-                                                id={`day-${rule.day_of_week}`}
-                                                checked={rule.is_available}
-                                                onChange={e => {
-                                                    const updated = [...availabilityForm.data.rules];
-                                                    updated[idx].is_available = e.target.checked;
-                                                    availabilityForm.setData('rules', updated);
-                                                }}
-                                                className="w-4 h-4 rounded text-[#D4AF5A] focus:ring-[#D4AF5A] accent-[#D4AF5A] t-bg-canvas t-border"
-                                            />
-                                            <label htmlFor={`day-${rule.day_of_week}`} className="text-sm font-bold t-text-primary cursor-pointer">
-                                                {dayNames[rule.day_of_week]}
-                                            </label>
-                                        </div>
-
-                                        {/* Time Inputs */}
-                                        {isDayActive ? (
-                                            <div className="flex items-center gap-3 text-xs">
-                                                <span className="t-text-secondary">From</span>
-                                                <input
-                                                    type="time"
-                                                    value={rule.start_time}
-                                                    onChange={e => {
-                                                        const updated = [...availabilityForm.data.rules];
-                                                        updated[idx].start_time = e.target.value;
-                                                        availabilityForm.setData('rules', updated);
-                                                    }}
-                                                    className="px-3 py-1.5 rounded-lg t-bg-canvas border t-border t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none"
-                                                />
-                                                <span className="t-text-secondary">to</span>
-                                                <input
-                                                    type="time"
-                                                    value={rule.end_time}
-                                                    onChange={e => {
-                                                        const updated = [...availabilityForm.data.rules];
-                                                        updated[idx].end_time = e.target.value;
-                                                        availabilityForm.setData('rules', updated);
-                                                    }}
-                                                    className="px-3 py-1.5 rounded-lg t-bg-canvas border t-border t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none"
-                                                />
-                                            </div>
-                                        ) : (
-                                            <span className="text-xs t-text-muted font-semibold italic">Unavailable</span>
-                                        )}
-                                    </div>
-                                );
-                            })}
-
-                            <div className="flex justify-end pt-4">
-                                <button
-                                    type="submit"
-                                    disabled={availabilityForm.processing}
-                                    className="px-6 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-lg shadow-[#D4AF5A]/20 transition disabled:opacity-50"
-                                >
-                                    {availabilityForm.processing ? 'Saving...' : 'Save Availability'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                )}
-
-                {/* ── TAB 4: BLOCKED DATES ── */}
-                {activeTab === 'blocked' && (
-                    <div className="space-y-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h2 className="text-lg font-bold t-text-primary">Blocked Dates & Vacations</h2>
-                                <p className="text-xs t-text-secondary">Prevent appointments during holidays, personal leaves, or busy project sprints.</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setBlockedModalOpen(true)}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] font-bold text-xs shadow-lg shadow-[#D4AF5A]/20 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
-                            >
-                                <Plus className="w-4 h-4" />
-                                <span>Block New Window</span>
-                            </button>
-                        </div>
-
-                        {blockedTimes.length === 0 ? (
-                            <div className="rounded-2xl t-bg-surface border t-border p-12 text-center backdrop-blur-xl shadow-xl">
-                                <CheckCircle2 className="w-12 h-12 t-text-muted mx-auto mb-3" />
-                                <h3 className="text-base font-bold t-text-primary mb-1">No Blocked Windows</h3>
-                                <p className="text-xs t-text-secondary max-w-sm mx-auto mb-5 leading-relaxed">
-                                    Your calendar follows your regular weekly availability without any date overrides.
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {blockedTimes.map(blocked => (
-                                    <div
-                                        key={blocked.id}
-                                        className="rounded-2xl t-bg-surface border t-border p-5 backdrop-blur-xl shadow-xl flex items-center justify-between gap-4"
-                                    >
-                                        <div>
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <span className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2.5 py-0.5 rounded-md">
-                                                    Blocked
-                                                </span>
-                                                {blocked.reason && (
-                                                    <span className="text-xs font-semibold t-text-primary">{blocked.reason}</span>
-                                                )}
-                                            </div>
-                                            <p className="text-xs t-text-secondary mt-1">
-                                                {formatDateDisplay(blocked.start_datetime)} → {formatDateDisplay(blocked.end_datetime)}
-                                            </p>
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDeleteBlocked(blocked.id)}
-                                            className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
-                                            title="Delete Block"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* ── TAB 5: HISTORY & CANCELLED ── */}
-                {activeTab === 'history' && (
-                    <div className="rounded-2xl t-bg-surface border t-border backdrop-blur-xl shadow-2xl overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                                <thead>
-                                    <tr className="border-b t-border t-bg-card">
-                                        <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Visitor</th>
-                                        <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Meeting Type</th>
-                                        <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Date & Time</th>
-                                        <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Status</th>
-                                        <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Purpose / Reason</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[var(--border-primary)]">
-                                    {pastBookings.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={5} className="py-12 text-center t-text-secondary">
-                                                No meeting history or cancelled appointments recorded yet.
-                                            </td>
+                    {/* ── TAB 5: HISTORY & CANCELLED ── */}
+                    {activeTab === 'history' && (
+                        <div className="rounded-2xl t-bg-surface border t-border backdrop-blur-xl shadow-2xl overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                                    <thead>
+                                        <tr className="border-b t-border t-bg-card">
+                                            <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Visitor</th>
+                                            <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Meeting Type</th>
+                                            <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Date & Time</th>
+                                            <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Status</th>
+                                            <th className="py-4 px-5 font-semibold t-text-secondary uppercase tracking-wider text-[11px]">Purpose / Reason</th>
                                         </tr>
-                                    ) : (
-                                        pastBookings.map(b => (
-                                            <tr key={b.id} className="hover:bg-white/[0.02] transition-colors">
-                                                <td className="py-4 px-5">
-                                                    <div className="font-bold t-text-primary">{b.visitor_name}</div>
-                                                    <div className="text-xs t-text-secondary">{b.visitor_email}</div>
-                                                </td>
-                                                <td className="py-4 px-5">
-                                                    <span className="text-xs font-semibold t-text-gold-label">
-                                                        {b.meeting_type?.name || 'General Meeting'}
-                                                    </span>
-                                                </td>
-                                                <td className="py-4 px-5 t-text-secondary">
-                                                    {formatDateDisplay(b.start_datetime)}
-                                                </td>
-                                                <td className="py-4 px-5">
-                                                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize border ${
-                                                        b.status === 'completed'
-                                                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                                                            : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                                                    }`}>
-                                                        {b.status}
-                                                    </span>
-                                                </td>
-                                                <td className="py-4 px-5 t-text-secondary max-w-xs truncate">
-                                                    {b.cancellation_reason || b.purpose || '—'}
+                                    </thead>
+                                    <tbody className="divide-y divide-[var(--border-primary)]">
+                                        {pastBookings.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={5} className="py-12 text-center t-text-secondary">
+                                                    No meeting history or cancelled appointments recorded yet.
                                                 </td>
                                             </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
+                                        ) : (
+                                            pastBookings.map(b => (
+                                                <tr key={b.id} className="hover:bg-white/[0.02] transition-colors">
+                                                    <td className="py-4 px-5">
+                                                        <div className="font-bold t-text-primary">{b.visitor_name}</div>
+                                                        <div className="text-xs t-text-secondary">{b.visitor_email}</div>
+                                                    </td>
+                                                    <td className="py-4 px-5">
+                                                        <span className="text-xs font-semibold t-text-gold-label">
+                                                            {b.meeting_type?.name || 'General Meeting'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="py-4 px-5 t-text-secondary">
+                                                        {formatDateDisplay(b.start_datetime)}
+                                                    </td>
+                                                    <td className="py-4 px-5">
+                                                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize border ${b.status === 'completed'
+                                                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                                                            : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                                                            }`}>
+                                                            {b.status}
+                                                        </span>
+                                                    </td>
+                                                    <td className="py-4 px-5 t-text-secondary max-w-xs truncate">
+                                                        {b.cancellation_reason || b.purpose || '—'}
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                    </div>
-                )}
+                    )}
 
                     {/* ── MOBILE RETURN TO HUB BUTTON (Mobile Only when subpage active) ── */}
                     {mobileSubpage !== 'hub' && (
@@ -1354,22 +1479,26 @@ export default function Meetings({
                                 <input
                                     type="text"
                                     placeholder="e.g. 30-Minute Discovery Call"
+                                    maxLength={100}
                                     value={typeForm.data.name}
                                     onChange={e => typeForm.setData('name', e.target.value)}
                                     required
-                                    className="w-full px-4 py-2.5 rounded-xl t-bg-canvas border t-border focus:border-[#D4AF5A] t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition"
+                                    className={`w-full px-4 py-2.5 rounded-xl t-bg-canvas border ${typeForm.errors.name ? 'border-rose-500' : 't-border focus:border-[#D4AF5A]'} t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition`}
                                 />
+                                {typeForm.errors.name && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.name}</p>}
                             </div>
 
                             <div>
                                 <label className="block text-xs font-semibold t-text-secondary mb-1.5">Description</label>
                                 <textarea
                                     rows={2}
+                                    maxLength={500}
                                     placeholder="Brief explanation of what this meeting covers..."
                                     value={typeForm.data.description}
                                     onChange={e => typeForm.setData('description', e.target.value)}
-                                    className="w-full px-4 py-2.5 rounded-xl t-bg-canvas border t-border focus:border-[#D4AF5A] t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition"
+                                    className={`w-full px-4 py-2.5 rounded-xl t-bg-canvas border ${typeForm.errors.description ? 'border-rose-500' : 't-border focus:border-[#D4AF5A]'} t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition`}
                                 />
+                                {typeForm.errors.description && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.description}</p>}
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
@@ -1378,12 +1507,16 @@ export default function Meetings({
                                     <input
                                         type="number"
                                         min={5}
-                                        max={240}
+                                        max={480}
                                         value={typeForm.data.duration_minutes}
-                                        onChange={e => typeForm.setData('duration_minutes', parseInt(e.target.value) || 30)}
+                                        onChange={e => {
+                                            const parsed = parseInt(e.target.value, 10);
+                                            typeForm.setData('duration_minutes', Number.isNaN(parsed) ? 0 : parsed);
+                                        }}
                                         required
-                                        className="w-full px-4 py-2.5 rounded-xl t-bg-canvas border t-border focus:border-[#D4AF5A] t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition"
+                                        className={`w-full px-4 py-2.5 rounded-xl t-bg-canvas border ${typeForm.errors.duration_minutes ? 'border-rose-500' : 't-border focus:border-[#D4AF5A]'} t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition`}
                                     />
+                                    {typeForm.errors.duration_minutes && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.duration_minutes}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold t-text-secondary mb-1.5">Color Accent</label>
@@ -1393,6 +1526,7 @@ export default function Meetings({
                                         onChange={e => typeForm.setData('color', e.target.value)}
                                         className="w-full h-10 rounded-xl t-bg-canvas border t-border cursor-pointer p-1"
                                     />
+                                    {typeForm.errors.color && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.color}</p>}
                                 </div>
                             </div>
 
@@ -1402,22 +1536,30 @@ export default function Meetings({
                                     <input
                                         type="number"
                                         min={0}
-                                        max={60}
+                                        max={120}
                                         value={typeForm.data.buffer_before_minutes}
-                                        onChange={e => typeForm.setData('buffer_before_minutes', parseInt(e.target.value) || 0)}
-                                        className="w-full px-4 py-2.5 rounded-xl t-bg-canvas border t-border focus:border-[#D4AF5A] t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition"
+                                        onChange={e => {
+                                            const parsed = parseInt(e.target.value, 10);
+                                            typeForm.setData('buffer_before_minutes', Number.isNaN(parsed) ? 0 : parsed);
+                                        }}
+                                        className={`w-full px-4 py-2.5 rounded-xl t-bg-canvas border ${typeForm.errors.buffer_before_minutes ? 'border-rose-500' : 't-border focus:border-[#D4AF5A]'} t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition`}
                                     />
+                                    {typeForm.errors.buffer_before_minutes && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.buffer_before_minutes}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold t-text-secondary mb-1.5">Buffer After (Minutes)</label>
                                     <input
                                         type="number"
                                         min={0}
-                                        max={60}
+                                        max={120}
                                         value={typeForm.data.buffer_after_minutes}
-                                        onChange={e => typeForm.setData('buffer_after_minutes', parseInt(e.target.value) || 0)}
-                                        className="w-full px-4 py-2.5 rounded-xl t-bg-canvas border t-border focus:border-[#D4AF5A] t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition"
+                                        onChange={e => {
+                                            const parsed = parseInt(e.target.value, 10);
+                                            typeForm.setData('buffer_after_minutes', Number.isNaN(parsed) ? 0 : parsed);
+                                        }}
+                                        className={`w-full px-4 py-2.5 rounded-xl t-bg-canvas border ${typeForm.errors.buffer_after_minutes ? 'border-rose-500' : 't-border focus:border-[#D4AF5A]'} t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition`}
                                     />
+                                    {typeForm.errors.buffer_after_minutes && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.buffer_after_minutes}</p>}
                                 </div>
                             </div>
 
@@ -1432,21 +1574,52 @@ export default function Meetings({
                                     <option value="zoom">Zoom</option>
                                     <option value="phone">Phone Call</option>
                                     <option value="in_person">In-Person Meeting</option>
+                                    <option value="custom">Custom Location</option>
                                 </select>
+                                {typeForm.errors.location_type && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.location_type}</p>}
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold t-text-secondary mb-1.5">
+                                    {typeForm.data.location_type === 'google_meet'
+                                        ? 'Custom Google Meet Room (optional)'
+                                        : typeForm.data.location_type === 'zoom'
+                                            ? 'Zoom Meeting Link'
+                                            : typeForm.data.location_type === 'phone'
+                                                ? 'Phone Number / Call Instructions'
+                                                : 'Meeting Address / Location Details'}
+                                </label>
+                                <input
+                                    type={typeForm.data.location_type === 'zoom' || typeForm.data.location_type === 'google_meet' ? 'url' : 'text'}
+                                    maxLength={255}
+                                    placeholder={
+                                        typeForm.data.location_type === 'google_meet'
+                                            ? 'https://meet.google.com/xxx-yyyy-zzz'
+                                            : typeForm.data.location_type === 'zoom'
+                                                ? 'https://zoom.us/j/1234567890'
+                                                : typeForm.data.location_type === 'phone'
+                                                    ? 'e.g. +63 917 123 4567'
+                                                    : 'e.g. Studio Office, Makati City'
+                                    }
+                                    value={typeForm.data.location_details}
+                                    onChange={e => typeForm.setData('location_details', e.target.value)}
+                                    className={`w-full px-4 py-2.5 rounded-xl t-bg-canvas border ${typeForm.errors.location_details ? 'border-rose-500' : 't-border focus:border-[#D4AF5A]'} t-text-primary text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF5A] transition`}
+                                />
+                                {typeForm.errors.location_details && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{typeForm.errors.location_details}</p>}
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-4 border-t t-border">
                                 <button
                                     type="button"
                                     onClick={() => setTypeModalOpen(false)}
-                                    className="px-4 py-2.5 rounded-xl t-bg-card t-hover-bg-elevated t-text-secondary hover:t-text-primary text-xs font-semibold border t-border transition"
+                                    className="px-4 py-2.5 rounded-xl t-bg-card t-hover-bg-elevated t-text-secondary hover:t-text-primary text-xs font-semibold border t-border transition cursor-pointer"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={typeForm.processing}
-                                    className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold shadow-lg shadow-[#D4AF5A]/20 transition disabled:opacity-50"
+                                    className="px-5 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold shadow-lg shadow-[#D4AF5A]/20 transition disabled:opacity-50 cursor-pointer"
                                 >
                                     {typeForm.processing ? 'Saving...' : editingType ? 'Update Template' : 'Create Template'}
                                 </button>
@@ -1470,29 +1643,36 @@ export default function Meetings({
                         </p>
 
                         <form onSubmit={handleCancelBooking} className="mt-4 space-y-4 text-left">
+                            {cancelForm.errors.status && (
+                                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-medium text-rose-500 dark:text-rose-400">
+                                    {cancelForm.errors.status}
+                                </div>
+                            )}
                             <div>
                                 <label className="block text-xs font-semibold t-text-secondary mb-1">Reason for cancellation (optional)</label>
                                 <textarea
                                     rows={2}
+                                    maxLength={500}
                                     placeholder="Explain why you are cancelling..."
                                     value={cancelForm.data.reason}
                                     onChange={e => cancelForm.setData('reason', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl t-bg-canvas border t-border t-text-primary text-xs focus:border-rose-500 focus:outline-none transition"
                                 />
+                                {cancelForm.errors.reason && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{cancelForm.errors.reason}</p>}
                             </div>
 
                             <div className="flex items-center justify-center gap-3">
                                 <button
                                     type="button"
                                     onClick={() => setCancelModalBooking(null)}
-                                    className="px-4 py-2 rounded-xl t-bg-card t-hover-bg-elevated t-text-secondary hover:t-text-primary text-xs font-semibold border t-border transition"
+                                    className="px-4 py-2 rounded-xl t-bg-card t-hover-bg-elevated t-text-secondary hover:t-text-primary text-xs font-semibold border t-border transition cursor-pointer"
                                 >
                                     Keep Meeting
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={cancelForm.processing}
-                                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 t-text-primary text-xs font-bold shadow-lg shadow-rose-600/30 transition disabled:opacity-50"
+                                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/30 transition disabled:opacity-50 cursor-pointer"
                                 >
                                     {cancelForm.processing ? 'Cancelling...' : 'Confirm Cancellation'}
                                 </button>
@@ -1509,7 +1689,7 @@ export default function Meetings({
                         <button
                             type="button"
                             onClick={() => setBlockedModalOpen(false)}
-                            className="absolute top-4 right-4 p-1.5 rounded-lg t-text-secondary hover:t-text-primary t-bg-card t-hover-bg-elevated border t-border transition"
+                            className="absolute top-4 right-4 p-1.5 rounded-lg t-text-secondary hover:t-text-primary t-bg-card t-hover-bg-elevated border t-border transition cursor-pointer"
                         >
                             <X className="w-4 h-4" />
                         </button>
@@ -1518,37 +1698,57 @@ export default function Meetings({
                         <p className="text-xs t-text-secondary mb-4">Prevent bookings during this window</p>
 
                         <form onSubmit={handleSaveBlocked} className="space-y-4">
+                            {blockedClientError && (
+                                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-medium text-rose-500 dark:text-rose-400">
+                                    {blockedClientError}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-xs font-semibold t-text-secondary mb-1">Start Date & Time</label>
                                 <input
                                     type="datetime-local"
+                                    min={getMinDateTimeLocal()}
                                     value={blockedForm.data.start_datetime}
-                                    onChange={e => blockedForm.setData('start_datetime', e.target.value)}
+                                    onChange={e => {
+                                        setBlockedClientError('');
+                                        blockedForm.clearErrors('start_datetime');
+                                        blockedForm.setData('start_datetime', e.target.value);
+                                    }}
                                     required
-                                    className="w-full px-3 py-2 rounded-xl t-bg-canvas border t-border t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none transition"
+                                    className={`w-full px-3 py-2 rounded-xl t-bg-canvas border ${blockedForm.errors.start_datetime ? 'border-rose-500' : 't-border'} t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none transition`}
                                 />
+                                {blockedForm.errors.start_datetime && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{blockedForm.errors.start_datetime}</p>}
                             </div>
 
                             <div>
                                 <label className="block text-xs font-semibold t-text-secondary mb-1">End Date & Time</label>
                                 <input
                                     type="datetime-local"
+                                    min={blockedForm.data.start_datetime || getMinDateTimeLocal()}
                                     value={blockedForm.data.end_datetime}
-                                    onChange={e => blockedForm.setData('end_datetime', e.target.value)}
+                                    onChange={e => {
+                                        setBlockedClientError('');
+                                        blockedForm.clearErrors('end_datetime');
+                                        blockedForm.setData('end_datetime', e.target.value);
+                                    }}
                                     required
-                                    className="w-full px-3 py-2 rounded-xl t-bg-canvas border t-border t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none transition"
+                                    className={`w-full px-3 py-2 rounded-xl t-bg-canvas border ${blockedForm.errors.end_datetime ? 'border-rose-500' : 't-border'} t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none transition`}
                                 />
+                                {blockedForm.errors.end_datetime && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{blockedForm.errors.end_datetime}</p>}
                             </div>
 
                             <div>
                                 <label className="block text-xs font-semibold t-text-secondary mb-1">Reason / Note (optional)</label>
                                 <input
                                     type="text"
+                                    maxLength={255}
                                     placeholder="e.g. Doctor's appointment, Vacation"
                                     value={blockedForm.data.reason}
                                     onChange={e => blockedForm.setData('reason', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl t-bg-canvas border t-border t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none transition"
                                 />
+                                {blockedForm.errors.reason && <p className="mt-1 text-xs text-rose-500 dark:text-rose-400">{blockedForm.errors.reason}</p>}
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-3 border-t t-border">

@@ -136,6 +136,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Leads Dashboard
     Route::get('/dashboard/leads', [DashboardLeadController::class, 'index'])->name('dashboard.leads.index');
     Route::get('/dashboard/leads/export', [DashboardLeadController::class, 'exportCsv'])->name('dashboard.leads.export');
+    Route::get('/dashboard/leads/{lead}/vcard', [DashboardLeadController::class, 'downloadVCard'])->name('dashboard.leads.vcard');
     Route::delete('/dashboard/leads/{lead}', [DashboardLeadController::class, 'destroy'])->name('dashboard.leads.destroy');
 
     // QR Vault / Payment Details — BUG-13: extracted to QrVaultController
@@ -146,6 +147,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard/card-orders', [\App\Http\Controllers\CardOrderController::class, 'create'])->name('dashboard.card-orders');
     Route::post('/dashboard/card-orders', [\App\Http\Controllers\CardOrderController::class, 'store'])->name('card-orders.store');
     Route::post('/dashboard/card-orders/{cardOrder}/update', [\App\Http\Controllers\CardOrderController::class, 'update'])->name('card-orders.update');
+    Route::post('/dashboard/card-orders/{cardOrder}/acknowledge', [\App\Http\Controllers\CardOrderController::class, 'acknowledgeDelivery'])->name('card-orders.acknowledge');
     Route::get('/dashboard/card-setup', [\App\Http\Controllers\CardActivationController::class, 'setup'])->name('dashboard.card-setup');
     Route::post('/dashboard/card-setup/save', [\App\Http\Controllers\CardActivationController::class, 'saveStep'])->name('dashboard.card-setup.save');
 
@@ -235,6 +237,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/admin/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('admin.users.destroy');
         Route::patch('/admin/users/{user}/account-type', [\App\Http\Controllers\Admin\UserController::class, 'updateAccountType'])->name('admin.users.update_account_type');
         Route::patch('/admin/users/{user}/toggle-status', [\App\Http\Controllers\Admin\UserController::class, 'toggleStatus'])->name('admin.users.toggle_status');
+        // ── Financial Records & Sales Audit ─────────────────────────────
+        Route::get('/admin/finance', [\App\Http\Controllers\Admin\FinancialAuditController::class, 'index'])->name('admin.finance.index');
+        Route::patch('/admin/finance/{type}/{id}/audit', [\App\Http\Controllers\Admin\FinancialAuditController::class, 'auditPayment'])->name('admin.finance.audit');
+        Route::get('/admin/finance/export', [\App\Http\Controllers\Admin\FinancialAuditController::class, 'exportCsv'])->name('admin.finance.export');
+
         Route::get('/admin/card-orders', [\App\Http\Controllers\Admin\CardOrderController::class, 'index'])->name('admin.card-orders.index');
         Route::post('/admin/card-orders', [\App\Http\Controllers\Admin\CardOrderController::class, 'store'])->name('admin.card-orders.store');
         Route::patch('/admin/card-orders/{cardOrder}', [\App\Http\Controllers\Admin\CardOrderController::class, 'update'])->name('admin.card-orders.update');
@@ -243,6 +250,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/admin/card-orders/{cardOrder}/provision', [\App\Http\Controllers\Admin\CardOrderController::class, 'provision'])->name('admin.card-orders.provision');
         Route::post('/admin/card-orders/{cardOrder}/assign-card', [\App\Http\Controllers\Admin\CardOrderController::class, 'assignCard'])->name('admin.card-orders.assign_card');
         Route::post('/admin/card-orders/{cardOrder}/ship', [\App\Http\Controllers\Admin\CardOrderController::class, 'ship'])->name('admin.card-orders.ship');
+        Route::post('/admin/card-orders/{cardOrder}/courier-expense', [\App\Http\Controllers\Admin\CardOrderController::class, 'recordCourierExpense'])->name('admin.card-orders.courier_expense');
         Route::post('/admin/card-orders/{cardOrder}/deliver', [\App\Http\Controllers\Admin\CardOrderController::class, 'deliver'])->name('admin.card-orders.deliver');
         Route::post('/admin/cards/{card}/ready-to-ship', [\App\Http\Controllers\Admin\CardOrderController::class, 'readyToShip'])->name('admin.cards.ready_to_ship');
         Route::post('/admin/cards/{card}/action', [\App\Http\Controllers\Admin\CardOrderController::class, 'cardAction'])->name('admin.cards.action');

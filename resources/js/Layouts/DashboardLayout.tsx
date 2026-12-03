@@ -6,7 +6,7 @@ import ErrorModal from '@/Components/ErrorModal';
 import NotificationDropdown from '@/Components/NotificationDropdown';
 import ThemeSwitcher from '@/Components/ThemeSwitcher';
 import { useTheme } from '@/Contexts/ThemeContext';
-import { LayoutDashboard, CreditCard, FolderOpen, ShoppingBag, Globe, MessageCircle, Target, ShoppingCart, FileText, BarChart, Users, Package, Settings, Palette, Banknote, Flame, AlertTriangle, Calendar, LifeBuoy, Star } from 'lucide-react';
+import { LayoutDashboard, CreditCard, FolderOpen, ShoppingBag, Globe, Target, ShoppingCart, FileText, BarChart, Users, Package, Settings, Palette, Banknote, Flame, AlertTriangle, Calendar, LifeBuoy, Star } from 'lucide-react';
 
 interface DashboardLayoutProps {
     title?: string;
@@ -21,7 +21,6 @@ const userNavItems = [
     { category: 'E-Commerce',     label: 'My Purchases',    icon: <Package className="inline-block w-5 h-5 mr-1 align-text-bottom" />,         href: '/dashboard/purchases',  routeKey: 'purchases.index' },
     { category: 'E-Commerce',     label: 'Quotes',          icon: <FileText className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/dashboard/quotes',     routeKey: 'dashboard.quotes.index', businessOnly: true },
     { category: 'Network & CRM',  label: 'My Network',      icon: <Globe className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/dashboard/network',    routeKey: 'network.index' },
-    { category: 'Network & CRM',  label: 'Messages',        icon: <MessageCircle className="inline-block w-5 h-5 mr-1 align-text-bottom" />,    href: '/dashboard/chat',       routeKey: 'chat.index' },
     { category: 'Network & CRM',  label: 'Meetings',        icon: <Calendar className="inline-block w-5 h-5 mr-1 align-text-bottom" />,         href: '/dashboard/meetings',   routeKey: 'dashboard.meetings.index' },
     { category: 'Network & CRM',  label: 'Leads',           icon: <Target className="inline-block w-5 h-5 mr-1 align-text-bottom" />,          href: '/dashboard/leads',      routeKey: 'dashboard.leads.index', businessOnly: true },
     { category: 'Network & CRM',  label: 'Analytics',       icon: <BarChart className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/dashboard/analytics',  routeKey: 'dashboard.analytics' },
@@ -33,6 +32,7 @@ const userNavItems = [
 
 const adminNavItems = [
     { category: 'Overview',      label: 'Platform Overview', icon: <LayoutDashboard className="inline-block w-5 h-5 mr-1 align-text-bottom" />, href: '/admin/dashboard',           routeKey: 'admin.dashboard' },
+    { category: 'Overview',      label: 'Financial Records', icon: <Banknote className="inline-block w-5 h-5 mr-1 align-text-bottom" />,        href: '/admin/finance',             routeKey: 'admin.finance.index' },
     { category: 'User CRM',      label: 'Users CRM',         icon: <Users className="inline-block w-5 h-5 mr-1 align-text-bottom" />,           href: '/admin/users',               routeKey: 'admin.users.index' },
     { category: 'User CRM',      label: 'Support Inquiries', icon: <LifeBuoy className="inline-block w-5 h-5 mr-1 align-text-bottom" />,       href: '/dashboard/chat?support=1',  routeKey: 'chat.index' },
     { category: 'User CRM',      label: 'Staff CSAT Ratings', icon: <Star className="inline-block w-5 h-5 mr-1 align-text-bottom" />,          href: '/admin/support/ratings',     routeKey: 'admin.support.ratings' },
@@ -334,6 +334,11 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                                                     {unreadCount > 99 ? '99+' : unreadCount}
                                                 </span>
                                             )}
+                                            {item.label === 'Analytics' && user?.has_system_access === false && (
+                                                <span style={{ marginLeft: 'auto', fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '6px', background: 'rgba(239,68,68,0.12)', color: '#EF4444', border: '1px solid rgba(239,68,68,0.25)' }}>
+                                                    Locked
+                                                </span>
+                                            )}
                                         </Link>
                                     ))}
                                 </div>
@@ -349,7 +354,7 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                 <div style={{ borderRadius: '16px', padding: '14px', background: isDark ? '#151515' : '#F8F6F1', border: isDark ? '1px solid #292929' : '1px solid #DDD9D0', transition: 'background 0.2s, border-color 0.2s' }}>
                     {/* System Access status */}
                     <div style={{ marginBottom: '10px' }}>
-                        {user?.has_system_access !== false
+                        {user?.has_system_access === true
                             ? <span className="sub-badge" style={{ background: 'rgba(201,166,107,0.10)', color: '#C9A66B', border: '1px solid rgba(201,166,107,0.25)' }}>● Access Active</span>
                             : <span className="sub-badge" style={{ background: 'rgba(239,68,68,0.10)', color: '#EF4444', border: '1px solid rgba(239,68,68,0.25)' }}>○ No Access</span>
                         }
@@ -440,34 +445,6 @@ export default function DashboardLayout({ children, title = 'Dashboard' }: Props
                         </h1>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '10px', flexShrink: 0 }}>
-                        {/* Top bar Message shortcut button */}
-                        <Link
-                            href="/dashboard/chat"
-                            title="Direct Messages"
-                            style={{
-                                position: 'relative',
-                                background: isDark ? '#050508' : '#FFFFFF',
-                                border: `1px solid ${isDark ? 'rgba(212,175,90,0.25)' : '#DDD9D0'}`,
-                                color: isDark ? '#D4AF5A' : '#9C7A43',
-                                width: '40px',
-                                height: '40px',
-                                borderRadius: '12px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                textDecoration: 'none',
-                                transition: 'all 0.2s',
-                                boxShadow: isDark ? 'none' : '0 2px 8px rgba(0,0,0,0.03)'
-                            }}
-                        >
-                            <MessageCircle className="w-5 h-5" />
-                            {unreadCount > 0 && (
-                                <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#EF4444', color: '#FFFFFF', fontSize: '10px', fontWeight: 800, minWidth: '18px', height: '18px', borderRadius: '99px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${isDark ? '#000000' : '#FFFFFF'}`, boxShadow: '0 0 8px rgba(239,68,68,0.5)', padding: '0 4px' }}>
-                                    {unreadCount > 99 ? '99+' : unreadCount}
-                                </span>
-                            )}
-                        </Link>
-
                         <NotificationDropdown />
 
                         {/* Theme Switcher Toggle */}

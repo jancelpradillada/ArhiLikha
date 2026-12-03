@@ -16,7 +16,6 @@ class DashboardLeadController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        // Ensure only business accounts or their subaccounts can access this
         if ($user->account_type !== 'business' && !$user->isSubAccount()) {
             abort(403, 'Lead Capture is available for Business accounts only.');
         }
@@ -25,6 +24,7 @@ class DashboardLeadController extends Controller
         
         $subAccounts = [];
         $filterUserId = $request->query('user_id');
+        $search = trim((string) $request->query('search', ''));
 
         if ($user->isParent()) {
             $subAccounts = $user->subAccounts()->get(['id', 'name', 'username']);
@@ -36,8 +36,37 @@ class DashboardLeadController extends Controller
                 $query->whereIn('business_user_id', $userIds);
             }
         } else {
+            $userIds = [$user->id];
             $query->where('business_user_id', $user->id);
         }
+
+        // Apply keyword search
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('lead_name', 'like', "%{$search}%")
+                  ->orWhere('lead_email', 'like', "%{$search}%")
+                  ->orWhere('lead_phone', 'like', "%{$search}%")
+                  ->orWhere('message', 'like', "%{$search}%");
+            });
+        }
+
+        // Calculate KPI summary metrics
+        $kpiBaseQuery = Lead::query();
+        if ($user->isParent()) {
+            $kpiBaseQuery->whereIn('business_user_id', $userIds);
+        } else {
+            $kpiBaseQuery->where('business_user_id', $user->id);
+        }
+
+        $totalLeads = (clone $kpiBaseQuery)->count();
+        $newThisWeek = (clone $kpiBaseQuery)->where('created_at', '>=', now()->subDays(7))->count();
+        $activeRepsCount = (clone $kpiBaseQuery)->distinct('business_user_id')->count('business_user_id');
+
+        $kpis = [
+            'total_leads'   => $totalLeads,
+            'new_this_week' => $newThisWeek,
+            'active_reps'   => $activeRepsCount,
+        ];
 
         $leads = $query->with('businessUser:id,name,username')
             ->latest()
@@ -45,10 +74,64 @@ class DashboardLeadController extends Controller
             ->withQueryString();
 
         return Inertia::render('Dashboard/Leads', [
-            'leads' => $leads,
-            'sub_accounts' => $subAccounts,
+            'leads'          => $leads,
+            'sub_accounts'   => $subAccounts,
             'filter_user_id' => $filterUserId,
+            'filters'        => [
+                'search'  => $search,
+                'user_id' => $filterUserId,
+            ],
+            'kpis'           => $kpis,
         ]);
+    }
+
+    /**
+     * Download an individual lead as a standard vCard (.vcf) file.
+     */
+    public function downloadVCard(Request $request, Lead $lead)
+    {
+        $user = $request->user();
+        $canAccess = false;
+
+        if ($lead->business_user_id === $user->id) {
+            $canAccess = true;
+        } elseif ($user->isParent()) {
+            $subAccountIds = $user->subAccounts()->pluck('id')->toArray();
+            if (in_array($lead->business_user_id, $subAccountIds)) {
+                $canAccess = true;
+            }
+        }
+
+        if (!$canAccess) {
+            abort(403, 'Unauthorized access to lead.');
+        }
+
+        $escape = fn($val) => str_replace(["\r\n", "\r", "\n"], '\n', trim((string)$val));
+        $nameParts = explode(' ', trim($lead->lead_name), 2);
+        $firstName = $nameParts[0] ?? '';
+        $lastName = $nameParts[1] ?? '';
+
+        $vcard = "BEGIN:VCARD\r\n";
+        $vcard .= "VERSION:3.0\r\n";
+        $vcard .= "N:{$escape($lastName)};{$escape($firstName)};;;\r\n";
+        $vcard .= "FN:{$escape($lead->lead_name)}\r\n";
+        if (!empty($lead->lead_email)) {
+            $vcard .= "EMAIL;TYPE=INTERNET:{$escape($lead->lead_email)}\r\n";
+        }
+        if (!empty($lead->lead_phone)) {
+            $vcard .= "TEL;TYPE=CELL:{$escape($lead->lead_phone)}\r\n";
+        }
+        if (!empty($lead->message)) {
+            $vcard .= "NOTE:{$escape($lead->message)}\r\n";
+        }
+        $vcard .= "END:VCARD\r\n";
+
+        $safeName = preg_replace('/[^a-zA-Z0-9]+/', '_', $lead->lead_name);
+        $filename = "Lead_{$safeName}.vcf";
+
+        return response($vcard)
+            ->header('Content-Type', 'text/vcard; charset=utf-8')
+            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
     }
 
     /**
@@ -91,6 +174,7 @@ class DashboardLeadController extends Controller
 
         $query = Lead::query();
         $filterUserId = $request->query('user_id');
+        $search = trim((string) $request->query('search', ''));
 
         if ($user->isParent()) {
             $subAccounts = $user->subAccounts()->get(['id', 'name', 'username']);
@@ -103,6 +187,16 @@ class DashboardLeadController extends Controller
             }
         } else {
             $query->where('business_user_id', $user->id);
+        }
+
+        // Apply search keyword filter to export if set
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('lead_name', 'like', "%{$search}%")
+                  ->orWhere('lead_email', 'like', "%{$search}%")
+                  ->orWhere('lead_phone', 'like', "%{$search}%")
+                  ->orWhere('message', 'like', "%{$search}%");
+            });
         }
 
         $leads = $query->with('businessUser:id,name,username')->latest()->get();

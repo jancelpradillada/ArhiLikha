@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\CheckMaintenanceMode::class,
+            \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
 
         $middleware->alias([
@@ -58,6 +59,10 @@ return Application::configure(basePath: dirname(__DIR__))
                     if (!empty($headers['Retry-After'])) {
                         $data['retry_after_seconds'] = (int) $headers['Retry-After'];
                     }
+                }
+
+                if ($e instanceof \Illuminate\Validation\ValidationException) {
+                    $data['errors'] = $e->errors();
                 }
 
                 return response()->json($data, $status, [

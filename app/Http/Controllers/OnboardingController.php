@@ -60,6 +60,11 @@ class OnboardingController extends Controller
     {
         $user = $request->user();
 
+        // Enforce boundary: Once onboarding is completed, account_type cannot be arbitrarily modified via onboarding endpoints
+        if (!empty($user->profile_data['onboarding_done'])) {
+            return redirect(route('dashboard'));
+        }
+
         $validated = $request->validate([
             'account_type' => 'required|in:personal,business',
         ]);
@@ -104,6 +109,10 @@ class OnboardingController extends Controller
     {
         $user = $request->user();
 
+        if (!empty($user->profile_data['onboarding_done'])) {
+            return redirect(route('dashboard'));
+        }
+
         $validated = $request->validate([
             'nfc_design_id'      => 'required|exists:nfc_designs,id',
             'plan_type'          => 'required|in:personal,business',
@@ -115,7 +124,7 @@ class OnboardingController extends Controller
             'shipping_address'   => 'required|string|max:500',
             'shipping_region'    => 'nullable|in:metro_manila,provincial',
             'card_name'          => 'nullable|string|max:255',
-            'custom_logo'        => 'nullable|image|max:5120',
+            'custom_logo'        => 'nullable|file|image|mimes:jpeg,jpg,png,webp|max:5120',
         ]);
 
         $design = \App\Models\NfcDesign::findOrFail($validated['nfc_design_id']);
@@ -194,6 +203,10 @@ class OnboardingController extends Controller
     public function skip(Request $request)
     {
         $user = $request->user();
+
+        if (!empty($user->profile_data['onboarding_done'])) {
+            return redirect(route('dashboard'));
+        }
 
         // Enforce account type selection before onboarding can be skipped
         if (empty($user->profile_data['account_type_chosen']) && !$request->filled('account_type')) {

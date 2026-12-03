@@ -65,32 +65,32 @@ function StatCard({
         <motion.div
             whileHover={{ y: -3, scale: 1.01 }}
             transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-            className="rounded-2xl p-5 border border-[#DDD9D0] bg-[#FFFFFF] shadow-[0_4px_20px_rgba(0,0,0,0.03)] relative overflow-hidden h-full flex flex-col justify-between transition-all duration-300 group dark:border-[#2A2A2A] dark:bg-[#181818] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+            className="rounded-2xl p-5 border border-[#E5E1D8] bg-[#FFFFFF] shadow-sm hover:shadow-md relative overflow-hidden h-full flex flex-col justify-between transition-all duration-300 group dark:border-[#262626] dark:bg-[#141416] dark:shadow-none"
         >
-            <div className="absolute top-0 left-0 right-0 h-[2px] opacity-60 group-hover:opacity-100 transition-opacity bg-[#C9A66B]" />
+            <div className="absolute top-0 left-0 right-0 h-[2px] opacity-60 group-hover:opacity-100 transition-opacity bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D]" />
 
             <div>
                 <div className="flex items-center justify-between mb-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shadow-sm bg-[#F4F1EA] border border-[#DDD9D0] text-[#9C7A43] dark:bg-[#111111] dark:border-[#2A2A2A] dark:text-[#C9A66B]">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shadow-sm bg-[#D4AF5A]/10 border border-[#D4AF5A]/25 text-[#8A6D24] dark:bg-[#D4AF5A]/15 dark:border-[#D4AF5A]/30 dark:text-[#D4AF5A]">
                         {icon}
                     </div>
                     {href && (
-                        <span className="text-[#88847C] group-hover:text-[#111111] dark:text-[#9B9891] dark:group-hover:text-[#FFFFFF] transition-colors text-xs">
+                        <span className="text-[#88847C] group-hover:text-[#8A6D24] dark:text-[#9B9891] dark:group-hover:text-[#D4AF5A] transition-colors text-xs">
                             <ArrowUpRight className="w-4 h-4" />
                         </span>
                     )}
                 </div>
-                <div className="text-3xl font-black text-[#111111] dark:text-[#FFFFFF] tracking-tight leading-none mb-1">
+                <div className="text-3xl font-extrabold text-[#111111] dark:text-[#FFFFFF] tracking-tight leading-none mb-1.5 tabular-nums">
                     {value}
                 </div>
-                <div className="text-xs font-semibold text-[#88847C] dark:text-[#9B9891] tracking-wide uppercase">
+                <div className="text-[11px] font-bold text-[#77746D] dark:text-[#9B9891] tracking-wider uppercase">
                     {label}
                 </div>
             </div>
 
             {subtext && (
-                <div className="mt-3 pt-3 border-t border-[#DDD9D0] dark:border-[#2A2A2A] text-[11px] font-medium text-[#55524C] dark:text-[#9B9891] flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#9C7A43] dark:bg-[#C9A66B]" />
+                <div className="mt-3 pt-3 border-t border-[#F0ECE1] dark:border-[#262626] text-[11px] font-medium text-[#6F6B63] dark:text-[#9B9891] flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF5A]" />
                     <span>{subtext}</span>
                 </div>
             )}
@@ -200,6 +200,21 @@ export default function DashboardIndex({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [showCardPhotoModal, isFullScreenPhoto]);
 
+    const isCardDelivered = Boolean(
+        latest_order && (
+            latest_order.status === 'delivered' ||
+            latest_order.status === 'completed' ||
+            Boolean(latest_order.delivered_at) ||
+            latest_order.nfc_card?.status === 'delivered' ||
+            latest_order.nfc_card?.status === 'awaiting_activation'
+        )
+    );
+
+    const isCardActive = Boolean(stats.nfc_active || latest_order?.nfc_card?.status === 'active');
+    const activationToken = latest_order?.nfc_card?.activation_token || latest_order?.nfc_card?.activation_code;
+    const activationHref = activationToken ? `/activate-card/${activationToken}` : '/dashboard/card-setup?step=6';
+    const hasCardOrder = Boolean(latest_order && latest_order.status !== 'cancelled' && latest_order.status !== 'failed');
+
     const onboardingSteps = [
         {
             id: 1,
@@ -241,14 +256,41 @@ export default function DashboardIndex({
             href: '/dashboard/card-setup?step=5',
             icon: Globe,
         },
-        {
-            id: 6,
-            title: 'Test Physical Card',
-            desc: 'NFC hardware tap check',
-            done: !!stats.nfc_active,
-            href: '/dashboard/card-setup?step=6',
-            icon: SmartphoneNfc,
-        },
+        isCardActive
+            ? {
+                id: 6,
+                title: 'Test Physical Card',
+                desc: 'NFC hardware tap check',
+                done: true,
+                href: '/dashboard/card-setup?step=6',
+                icon: SmartphoneNfc,
+            }
+            : isCardDelivered
+                ? {
+                    id: 6,
+                    title: 'Card Activation',
+                    desc: 'Activate your delivered smart card',
+                    done: false,
+                    href: activationHref,
+                    icon: Zap,
+                }
+                : hasCardOrder
+                    ? {
+                        id: 6,
+                        title: 'Card In Transit / Production',
+                        desc: 'Activation available upon delivery',
+                        done: false,
+                        href: '/dashboard/card-orders',
+                        icon: Truck,
+                    }
+                    : {
+                        id: 6,
+                        title: 'Order Card Now',
+                        desc: 'Order your custom NFC smart card',
+                        done: false,
+                        href: '/dashboard/card-orders',
+                        icon: CreditCard,
+                    },
     ];
 
     const completedStepsCount = onboardingSteps.filter(s => s.done).length;
@@ -304,28 +346,28 @@ export default function DashboardIndex({
                     <motion.div
                         initial={{ opacity: 0, y: -10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="rounded-3xl p-5 sm:p-6 border border-[#D4AF5A]/30 bg-gradient-to-r from-[#141829] via-[#0E111E] to-[#141829] relative overflow-hidden shadow-2xl"
+                        className="rounded-3xl p-5 sm:p-6 border border-[#D4AF5A]/40 dark:border-[#D4AF5A]/30 bg-gradient-to-r from-[#D4AF5A]/15 via-white to-[#D4AF5A]/10 dark:from-[#141829] dark:via-[#0E111E] dark:to-[#141829] relative overflow-hidden shadow-lg dark:shadow-2xl transition-colors duration-200"
                     >
-                        <div className="absolute top-0 right-0 w-80 h-80 bg-[#D4AF5A]/5 rounded-full blur-3xl pointer-events-none" />
+                        <div className="absolute top-0 right-0 w-80 h-80 bg-[#D4AF5A]/10 dark:bg-[#D4AF5A]/5 rounded-full blur-3xl pointer-events-none" />
 
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 relative z-10">
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2">
-                                    <span className="p-1.5 rounded-lg bg-[#D4AF5A]/20 text-[#D4AF5A]">
+                                    <span className="p-1.5 rounded-lg bg-[#D4AF5A]/20 text-[#8A6D24] dark:text-[#D4AF5A]">
                                         <Sparkles className="w-4 h-4" />
                                     </span>
-                                    <span className="font-bold text-sm text-white tracking-tight">Smart Card Setup &amp; Onboarding</span>
-                                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 text-[#D4AF5A] font-bold">
+                                    <span className="font-bold text-sm t-text-primary tracking-tight">Smart Card Setup &amp; Onboarding</span>
+                                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 text-[#8A6D24] dark:text-[#D4AF5A] font-bold">
                                         {completedStepsCount} of {onboardingSteps.length} Steps
                                     </span>
                                 </div>
-                                <p className="text-xs text-[#A1A1AA] max-w-xl">
+                                <p className="text-xs t-text-secondary max-w-xl">
                                     Configure your digital identity so anyone tapping or scanning your physical ArhiLikha card sees your complete profile.
                                 </p>
                             </div>
 
                             <div className="flex items-center gap-3 self-start sm:self-auto shrink-0">
-                                <span className="text-xl font-black bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] bg-clip-text text-transparent">
+                                <span className="text-xl font-black bg-gradient-to-r from-[#9C7A43] to-[#D4AF5A] dark:from-[#D4AF5A] dark:to-[#F4D58D] bg-clip-text text-transparent">
                                     {onboardingPercentage}%
                                 </span>
                                 <Link
@@ -339,7 +381,7 @@ export default function DashboardIndex({
                         </div>
 
                         {/* Progress Bar */}
-                        <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden mb-5">
+                        <div className="h-2 rounded-full bg-black/[0.06] dark:bg-white/[0.06] overflow-hidden mb-5">
                             <div
                                 className="h-full bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] rounded-full transition-all duration-1000 shadow-[0_0_12px_rgba(212,175,90,0.4)]"
                                 style={{ width: `${onboardingPercentage}%` }}
@@ -355,23 +397,23 @@ export default function DashboardIndex({
                                         key={step.id}
                                         href={step.href}
                                         className={`p-3 rounded-2xl border text-left transition-all hover:scale-[1.01] flex flex-col justify-between h-24 group ${step.done
-                                            ? 'bg-emerald-500/[0.04] border-emerald-500/25 hover:border-emerald-500/40 text-white'
-                                            : 'bg-white/[0.02] border-white/[0.06] hover:border-[#D4AF5A]/40 text-white/70'
+                                            ? 'bg-emerald-500/10 dark:bg-emerald-500/[0.04] border-emerald-500/30 dark:border-emerald-500/25 hover:border-emerald-500/50 dark:hover:border-emerald-500/40 text-emerald-950 dark:text-white'
+                                            : 'bg-white/70 dark:bg-white/[0.02] border-black/[0.08] dark:border-white/[0.06] hover:border-[#D4AF5A]/60 dark:hover:border-[#D4AF5A]/40 text-neutral-800 dark:text-white/70 shadow-sm dark:shadow-none'
                                             }`}
                                     >
                                         <div className="flex items-center justify-between w-full">
-                                            <Icon className={`w-4 h-4 ${step.done ? 'text-emerald-400' : 'text-[#D4AF5A]'}`} />
+                                            <Icon className={`w-4 h-4 ${step.done ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#8A6D24] dark:text-[#D4AF5A]'}`} />
                                             {step.done ? (
-                                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                             ) : (
-                                                <span className="text-[10px] font-mono text-[#D4AF5A] group-hover:underline">0{step.id}</span>
+                                                <span className="text-[10px] font-mono text-[#8A6D24] dark:text-[#D4AF5A] group-hover:underline">0{step.id}</span>
                                             )}
                                         </div>
                                         <div>
-                                            <div className="text-[11px] font-bold truncate text-white">
+                                            <div className="text-[11px] font-bold truncate t-text-primary">
                                                 {step.title}
                                             </div>
-                                            <div className="text-[9px] text-[#A1A1AA] truncate">
+                                            <div className="text-[9px] t-text-secondary truncate">
                                                 {step.done ? 'Completed' : step.desc}
                                             </div>
                                         </div>
@@ -387,24 +429,24 @@ export default function DashboardIndex({
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4 }}
-                    className="rounded-3xl p-6 md:p-8 border t-border t-bg-card relative overflow-hidden shadow-2xl"
+                    className="rounded-3xl p-5 sm:p-6 md:p-8 border border-[#E5E1D8] dark:border-[#2A2A2A] bg-white dark:bg-[#121214] relative overflow-hidden shadow-sm dark:shadow-2xl space-y-5"
                 >
                     {/* Background decorative glow */}
                     <div className="absolute top-0 right-0 w-80 h-80 bg-[#C9A66B]/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
 
-                    <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
-                        {/* Avatar & Profile Identity */}
-                        <div className="flex items-center gap-4 sm:gap-5">
+                    {/* Zone 1: Identity Header & Status Pills */}
+                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 relative z-10">
+                        <div className="flex items-start gap-3.5 sm:gap-5 min-w-0">
                             <div className="relative shrink-0">
                                 <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[#C9A66B]/50 to-[#9C7A43]/40 opacity-75 blur-sm" />
                                 {profile_data.avatar ? (
                                     <img
                                         src={profile_data.avatar}
                                         alt={user?.name}
-                                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover relative z-10 border-2 border-[#C9A66B]/30 bg-slate-900"
+                                        className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl object-cover relative z-10 border-2 border-[#D4AF5A]/40 bg-slate-900 shadow-sm"
                                     />
                                 ) : (
-                                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#181818] flex items-center justify-center font-black text-2xl text-[#C9A66B] relative z-10 border-2 border-[#C9A66B]/40">
+                                    <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#FDFBF7] to-[#F3EEE3] dark:bg-[#181818] flex items-center justify-center font-black text-xl sm:text-2xl text-[#8A6D24] dark:text-[#D4AF5A] relative z-10 border-2 border-[#D4AF5A]/40 shadow-sm">
                                         {initials}
                                     </div>
                                 )}
@@ -415,160 +457,167 @@ export default function DashboardIndex({
                                 )}
                             </div>
 
-                            <div className="min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap mb-1">
-                                    <h2 className="text-xl sm:text-2xl font-black t-text-primary tracking-tight leading-tight">
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <h2 className="text-lg sm:text-2xl font-black t-text-primary tracking-tight leading-snug break-words">
                                         {user?.name}
                                     </h2>
                                     {stats.account_type === 'business' ? (
-                                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#D4AF5A]/15 t-text-gold-label border border-[#D4AF5A]/30 flex items-center gap-1">
+                                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#D4AF5A]/15 t-text-gold-label border border-[#D4AF5A]/30 inline-flex items-center gap-1 shrink-0">
                                             <Building className="w-3 h-3" /> Business
                                         </span>
                                     ) : (
-                                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full t-bg-soft t-text-on-dark-soft border t-border-faint flex items-center gap-1">
+                                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[#55524C] dark:text-[#E5E3DC] border border-black/[0.08] dark:border-white/10 inline-flex items-center gap-1 shrink-0">
                                             <User className="w-3 h-3" /> Personal
                                         </span>
                                     )}
                                 </div>
-                                <div className="text-xs sm:text-sm t-text-secondary font-semibold mb-2">
-                                    @{user?.username} {profile_data.tagline && `• ${profile_data.tagline}`}
-                                </div>
-
-                                {/* Public Link Pill with 1-Click Copy & Preview */}
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <div className="inline-flex items-center t-bg-overlay border t-border rounded-xl px-3 py-1.5 text-xs t-text-on-dark-soft gap-2 max-w-full">
-                                        <span className="text-[#D4AF5A] font-mono text-[11px] truncate max-w-[180px] sm:max-w-[260px]">
-                                            {resolvedPublicUrl.replace(/^https?:\/\//, '')}
-                                        </span>
-                                        <button
-                                            onClick={handleCopyLink}
-                                            className={`p-1 rounded-lg transition-all flex items-center gap-1 font-bold text-[11px] ${copied
-                                                ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
-                                                : 'hover:t-bg-soft t-text-on-dark-soft hover:t-text-primary'
-                                                }`}
-                                            title="Copy public link"
-                                        >
-                                            {copied ? (
-                                                <><Check className="w-3.5 h-3.5 text-emerald-400" /> Copied!</>
-                                            ) : (
-                                                <><Copy className="w-3.5 h-3.5" /> Copy</>
-                                            )}
-                                        </button>
-                                    </div>
-
-                                    <a
-                                        href={`/p/${user?.username}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C9A66B]/15 hover:bg-[#C9A66B]/25 border border-[#C9A66B]/35 text-[#C9A66B] hover:t-text-primary text-xs font-bold transition-all"
-                                    >
-                                        <ExternalLink className="w-3.5 h-3.5" /> Preview Profile
-                                    </a>
-
-                                    {cardPhotoUrl && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowCardPhotoModal(true)}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C9A66B]/15 hover:bg-[#C9A66B]/25 border border-[#C9A66B]/30 text-[#C9A66B] hover:t-text-primary text-xs font-bold transition-all shadow-sm group"
-                                            title="View printed physical NFC card"
-                                        >
-                                            <CreditCard className="w-3.5 h-3.5 text-[#C9A66B] group-hover:scale-110 transition-transform" />
-                                            <span>View Physical Card</span>
-                                        </button>
-                                    )}
-                                </div>
+                                <p className="text-xs sm:text-sm t-text-secondary font-medium mt-1 leading-relaxed break-words">
+                                    <span className="font-semibold">@{user?.username}</span>
+                                    {profile_data.tagline && <span> • {profile_data.tagline}</span>}
+                                </p>
                             </div>
                         </div>
 
-                        {/* Status Badges & Hardware Indicators */}
-                        <div className="flex flex-row lg:flex-col items-start lg:items-end gap-2.5 shrink-0 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 t-border">
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <span className={`text-xs font-bold px-3 py-1.5 rounded-full border flex items-center gap-1.5 ${stats.nfc_active
-                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                    : 't-bg-subtle t-text-on-dark-muted t-border-faint'
-                                    }`}>
-                                    <span className={`w-2 h-2 rounded-full ${stats.nfc_active ? 'bg-emerald-400 animate-pulse' : 'bg-white/30'}`} />
-                                    {stats.nfc_active ? 'NFC Card Active' : 'NFC Inactive'}
-                                </span>
+                        {/* Status Indicators */}
+                        <div className="flex items-center gap-2 flex-wrap shrink-0">
+                            <span className={`text-[11px] font-bold px-3 py-1 rounded-full border inline-flex items-center gap-1.5 shadow-xs ${stats.nfc_active
+                                ? 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+                                : 'bg-black/[0.04] dark:bg-white/[0.04] text-[#6F6B63] dark:text-[#9B9891] border-black/[0.08] dark:border-white/[0.08]'
+                                }`}>
+                                <span className={`w-2 h-2 rounded-full ${stats.nfc_active ? 'bg-emerald-500 animate-pulse' : 'bg-black/30 dark:bg-white/30'}`} />
+                                {stats.nfc_active ? 'NFC Card Active' : 'NFC Inactive'}
+                            </span>
 
-                                <span className={`text-xs font-bold px-3 py-1.5 rounded-full border flex items-center gap-1.5 ${stats.has_system_access
-                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                    : 'bg-red-500/15 text-red-300 border-red-500/30'
-                                    }`}>
-                                    {stats.has_system_access ? '✓ Full Access' : '✗ No Access'}
-                                </span>
-                            </div>
+                            <span className={`text-[11px] font-bold px-3 py-1 rounded-full border inline-flex items-center gap-1.5 shadow-xs ${stats.has_system_access
+                                ? 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+                                : 'bg-red-500/10 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
+                                }`}>
+                                {stats.has_system_access ? '✓ Full Access' : '✗ No Access'}
+                            </span>
+                        </div>
+                    </div>
 
-                            {/* Order / Hardware Action Button */}
+                    {/* Zone 2 & 3: Public Link Bar & Unified Primary Actions */}
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-4 border-t border-[#F0ECE1] dark:border-white/10 relative z-10">
+                        {/* Full-width Public Link Bar on mobile */}
+                        <div className="flex items-center justify-between gap-2 bg-[#F8F6F1] dark:bg-white/[0.04] border border-[#DDD9D0] dark:border-white/10 rounded-xl px-3.5 py-2 text-xs w-full lg:w-auto lg:min-w-[290px] lg:max-w-md shadow-xs">
+                            <span className="text-[#2D2A26] dark:text-[#E5E3DC] font-mono text-[11px] font-semibold truncate min-w-0">
+                                {resolvedPublicUrl.replace(/^https?:\/\//, '')}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={handleCopyLink}
+                                className={`px-2.5 py-1 rounded-lg transition-all inline-flex items-center gap-1 font-bold text-[11px] shrink-0 cursor-pointer ${copied
+                                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                                    : 'bg-white dark:bg-white/10 hover:bg-[#D4AF5A]/15 text-[#8A6D24] dark:text-[#D4AF5A] border border-[#DDD9D0] dark:border-white/10'
+                                    }`}
+                                title="Copy public link"
+                            >
+                                {copied ? (
+                                    <><Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Copied!</>
+                                ) : (
+                                    <><Copy className="w-3.5 h-3.5" /> Copy</>
+                                )}
+                            </button>
+                        </div>
+
+                        {/* Unified Primary & Secondary Actions */}
+                        <div className={`grid ${stats.nfc_active && !cardPhotoUrl ? 'grid-cols-1' : 'grid-cols-2'} sm:flex sm:items-center sm:flex-wrap gap-2.5 w-full lg:w-auto`}>
                             {stats.nfc_active ? (
                                 <a
                                     href={public_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-[#D4AF5A]/20 hover:bg-[#D4AF5A]/30 text-[#D4AF5A] border border-[#D4AF5A]/40 shadow-sm transition-all"
+                                    className="inline-flex items-center justify-center gap-1.5 text-xs font-black px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:from-[#E8CB87] hover:to-[#FBE7B5] text-[#0D0D12] shadow-md transition-all active:scale-95 text-center"
                                 >
-                                    <SmartphoneNfc className="w-3.5 h-3.5" /> View Digital Card
+                                    <SmartphoneNfc className="w-4 h-4 shrink-0" />
+                                    <span className="truncate">View Digital Card</span>
                                 </a>
                             ) : latest_order?.nfc_card?.status === 'ready_to_ship' || latest_order?.status === 'processing' ? (
-                                <div className="inline-flex items-center gap-2">
-                                    <span className="text-[11px] t-text-muted hidden sm:inline">Your Smart Card has been prepared:</span>
-                                    <Link
-                                        href={(latest_order?.nfc_card?.activation_token || latest_order?.nfc_card?.activation_code) ? `/activate-card/${latest_order.nfc_card.activation_token || latest_order.nfc_card.activation_code}` : '/dashboard/card-orders'}
-                                        className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-[#D4AF5A] hover:bg-[#E8CB87] text-[#0A0A0A] shadow-md transition-all"
-                                    >
-                                        <Sparkles className="w-3.5 h-3.5" /> Activate My Card
-                                    </Link>
-                                </div>
+                                <Link
+                                    href={(latest_order?.nfc_card?.activation_token || latest_order?.nfc_card?.activation_code) ? `/activate-card/${latest_order.nfc_card.activation_token || latest_order.nfc_card.activation_code}` : '/dashboard/card-orders'}
+                                    className="inline-flex items-center justify-center gap-1.5 text-xs font-black px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:from-[#E8CB87] hover:to-[#FBE7B5] text-[#0D0D12] shadow-md transition-all active:scale-95 text-center"
+                                >
+                                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">Activate My Card</span>
+                                </Link>
                             ) : latest_order?.status === 'shipped' ? (
-                                <div className="inline-flex items-center gap-2">
-                                    <span className="text-[11px] t-text-muted hidden sm:inline">
-                                        Card in transit {latest_order.tracking_number ? `(${latest_order.tracking_number})` : ''}:
-                                    </span>
-                                    <Link
-                                        href={(latest_order?.nfc_card?.activation_token || latest_order?.nfc_card?.activation_code) ? `/activate-card/${latest_order.nfc_card.activation_token || latest_order.nfc_card.activation_code}` : '/dashboard/card-orders'}
-                                        className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-[#D4AF5A] hover:bg-[#E8CB87] text-[#0A0A0A] shadow-md transition-all"
-                                    >
-                                        <Truck className="w-3.5 h-3.5" /> Ready to Activate
-                                    </Link>
-                                </div>
+                                <Link
+                                    href={(latest_order?.nfc_card?.activation_token || latest_order?.nfc_card?.activation_code) ? `/activate-card/${latest_order.nfc_card.activation_token || latest_order.nfc_card.activation_code}` : '/dashboard/card-orders'}
+                                    className="inline-flex items-center justify-center gap-1.5 text-xs font-black px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:from-[#E8CB87] hover:to-[#FBE7B5] text-[#0D0D12] shadow-md transition-all active:scale-95 text-center"
+                                >
+                                    <Truck className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">Ready to Activate</span>
+                                </Link>
                             ) : !latest_order ? (
                                 <Link
                                     href="/dashboard/card-orders"
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-[#D4AF5A] hover:bg-[#E8CB87] text-[#0A0A0A] shadow-lg shadow-[#D4AF5A]/20 transition-all"
+                                    className="inline-flex items-center justify-center gap-1.5 text-xs font-black px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:from-[#E8CB87] hover:to-[#FBE7B5] text-[#0D0D12] shadow-lg shadow-[#D4AF5A]/20 transition-all active:scale-95 text-center"
                                 >
-                                    <Package className="w-3.5 h-3.5" /> Order Smart Card
+                                    <Package className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">Order Smart Card</span>
                                 </Link>
                             ) : (
                                 <Link
                                     href="/dashboard/card-orders"
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.12] t-text-primary border t-border transition-all"
+                                    className="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3.5 sm:px-4 py-2.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] t-text-primary border border-black/[0.08] dark:border-white/10 transition-all text-center"
                                 >
-                                    <Clock className="w-3.5 h-3.5" /> View Order Status
+                                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">Order Status</span>
                                 </Link>
+                            )}
+
+                            {!stats.nfc_active && (
+                                <a
+                                    href={`/p/${user?.username}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#D4AF5A]/15 hover:bg-[#D4AF5A]/25 border border-[#D4AF5A]/40 text-[#8A6D24] dark:text-[#F4D58D] text-xs font-bold transition-all shadow-xs text-center"
+                                >
+                                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">Preview Profile</span>
+                                </a>
+                            )}
+
+                            {cardPhotoUrl && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCardPhotoModal(true)}
+                                    className={`${!stats.nfc_active ? 'col-span-2 sm:col-span-1' : ''} inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#F8F6F1] hover:bg-[#EFECE4] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-[#DDD9D0] dark:border-white/10 text-[#8A6D24] dark:text-[#F4D58D] text-xs font-bold transition-all shadow-xs group cursor-pointer`}
+                                    title="View printed physical NFC card"
+                                >
+                                    <CreditCard className="w-3.5 h-3.5 text-[#8A6D24] dark:text-[#D4AF5A] group-hover:scale-110 transition-transform shrink-0" />
+                                    <span className="truncate">View Physical Card</span>
+                                </button>
                             )}
                         </div>
                     </div>
 
-                    {/* Quick Navigation Chips */}
-                    <div className="mt-6 pt-5 border-t t-border flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-                        <span className="t-text-muted font-bold uppercase tracking-wider text-[10px] shrink-0 mr-1">Quick Links:</span>
-                        <Link href="/profile" className="px-3 py-1.5 rounded-xl t-bg-surface t-hover-bg-elevated t-text-secondary hover:t-text-primary border t-border hover:border-[#C9A66B]/30 font-semibold shrink-0 transition-colors">
-                            Edit Profile & Links
-                        </Link>
-                        <Link href="/dashboard/qr-vault" className="px-3 py-1.5 rounded-xl t-bg-surface t-hover-bg-elevated t-text-secondary hover:t-text-primary border t-border hover:border-[#C9A66B]/30 font-semibold shrink-0 transition-colors">
-                            QR Vault ({payment_details.length})
-                        </Link>
-                        <Link href="/dashboard/portfolio" className="px-3 py-1.5 rounded-xl t-bg-surface t-hover-bg-elevated t-text-secondary hover:t-text-primary border t-border hover:border-[#C9A66B]/30 font-semibold shrink-0 transition-colors">
-                            Portfolio Editor
-                        </Link>
-                        {stats.account_type === 'business' && isStoreEnabled && (
-                            <Link href="/dashboard/store" className="px-3 py-1.5 rounded-xl t-bg-surface t-hover-bg-elevated t-text-secondary hover:t-text-primary border t-border hover:border-[#C9A66B]/30 font-semibold shrink-0 transition-colors">
-                                Manage Store & Services
+                    {/* Zone 4: Organized Quick Links (Wrapping 2-Col Grid on Mobile, Inline on Desktop) */}
+                    <div className="pt-4 border-t border-[#F0ECE1] dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5 relative z-10 text-xs">
+                        <span className="text-[#88847C] dark:text-[#9B9891] font-bold uppercase tracking-wider text-[10px] shrink-0">
+                            Quick Links
+                        </span>
+                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 flex-1">
+                            <Link href="/profile" className="px-3 py-2 sm:py-1.5 rounded-xl bg-[#F8F6F1] hover:bg-[#EFECE6] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-[#55524C] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white border border-[#DDD9D0] dark:border-white/[0.08] hover:border-[#D4AF5A]/50 font-semibold text-center transition-all shadow-xs truncate">
+                                Edit Profile &amp; Links
                             </Link>
-                        )}
-                        <Link href="/dashboard/card-orders" className="px-3 py-1.5 rounded-xl t-bg-surface t-hover-bg-elevated t-text-secondary hover:t-text-primary border t-border hover:border-[#C9A66B]/30 font-semibold shrink-0 transition-colors">
-                            Card Orders
-                        </Link>
+                            <Link href="/dashboard/qr-vault" className="px-3 py-2 sm:py-1.5 rounded-xl bg-[#F8F6F1] hover:bg-[#EFECE6] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-[#55524C] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white border border-[#DDD9D0] dark:border-white/[0.08] hover:border-[#D4AF5A]/50 font-semibold text-center transition-all shadow-xs truncate">
+                                QR Vault ({payment_details.length})
+                            </Link>
+                            <Link href="/dashboard/portfolio" className="px-3 py-2 sm:py-1.5 rounded-xl bg-[#F8F6F1] hover:bg-[#EFECE6] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-[#55524C] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white border border-[#DDD9D0] dark:border-white/[0.08] hover:border-[#D4AF5A]/50 font-semibold text-center transition-all shadow-xs truncate">
+                                Portfolio Editor
+                            </Link>
+                            {stats.account_type === 'business' && isStoreEnabled && (
+                                <Link href="/dashboard/store" className="px-3 py-2 sm:py-1.5 rounded-xl bg-[#F8F6F1] hover:bg-[#EFECE6] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-[#55524C] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white border border-[#DDD9D0] dark:border-white/[0.08] hover:border-[#D4AF5A]/50 font-semibold text-center transition-all shadow-xs truncate">
+                                    Manage Store
+                                </Link>
+                            )}
+                            <Link href="/dashboard/card-orders" className="px-3 py-2 sm:py-1.5 rounded-xl bg-[#F8F6F1] hover:bg-[#EFECE6] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-[#55524C] hover:text-[#111111] dark:text-[#A1A1AA] dark:hover:text-white border border-[#DDD9D0] dark:border-white/[0.08] hover:border-[#D4AF5A]/50 font-semibold text-center transition-all shadow-xs truncate">
+                                Card Orders
+                            </Link>
+                        </div>
                     </div>
                 </motion.div>
 
@@ -873,25 +922,57 @@ export default function DashboardIndex({
                                             </Link>
                                         </div>
 
-                                        <div className="p-4 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/5 border border-amber-500/20 flex items-start gap-3">
-                                            <Target className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                                            <div className="text-xs">
-                                                <div className="font-bold text-amber-800 dark:text-amber-300 mb-1">
-                                                    {isStoreEnabled ? 'Want Lead Capture & Store Orders?' : 'Want Lead Capture & Client CRM?'}
+                                        {stats.account_type !== 'business' ? (
+                                            <div className="p-4 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/5 border border-amber-500/20 flex items-start gap-3">
+                                                <Target className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                                                <div className="text-xs">
+                                                    <div className="font-bold text-amber-800 dark:text-amber-300 mb-1">
+                                                        {isStoreEnabled ? 'Want Lead Capture & Store Orders?' : 'Want Lead Capture & Client CRM?'}
+                                                    </div>
+                                                    <p className="text-[#5F5D57] dark:t-text-on-dark-soft mb-2 leading-relaxed font-medium">
+                                                        {isStoreEnabled
+                                                            ? 'Upgrade to a Business account to collect inquiries directly and sell products/services on your profile.'
+                                                            : 'Upgrade to a Business account to collect inquiries directly, capture qualified leads, and grow your network.'}
+                                                    </p>
+                                                    <Link
+                                                        href="/pricing"
+                                                        className="inline-flex items-center gap-1 font-bold text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 underline"
+                                                    >
+                                                        View Business Upgrade Options →
+                                                    </Link>
                                                 </div>
-                                                <p className="text-[#5F5D57] dark:t-text-on-dark-soft mb-2 leading-relaxed font-medium">
-                                                    {isStoreEnabled
-                                                        ? 'Upgrade to a Business account to collect inquiries directly and sell products/services on your profile.'
-                                                        : 'Upgrade to a Business account to collect inquiries directly, capture qualified leads, and grow your network.'}
-                                                </p>
-                                                <Link
-                                                    href="/pricing"
-                                                    className="inline-flex items-center gap-1 font-bold text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 underline"
-                                                >
-                                                    View Business Upgrade Options →
-                                                </Link>
                                             </div>
-                                        </div>
+                                        ) : (
+                                            <div className="p-4 rounded-xl bg-gradient-to-r from-[#D4AF5A]/10 to-amber-500/5 border border-[#D4AF5A]/30 flex items-start gap-3">
+                                                <Target className="w-5 h-5 text-[#D4AF5A] shrink-0 mt-0.5" />
+                                                <div className="text-xs">
+                                                    <div className="font-bold text-[#8A6D24] dark:text-[#F4D58D] mb-1 flex items-center gap-2">
+                                                        <span>Enterprise Lead Capture &amp; Team CRM Active</span>
+                                                        <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-[#D4AF5A]/20 text-[#8A6D24] dark:text-[#D4AF5A] font-bold uppercase">
+                                                            Business Tier
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[#5F5D57] dark:t-text-on-dark-soft mb-2 leading-relaxed font-medium">
+                                                        Your account is equipped with lead capture, team representative tracking, and branded smart card provisioning.
+                                                    </p>
+                                                    <div className="flex items-center gap-3">
+                                                        <Link
+                                                            href="/dashboard/leads"
+                                                            className="inline-flex items-center gap-1 font-bold text-[#8A6D24] dark:text-[#D4AF5A] hover:underline"
+                                                        >
+                                                            View Captured Leads →
+                                                        </Link>
+                                                        <span className="text-neutral-400">•</span>
+                                                        <Link
+                                                            href="/dashboard/team"
+                                                            className="inline-flex items-center gap-1 font-bold text-[#8A6D24] dark:text-[#D4AF5A] hover:underline"
+                                                        >
+                                                            Manage Team Members →
+                                                        </Link>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 </Panel>
                             )}

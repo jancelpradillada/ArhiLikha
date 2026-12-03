@@ -94,7 +94,7 @@ class TeamController extends Controller
             'members.*.existing_nfc_card_id'     => 'nullable|exists:nfc_cards,id',
             'members.*.card_name'                => 'nullable|string|max:255',
             'members.*.nfc_design_id'            => 'nullable|exists:nfc_designs,id',
-            'members.*.card_logo'                => 'nullable|image|max:5120',
+            'members.*.card_logo'                => 'nullable|file|image|mimes:jpeg,jpg,png,webp|max:5120',
         ];
 
         if ($hasNewCards) {
@@ -399,6 +399,21 @@ class TeamController extends Controller
             'activated_at' => now(),
         ]);
 
+        if (class_exists(\App\Models\CardActivationLog::class)) {
+            \App\Models\CardActivationLog::record(
+                event: 'CARD_ASSIGNED',
+                cardId: $card->id,
+                userId: $member->id,
+                actorId: $parentUser->id,
+                method: 'web',
+                metadata: [
+                    'assigned_to'   => $member->name,
+                    'assigned_by'   => $parentUser->name,
+                    'card_label'    => $member->name . ' Smart Card',
+                ]
+            );
+        }
+
         $member->update(['nfc_active' => true]);
         $member->clearUserCache();
 
@@ -419,6 +434,9 @@ class TeamController extends Controller
         // Re-attribute any leads to parent before deletion
         Lead::where('business_user_id', $member->id)
             ->update(['business_user_id' => $parentUser->id]);
+
+        // Disassociate any hardware card orders so cascade does not wipe company purchase history
+        CardOrder::where('user_id', $member->id)->update(['user_id' => null]);
 
         // Remove connections
         Connection::where('user_id', $member->id)

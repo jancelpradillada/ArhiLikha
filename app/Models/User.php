@@ -55,7 +55,16 @@ class User extends Authenticatable
         'avatar',
         'is_online',
         'last_seen_human',
+        'has_system_access',
     ];
+
+    /**
+     * Get system access status accessor.
+     */
+    public function getHasSystemAccessAttribute(): bool
+    {
+        return $this->hasSystemAccess();
+    }
 
     /**
      * Get the user's avatar image URL from profile_data.

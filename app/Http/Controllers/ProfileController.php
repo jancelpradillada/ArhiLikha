@@ -58,6 +58,41 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        // Prevent corporate sub-accounts from unilaterally deleting company-managed accounts
+        if ($user->isSubAccount()) {
+            return back()->withErrors([
+                'password' => 'Corporate team accounts cannot be deleted directly. Please contact your organization administrator to offboard your seat.',
+            ]);
+        }
+
+        // If a parent business account is deleting their profile, safely clean up sub-accounts and unassign corporate cards
+        if ($user->isParent()) {
+            foreach ($user->subAccounts as $sub) {
+                $sub->update([
+                    'is_active' => false,
+                    'parent_id' => null,
+                ]);
+            }
+
+            \App\Models\NfcCard::where('business_id', $user->id)->update([
+                'user_id'      => null,
+                'status'       => 'unassigned',
+                'business_id'  => null,
+                'activated_at' => null,
+            ]);
+        }
+
+        // Unlink any personal NFC card so hardware doesn't point to deleted user
+        \App\Models\NfcCard::where('user_id', $user->id)->update([
+            'user_id'      => null,
+            'status'       => 'unassigned',
+            'activated_at' => null,
+        ]);
+
+        // Disassociate financial orders to preserve audit trail and accounting general ledger
+        \App\Models\CardOrder::where('user_id', $user->id)->update(['user_id' => null]);
+        \App\Models\Order::where('buyer_user_id', $user->id)->update(['buyer_user_id' => null]);
+
         Auth::logout();
 
         $user->delete();

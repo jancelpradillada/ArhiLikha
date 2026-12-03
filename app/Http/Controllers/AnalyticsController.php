@@ -19,6 +19,36 @@ class AnalyticsController extends Controller
         // Check if store module is globally enabled
         $isStoreEnabled = \App\Models\Setting::get('store_enabled', 'true') === 'true';
 
+        $hasSystemAccess = $user->hasSystemAccess();
+
+        if (!$hasSystemAccess) {
+            return Inertia::render('Dashboard/Analytics', [
+                'has_system_access' => false,
+                'chartLabels'       => [],
+                'chartData'         => [],
+                'revenueChartData'  => [],
+                'metrics'           => [
+                    'total_views'          => 0,
+                    'total_downloads'      => 0,
+                    'total_leads'          => 0,
+                    'conversion_rate'      => 0,
+                    'lead_conversion_rate' => 0,
+                    'total_orders'         => 0,
+                    'total_revenue'        => 0,
+                ],
+                'topLocations'      => [],
+                'topProducts'       => [],
+                'teamPerformance'   => [],
+                'sub_accounts'      => [],
+                'filter_user_id'    => null,
+                'days'              => 7,
+                'start_date'        => Carbon::now()->subDays(6)->format('Y-m-d'),
+                'end_date'          => Carbon::now()->format('Y-m-d'),
+                'is_custom_range'   => false,
+                'is_store_enabled'  => $isStoreEnabled,
+            ]);
+        }
+
         // Date range — support custom start_date and end_date or presets (7, 14, 30, 90)
         $startDateParam = $request->query('start_date');
         $endDateParam   = $request->query('end_date');
@@ -177,6 +207,10 @@ class AnalyticsController extends Controller
                 } else {
                     $ordersQuery->whereIn('seller_user_id', $userIds);
                 }
+            } elseif ($user->isSubAccount()) {
+                $owner = $user->parentAccount ?? $user;
+                $parentUserIds = $owner->subAccounts()->pluck('id')->push($owner->id)->toArray();
+                $ordersQuery->whereIn('seller_user_id', $parentUserIds);
             } else {
                 $ordersQuery->where('seller_user_id', $user->id);
             }
@@ -210,6 +244,7 @@ class AnalyticsController extends Controller
         }
 
         return Inertia::render('Dashboard/Analytics', [
+            'has_system_access' => true,
             'chartLabels'       => $chartLabels,
             'chartData'         => $chartData,
             'revenueChartData'  => $revenueChartData,

@@ -12,17 +12,25 @@ class VCardController extends Controller
      */
     public function download(Request $request, string $username)
     {
-        $user = User::where('username', $username)
-            ->where('nfc_active', true)
-            ->firstOrFail();
+        $user = User::where('username', $username)->firstOrFail();
 
-        // Log the download action
+        if (isset($user->is_active) && !$user->is_active) {
+            abort(404, 'This profile is currently inactive.');
+        }
+
+        $data = $user->profile_data ?? [];
+        $privacy = $data['privacy'] ?? [];
+
+        // Enforce privacy toggle: Block vCard download if user opted out
+        if (isset($privacy['allow_vcard_download']) && $privacy['allow_vcard_download'] === false) {
+            abort(403, 'vCard downloads are disabled for this profile.');
+        }
+
+        // Log the download action once after privacy validation passes
         $user->profileHits()->create([
             'visitor_ip'  => hash('sha256', $request->ip()),
             'action_type' => 'vcard_download',
         ]);
-
-        $data = $user->profile_data ?? [];
 
         $firstName = $user->name;
         $lastName  = '';
@@ -43,10 +51,18 @@ class VCardController extends Controller
             $vcard .= "TITLE:{$escape($data['tagline'])}\r\n";
         }
         
-        $email = $escape($data['email'] ?? $user->email);
-        $vcard .= "EMAIL;TYPE=INTERNET:{$email}\r\n";
+        // Enforce privacy toggle: Only include email if broadcasting is allowed
+        $showEmail = !isset($privacy['show_email']) || $privacy['show_email'] !== false;
+        if ($showEmail) {
+            $email = $escape($data['email'] ?? $user->email);
+            if (!empty($email)) {
+                $vcard .= "EMAIL;TYPE=INTERNET:{$email}\r\n";
+            }
+        }
 
-        if (!empty($data['phone'])) {
+        // Enforce privacy toggle: Only include phone if broadcasting is allowed
+        $showPhone = !isset($privacy['show_phone']) || $privacy['show_phone'] !== false;
+        if ($showPhone && !empty($data['phone'])) {
             $vcard .= "TEL;TYPE=CELL:{$escape($data['phone'])}\r\n";
         }
         if (!empty($data['company'])) {

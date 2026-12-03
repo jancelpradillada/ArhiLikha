@@ -44,6 +44,7 @@
 }
 
 :root {
+    color-scheme: light;
     /* ── Light Mode Design Tokens (Warm Ivory + White + Charcoal Sidebar + Gold) ── */
     --bg-canvas: #F4F1EA;
     --bg-card: #FFFFFF;
@@ -105,6 +106,7 @@
 }
 
 .dark, :root.dark, [data-theme="dark"] {
+    color-scheme: dark;
     /* ── Dark Mode Design Tokens (Pitch Black #000000 + Deep Obsidian #050508 + Radiant Champagne Gold #D4AF5A) ── */
     --bg-canvas: #000000;
     --bg-card: #050508;
@@ -233,6 +235,26 @@
     background-color: var(--bg-card-elevated);
     border: 1px solid var(--border-primary);
     color: var(--text-primary);
+}
+
+select {
+    color-scheme: light dark;
+}
+
+.dark select,
+[data-theme="dark"] select {
+    color-scheme: dark !important;
+}
+
+select option {
+    background-color: #ffffff;
+    color: #171717;
+}
+
+.dark select option,
+[data-theme="dark"] select option {
+    background-color: #18181b !important;
+    color: #ffffff !important;
 }
 
 /* Textarea */

@@ -385,8 +385,9 @@ class CardActivationService
             // Activate user's digital profile & apply pre-configured card account type
             $cardAccountType = in_array($lockedCard->account_type, ['personal', 'business']) ? $lockedCard->account_type : 'personal';
             $userUpdates = ['nfc_active' => true];
-            if ($user->account_type !== $cardAccountType) {
-                $userUpdates['account_type'] = $cardAccountType;
+            // Only upgrade personal -> business upon activating a business card; never silently downgrade an existing business account
+            if ($user->account_type === 'personal' && $cardAccountType === 'business') {
+                $userUpdates['account_type'] = 'business';
             }
             $user->update($userUpdates);
 

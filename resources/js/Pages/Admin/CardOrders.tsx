@@ -1,7 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import Pagination from '@/Components/Pagination';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import {
     Search,
@@ -73,13 +73,30 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
     const [qrModalCard, setQrModalCard] = useState<any>(null);
     const [qrCopied, setQrCopied] = useState(false);
     const [uploadModalOrder, setUploadModalOrder] = useState<any>(null);
+    const [paymentModalOrder, setPaymentModalOrder] = useState<any>(null);
+    const [paymentModalMethod, setPaymentModalMethod] = useState<string>('GCash');
+    const [paymentModalRef, setPaymentModalRef] = useState<string>('');
+    const [paymentModalError, setPaymentModalError] = useState<string | null>(null);
     const [viewingPhotoModal, setViewingPhotoModal] = useState<any>(null);
     const [managingOrder, setManagingOrder] = useState<any>(null);
     const [selectedStockCardId, setSelectedStockCardId] = useState<string>('');
     const [overrideReason, setOverrideReason] = useState('');
     const [shippingTracking, setShippingTracking] = useState('');
-    const [shippingCourier, setShippingCourier] = useState('Standard Express');
+    const [shippingCourier, setShippingCourier] = useState('LBC Express');
+    const [actualShippingCost, setActualShippingCost] = useState('');
+    const [courierReceiptNo, setCourierReceiptNo] = useState('');
+    const [courierReceiptFile, setCourierReceiptFile] = useState<File | null>(null);
     const [copiedUrl, setCopiedUrl] = useState(false);
+
+    useEffect(() => {
+        if (managingOrder) {
+            setShippingTracking(managingOrder.tracking_number || '');
+            setShippingCourier(managingOrder.courier_name || 'LBC Express');
+            setActualShippingCost(managingOrder.actual_shipping_cost !== null && managingOrder.actual_shipping_cost !== undefined ? String(managingOrder.actual_shipping_cost) : '');
+            setCourierReceiptNo(managingOrder.courier_receipt_no || '');
+            setCourierReceiptFile(null);
+        }
+    }, [managingOrder]);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [filePreview, setFilePreview] = useState<string | null>(null);
     const [uploading, setUploading] = useState(false);
@@ -180,6 +197,12 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
     ).length;
     const countIndividualOrders = ordersList.length - countTeamOrders;
 
+    const isCashPayment = (method?: string | null) => {
+        if (!method) return false;
+        const m = method.trim().toLowerCase();
+        return m === 'cash' || m === 'cod' || m.includes('cash') || m === 'in-person' || m === 'in person' || m === 'cash on delivery' || m === 'cash on hand';
+    };
+
     const { data, setData, post, processing, errors, reset } = useForm({
         user_id: '',
         nfc_design_id: '',
@@ -192,14 +215,19 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
         status: 'completed',
         payment_status: 'paid',
         amount: '0',
-        payment_method: 'manual'
+        payment_method: 'GCash',
+        payment_reference: '',
     });
 
-    const handleUpdate = (id: number, status: string, payment_status: string) => {
-        if (!confirm('Are you sure you want to update this order?')) return;
+    const handleUpdate = (id: number, status: string, payment_status: string, payment_method?: string, payment_reference?: string) => {
+        if (payment_status !== 'paid' && !confirm('Are you sure you want to update this order?')) return;
 
         setSubmittingId(id);
-        router.patch(`/admin/card-orders/${id}`, { status, payment_status }, {
+        const payload: Record<string, any> = { status, payment_status };
+        if (payment_method !== undefined) payload.payment_method = payment_method;
+        if (payment_reference !== undefined) payload.payment_reference = payment_reference;
+
+        router.patch(`/admin/card-orders/${id}`, payload, {
             preserveScroll: true,
             onFinish: () => setSubmittingId(null),
             onError: (errors) => {
@@ -207,6 +235,17 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                 console.error(errors);
             }
         });
+    };
+
+    const handleConfirmPaid = () => {
+        if (!paymentModalOrder) return;
+        if (!isCashPayment(paymentModalMethod) && (!paymentModalRef || !paymentModalRef.trim())) {
+            setPaymentModalError('Payment reference number is required for online/bank payments.');
+            return;
+        }
+        setPaymentModalError(null);
+        handleUpdate(paymentModalOrder.id, paymentModalOrder.status, 'paid', paymentModalMethod, paymentModalRef.trim());
+        setPaymentModalOrder(null);
     };
 
     const handleProvision = (orderId: number, accountType?: string) => {
@@ -267,13 +306,44 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
             alert('Please enter a tracking number.');
             return;
         }
-        router.post(`/admin/card-orders/${orderId}/ship`, {
-            tracking_number: shippingTracking,
-            courier_name: shippingCourier,
-        }, {
+        const formData = new FormData();
+        formData.append('tracking_number', shippingTracking.trim());
+        formData.append('courier_name', shippingCourier.trim());
+        if (actualShippingCost) formData.append('actual_shipping_cost', actualShippingCost);
+        if (courierReceiptNo) formData.append('courier_receipt_no', courierReceiptNo);
+        if (courierReceiptFile) formData.append('courier_receipt', courierReceiptFile);
+
+        router.post(`/admin/card-orders/${orderId}/ship`, formData, {
             preserveScroll: true,
             onSuccess: () => {
                 setShippingTracking('');
+                setActualShippingCost('');
+                setCourierReceiptNo('');
+                setCourierReceiptFile(null);
+                setManagingOrder(null);
+            }
+        });
+    };
+
+    const handleSaveCourierExpense = (orderId: number) => {
+        if (!shippingTracking.trim()) {
+            alert('Please enter a tracking number.');
+            return;
+        }
+        if (!actualShippingCost || isNaN(Number(actualShippingCost))) {
+            alert('Please enter a valid actual courier cost charged.');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('tracking_number', shippingTracking.trim());
+        formData.append('courier_name', shippingCourier.trim());
+        formData.append('actual_shipping_cost', actualShippingCost);
+        if (courierReceiptNo) formData.append('courier_receipt_no', courierReceiptNo);
+        if (courierReceiptFile) formData.append('courier_receipt', courierReceiptFile);
+
+        router.post(`/admin/card-orders/${orderId}/courier-expense`, formData, {
+            preserveScroll: true,
+            onSuccess: () => {
                 setManagingOrder(null);
             }
         });
@@ -310,6 +380,12 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
 
     const submitManualOrder = (e: React.FormEvent) => {
         e.preventDefault();
+        if (data.payment_status === 'paid' && !isCashPayment(data.payment_method)) {
+            if (!data.payment_reference || !data.payment_reference.trim()) {
+                alert('Payment reference number is required for paid online/bank transactions.');
+                return;
+            }
+        }
         post('/admin/card-orders', {
             preserveScroll: true,
             onSuccess: () => {
@@ -907,9 +983,18 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
 
                                                         {/* NFC Design & Billing */}
                                                         <td className="px-5 py-4 align-top space-y-1.5">
-                                                            <div className="font-semibold t-text-primary flex items-center gap-1.5">
+                                                            <div className="font-semibold t-text-primary flex flex-wrap items-center gap-1.5">
                                                                 <Sparkles className="w-3.5 h-3.5 text-[#D4AF5A] shrink-0" />
                                                                 <span>{order.nfc_design?.name || 'Standard Card'}</span>
+                                                                {order.is_customized ? (
+                                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 text-[#D4AF5A]">
+                                                                        Custom (+₱{Number(order.customization_fee || 0).toLocaleString()})
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-500/15 border border-slate-500/30 text-slate-300">
+                                                                        Generic
+                                                                    </span>
+                                                                )}
                                                             </div>
 
                                                             <div className="text-emerald-400 font-bold text-xs">
@@ -932,6 +1017,12 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                                                 </span>
                                                                 <span className="t-text-muted capitalize">({order.payment_method || 'manual'})</span>
                                                             </div>
+                                                            {order.payment_reference && (
+                                                                <div className="text-[10px] font-mono t-text-muted flex items-center gap-1 mt-0.5" title={`Reference: ${order.payment_reference}`}>
+                                                                    <span className="text-[#D4AF5A] font-semibold">Ref:</span>
+                                                                    <span className="truncate max-w-[130px]">{order.payment_reference}</span>
+                                                                </div>
+                                                            )}
 
                                                             {/* Receipt & Custom Logo Links */}
                                                             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -960,6 +1051,21 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                                                     </a>
                                                                 )}
                                                             </div>
+
+                                                            {/* Engraving Specs if Customized */}
+                                                            {order.is_customized && (
+                                                                <div className="mt-2 p-2.5 rounded-xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/30 text-[11px] space-y-0.5">
+                                                                    <div className="font-bold text-[#D4AF5A] flex items-center gap-1 text-[10px] uppercase tracking-wider">
+                                                                        <Sparkles className="w-3 h-3" />
+                                                                        <span>Engraving Credentials</span>
+                                                                    </div>
+                                                                    {order.card_name && <div>Name: <strong className="t-text-primary">{order.card_name}</strong></div>}
+                                                                    {order.card_company && <div className="t-text-muted">Company: <strong className="t-text-primary">{order.card_company}</strong></div>}
+                                                                    {order.card_position && <div className="t-text-muted">Position: <strong className="t-text-primary">{order.card_position}</strong></div>}
+                                                                    {order.card_contact_number && <div className="t-text-muted">Phone: <strong className="t-text-primary">{order.card_contact_number}</strong></div>}
+                                                                    {order.card_email && <div className="t-text-muted">Email: <strong className="t-text-primary">{order.card_email}</strong></div>}
+                                                                </div>
+                                                            )}
                                                         </td>
 
                                                         {/* Printed Card Proof */}
@@ -1028,6 +1134,40 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                                                 <Calendar className="w-3 h-3 t-text-muted" />
                                                                 <span>{new Date(order.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                                                             </div>
+
+                                                            {order.tracking_number && (
+                                                                <div className="mt-2 p-2 rounded-lg bg-white/[0.04] border t-border text-[11px] space-y-1">
+                                                                    <div className="flex items-center justify-between">
+                                                                        <span className="font-bold text-[#D4AF5A] flex items-center gap-1">
+                                                                            <Truck className="w-3 h-3" />
+                                                                            {order.courier_name || 'Courier'}
+                                                                        </span>
+                                                                        {order.actual_shipping_cost !== null && order.actual_shipping_cost !== undefined && (
+                                                                            <span className="font-semibold text-rose-400">
+                                                                                Expense: ₱{Number(order.actual_shipping_cost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="font-mono text-[10px] t-text-secondary truncate">
+                                                                        Tracking: {order.tracking_number}
+                                                                    </div>
+                                                                    {order.courier_receipt_path && (
+                                                                        <a
+                                                                            href={`/storage/${order.courier_receipt_path}`}
+                                                                            target="_blank"
+                                                                            rel="noreferrer"
+                                                                            className="inline-flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 font-medium transition"
+                                                                        >
+                                                                            <Receipt className="w-2.5 h-2.5" /> View Receipt
+                                                                        </a>
+                                                                    )}
+                                                                    {order.acknowledged_at && (
+                                                                        <div className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1 pt-0.5">
+                                                                            <CheckCircle2 className="w-2.5 h-2.5" /> Confirmed Received: {new Date(order.acknowledged_at).toLocaleDateString()}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                         </td>
 
                                                         {/* Order & Card Hardware Status */}
@@ -1080,7 +1220,17 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                                                     <div className="relative flex-1">
                                                                         <select
                                                                             value={order.payment_status}
-                                                                            onChange={(e) => handleUpdate(order.id, order.status, e.target.value)}
+                                                                            onChange={(e) => {
+                                                                                const val = e.target.value;
+                                                                                if (val === 'paid') {
+                                                                                    setPaymentModalOrder(order);
+                                                                                    setPaymentModalMethod(order.payment_method || 'GCash');
+                                                                                    setPaymentModalRef(order.payment_reference || '');
+                                                                                    setPaymentModalError(null);
+                                                                                } else {
+                                                                                    handleUpdate(order.id, order.status, val);
+                                                                                }
+                                                                            }}
                                                                             disabled={submittingId === order.id}
                                                                             className={`w-full border rounded-lg px-2 py-1 text-[11px] font-bold focus:border-[#D4AF5A] focus:outline-none transition cursor-pointer appearance-none ${
                                                                                 order.payment_status === 'paid'
@@ -1119,6 +1269,16 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                                                 >
                                                                     <SmartphoneNfc className="w-3.5 h-3.5" />
                                                                     <span>{order.nfc_card ? 'Card Tag & QR' : 'Provision Card'}</span>
+                                                                </button>
+
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setManagingOrder(order)}
+                                                                    className="w-full py-1 px-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border t-border text-xs font-semibold t-text-secondary hover:t-text-primary flex items-center justify-center gap-1.5 transition active:scale-[0.97] cursor-pointer"
+                                                                    title="Encode or edit courier drop-off, waybill tracking, and receipt"
+                                                                >
+                                                                    <Truck className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                                                    <span>🚚 Courier & Logistics</span>
                                                                 </button>
                                                             </div>
                                                         </td>
@@ -1708,6 +1868,34 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                     </div>
                                 </div>
 
+                                {data.payment_status === 'paid' && (
+                                    <div>
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <label className="block text-xs font-semibold t-text-secondary uppercase tracking-wider">
+                                                Payment Reference Number {!isCashPayment(data.payment_method) && <span className="text-rose-400">*</span>}
+                                            </label>
+                                            {isCashPayment(data.payment_method) ? (
+                                                <span className="text-[10px] text-emerald-400 font-medium">Optional for cash</span>
+                                            ) : (
+                                                <span className="text-[10px] text-rose-400 font-medium">Required for online</span>
+                                            )}
+                                        </div>
+                                        <input
+                                            className={`w-full t-bg-surface border rounded-xl px-4 py-2 t-text-primary text-xs transition ${
+                                                errors.payment_reference ? 'border-rose-500/80 focus:border-rose-500' : 't-border focus:border-[#D4AF5A]'
+                                            }`}
+                                            type="text"
+                                            value={data.payment_reference}
+                                            onChange={e => setData('payment_reference', e.target.value)}
+                                            placeholder={isCashPayment(data.payment_method) ? "Optional cash memo / receipt #" : "e.g. 102938482 (GCash / Maya / Bank Ref)"}
+                                            required={!isCashPayment(data.payment_method)}
+                                        />
+                                        {errors.payment_reference && (
+                                            <p className="text-[11px] text-rose-400 mt-1">{errors.payment_reference}</p>
+                                        )}
+                                    </div>
+                                )}
+
                                 <div className="flex items-center justify-end gap-3 pt-4 border-t t-border">
                                     <button
                                         type="button"
@@ -1725,6 +1913,125 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                     </button>
                                 </div>
                             </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Confirm Payment as Paid Modal ── */}
+            {paymentModalOrder && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+                    <div className="w-full max-w-md t-bg-card border t-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                        <div className="p-5 border-b t-border flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                                    <CreditCard className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-bold t-text-primary tracking-tight">Confirm Payment as Paid</h3>
+                                    <p className="text-xs t-text-muted">
+                                        Order #{paymentModalOrder.id} • {paymentModalOrder.user?.name || paymentModalOrder.shipping_name || 'Customer'}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    setPaymentModalOrder(null);
+                                    setPaymentModalError(null);
+                                }}
+                                className="p-1 rounded-lg t-text-muted hover:t-text-primary hover:t-bg-surface transition"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-5 space-y-4">
+                            <div className="flex items-center justify-between p-3 rounded-xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/20">
+                                <span className="text-xs font-semibold t-text-secondary">Amount Payable:</span>
+                                <span className="text-base font-bold text-[#D4AF5A]">
+                                    ₱{Number(paymentModalOrder.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </span>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold t-text-secondary uppercase tracking-wider mb-1.5">
+                                    Payment Method
+                                </label>
+                                <select
+                                    value={paymentModalMethod}
+                                    onChange={(e) => {
+                                        setPaymentModalMethod(e.target.value);
+                                        setPaymentModalError(null);
+                                    }}
+                                    className="w-full t-bg-surface border t-border rounded-xl px-3 py-2 t-text-primary text-xs focus:border-[#D4AF5A] focus:outline-none transition cursor-pointer"
+                                >
+                                    <option value="GCash">GCash</option>
+                                    <option value="Maya">Maya</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="Cash on Hand">Cash on Hand</option>
+                                    <option value="Cash on Delivery (COD)">Cash on Delivery (COD)</option>
+                                    <option value="Credit / Debit Card">Credit / Debit Card</option>
+                                    <option value="Manual / Other">Manual / Other</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <label className="block text-xs font-semibold t-text-secondary uppercase tracking-wider">
+                                        Payment Reference Number {!isCashPayment(paymentModalMethod) && <span className="text-rose-400">*</span>}
+                                    </label>
+                                    {isCashPayment(paymentModalMethod) ? (
+                                        <span className="text-[10px] text-emerald-400 font-medium">Optional for cash</span>
+                                    ) : (
+                                        <span className="text-[10px] text-rose-400 font-medium">Required for online</span>
+                                    )}
+                                </div>
+                                <input
+                                    type="text"
+                                    value={paymentModalRef}
+                                    onChange={(e) => {
+                                        setPaymentModalRef(e.target.value);
+                                        if (paymentModalError) setPaymentModalError(null);
+                                    }}
+                                    placeholder={isCashPayment(paymentModalMethod) ? "Optional cash memo / receipt #" : "e.g. 100293847291 (GCash / Bank Ref)"}
+                                    className={`w-full t-bg-surface border rounded-xl px-3.5 py-2 t-text-primary text-xs focus:outline-none transition ${
+                                        paymentModalError ? 'border-rose-500/80 focus:border-rose-500' : 't-border focus:border-[#D4AF5A]'
+                                    }`}
+                                />
+                                {paymentModalError && (
+                                    <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1 font-medium">
+                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                        <span>{paymentModalError}</span>
+                                    </p>
+                                )}
+                                {isCashPayment(paymentModalMethod) && (
+                                    <p className="text-[11px] t-text-muted mt-1">
+                                        Cash payment selected. Reference number is not required.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="p-4 border-t t-border flex items-center justify-end gap-2.5 bg-black/20">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setPaymentModalOrder(null);
+                                    setPaymentModalError(null);
+                                }}
+                                className="px-4 py-2 rounded-xl t-bg-surface hover:t-bg-subtle t-text-secondary hover:t-text-primary text-xs font-semibold border t-border transition"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleConfirmPaid}
+                                disabled={submittingId === paymentModalOrder.id}
+                                className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition disabled:opacity-50 flex items-center gap-1.5"
+                            >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Confirm &amp; Mark as Paid</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1923,6 +2230,26 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                         </div>
 
                         <div className="p-6 overflow-y-auto space-y-6 text-xs">
+                            {/* Engraving Specs if Customized */}
+                            {managingOrder.is_customized && (
+                                <div className="p-4 rounded-2xl bg-[#D4AF5A]/10 border border-[#D4AF5A]/30 space-y-2">
+                                    <div className="font-bold text-[#D4AF5A] flex items-center justify-between text-xs">
+                                        <div className="flex items-center gap-1.5 uppercase tracking-wider">
+                                            <Sparkles className="w-3.5 h-3.5" />
+                                            <span>Hardware Custom Engraving Credentials</span>
+                                        </div>
+                                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF5A]/20 font-mono">Custom Edition</span>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+                                        <div><span className="t-text-muted">Name to Engrave:</span> <span className="font-bold t-text-primary ml-1">{managingOrder.card_name || 'N/A'}</span></div>
+                                        <div><span className="t-text-muted">Company:</span> <span className="font-bold t-text-primary ml-1">{managingOrder.card_company || 'N/A'}</span></div>
+                                        <div><span className="t-text-muted">Position / Title:</span> <span className="font-bold t-text-primary ml-1">{managingOrder.card_position || 'N/A'}</span></div>
+                                        <div><span className="t-text-muted">Card Phone:</span> <span className="font-bold t-text-primary ml-1">{managingOrder.card_contact_number || 'N/A'}</span></div>
+                                        <div className="sm:col-span-2"><span className="t-text-muted">Card Email:</span> <span className="font-bold t-text-primary ml-1">{managingOrder.card_email || 'N/A'}</span></div>
+                                    </div>
+                                </div>
+                            )}
+
                             {!managingOrder.nfc_card ? (
                                 <div className="text-center py-8 space-y-4">
                                     <div className="w-14 h-14 rounded-full bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 flex items-center justify-center text-[#D4AF5A] mx-auto">
@@ -2173,31 +2500,142 @@ export default function CardOrders({ orders, inventoryCards, unassignedStockCard
                                             </button>
                                         </div>
 
-                                        {/* Shipping Information Dispatch */}
-                                        <div className="pt-2 border-t t-border space-y-2">
-                                            <span className="text-[11px] font-semibold t-text-secondary">Dispatch with Tracking:</span>
-                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                                <input
-                                                    placeholder="Tracking Number"
-                                                    value={shippingTracking}
-                                                    onChange={(e) => setShippingTracking(e.target.value)}
-                                                    className="sm:col-span-2 px-3 py-1.5 rounded-lg t-bg-card border t-border text-xs"
-                                                />
-                                                <input
-                                                    placeholder="Courier"
-                                                    value={shippingCourier}
-                                                    onChange={(e) => setShippingCourier(e.target.value)}
-                                                    className="px-3 py-1.5 rounded-lg t-bg-card border t-border text-xs"
-                                                />
+                                        {/* Courier Drop-off & Actual Expense Encoding */}
+                                        <div className="pt-3 border-t t-border space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-bold t-text-primary flex items-center gap-1.5">
+                                                    <Truck className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                                    <span>Courier Drop-off &amp; Actual Expense</span>
+                                                </span>
+                                                {managingOrder.acknowledged_at && (
+                                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center gap-1">
+                                                        <CheckCircle2 className="w-2.5 h-2.5" />
+                                                        Received by Customer
+                                                    </span>
+                                                )}
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleShipOrder(managingOrder.id)}
-                                                className="w-full py-2 rounded-lg bg-[#D4AF5A]/20 hover:bg-[#D4AF5A]/30 border border-[#D4AF5A]/40 text-[#D4AF5A] font-bold text-xs flex items-center justify-center gap-1.5"
-                                            >
-                                                <Truck className="w-3.5 h-3.5" />
-                                                <span>Save Tracking &amp; Mark Shipped</span>
-                                            </button>
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                <div>
+                                                    <label className="text-[10px] font-semibold t-text-muted block mb-1">
+                                                        Courier Service
+                                                    </label>
+                                                    <div className="flex gap-1.5">
+                                                        <select
+                                                            value={['LBC Express', 'J&T Express', '2GO Express', 'Flash Express', 'Grab Express'].includes(shippingCourier) ? shippingCourier : 'Other'}
+                                                            onChange={(e) => {
+                                                                if (e.target.value !== 'Other') {
+                                                                    setShippingCourier(e.target.value);
+                                                                }
+                                                            }}
+                                                            className="w-1/2 px-2.5 py-1.5 rounded-lg t-bg-card border t-border text-xs"
+                                                        >
+                                                            <option value="LBC Express">LBC Express</option>
+                                                            <option value="J&T Express">J&T Express</option>
+                                                            <option value="2GO Express">2GO Express</option>
+                                                            <option value="Flash Express">Flash Express</option>
+                                                            <option value="Grab Express">Grab Express</option>
+                                                            <option value="Other">Other / Custom</option>
+                                                        </select>
+                                                        <input
+                                                            placeholder="Courier Name"
+                                                            value={shippingCourier}
+                                                            onChange={(e) => setShippingCourier(e.target.value)}
+                                                            className="w-1/2 px-2.5 py-1.5 rounded-lg t-bg-card border t-border text-xs"
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <label className="text-[10px] font-semibold t-text-muted block mb-1">
+                                                        Tracking / Waybill No. <span className="text-rose-400">*</span>
+                                                    </label>
+                                                    <input
+                                                        placeholder="e.g. 1794-8291-ABCD"
+                                                        value={shippingTracking}
+                                                        onChange={(e) => setShippingTracking(e.target.value)}
+                                                        className="w-full px-2.5 py-1.5 rounded-lg t-bg-card border t-border text-xs font-mono"
+                                                    />
+                                                </div>
+
+                                                <div>
+                                                    <label className="text-[10px] font-semibold t-text-muted block mb-1">
+                                                        Actual Courier Fee Charged (₱)
+                                                    </label>
+                                                    <input
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        placeholder="e.g. 155.00"
+                                                        value={actualShippingCost}
+                                                        onChange={(e) => setActualShippingCost(e.target.value)}
+                                                        className="w-full px-2.5 py-1.5 rounded-lg t-bg-card border t-border text-xs"
+                                                    />
+                                                    {Number(managingOrder.shipping_fee) > 0 && (
+                                                        <span className="text-[9px] t-text-muted block mt-0.5">
+                                                            Customer billed: ₱{Number(managingOrder.shipping_fee).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div>
+                                                    <label className="text-[10px] font-semibold t-text-muted block mb-1">
+                                                        Branch Receipt / O.R. #
+                                                    </label>
+                                                    <input
+                                                        placeholder="e.g. OR-847291"
+                                                        value={courierReceiptNo}
+                                                        onChange={(e) => setCourierReceiptNo(e.target.value)}
+                                                        className="w-full px-2.5 py-1.5 rounded-lg t-bg-card border t-border text-xs"
+                                                    />
+                                                </div>
+
+                                                <div className="sm:col-span-2">
+                                                    <label className="text-[10px] font-semibold t-text-muted block mb-1">
+                                                        Upload Branch Drop-off Receipt / Waybill (Photo / PDF)
+                                                    </label>
+                                                    <div className="flex items-center gap-2">
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*,application/pdf"
+                                                            onChange={(e) => setCourierReceiptFile(e.target.files?.[0] || null)}
+                                                            className="text-xs t-text-secondary file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white/[0.08] file:text-[#D4AF5A] hover:file:bg-white/[0.12] cursor-pointer"
+                                                        />
+                                                        {managingOrder.courier_receipt_path && (
+                                                            <a
+                                                                href={`/storage/${managingOrder.courier_receipt_path}`}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-400 text-xs font-medium inline-flex items-center gap-1 shrink-0 hover:bg-blue-500/25 transition"
+                                                            >
+                                                                <Receipt className="w-3 h-3" /> View Uploaded Receipt
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                                                {managingOrder.status !== 'shipped' && managingOrder.status !== 'completed' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleShipOrder(managingOrder.id)}
+                                                        className="flex-1 py-2 rounded-xl bg-[#D4AF5A]/20 hover:bg-[#D4AF5A]/30 border border-[#D4AF5A]/40 text-[#D4AF5A] font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
+                                                    >
+                                                        <Truck className="w-3.5 h-3.5" />
+                                                        <span>Save Drop-off Details &amp; Mark Shipped</span>
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSaveCourierExpense(managingOrder.id)}
+                                                        className="flex-1 py-2 rounded-xl bg-[#D4AF5A]/20 hover:bg-[#D4AF5A]/30 border border-[#D4AF5A]/40 text-[#D4AF5A] font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
+                                                    >
+                                                        <Receipt className="w-3.5 h-3.5" />
+                                                        <span>Update Courier Receipt &amp; Expense</span>
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
 

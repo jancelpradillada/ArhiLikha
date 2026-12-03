@@ -221,10 +221,31 @@ class MeetingAvailabilityService
             throw new \DomainException('Bookings require at least 2 hours advance notice.');
         }
 
+        // Enforce maximum 60-day advance booking window
+        if ($startDatetime->copy()->startOfDay()->gt(Carbon::today()->addDays(60))) {
+            throw new \DomainException('Bookings can only be scheduled up to 60 days in advance.');
+        }
+
+        // Enforce host's Weekly Availability Rules & operating hours
+        $weeklyRules = $this->getUserWeeklyRules($host)->keyBy('day_of_week');
+        $dayRule = $weeklyRules->get($startDatetime->dayOfWeek);
+
+        if (!$dayRule || !$dayRule['is_available']) {
+            throw new \DomainException('The host is not available for bookings on the selected day.');
+        }
+
+        $dateStr = $startDatetime->toDateString();
+        $windowStart = Carbon::parse("{$dateStr} {$dayRule['start_time']}");
+        $windowEnd = Carbon::parse("{$dateStr} {$dayRule['end_time']}");
+
+        if ($startDatetime->lt($windowStart) || $endDatetime->gt($windowEnd)) {
+            throw new \DomainException('The selected time falls outside the host\'s available operating hours.');
+        }
+
         $effectiveStart = $startDatetime->copy()->subMinutes($bufferBefore);
         $effectiveEnd = $endDatetime->copy()->addMinutes($bufferAfter);
 
-        return DB::transaction(function () use ($host, $type, $data, $startDatetime, $endDatetime, $effectiveStart, $effectiveEnd) {
+        return DB::transaction(function () use ($host, $type, $data, $dateStr, $startDatetime, $endDatetime, $effectiveStart, $effectiveEnd) {
             // Lock and check for existing overlapping bookings
             $hasConflict = MeetingBooking::where('user_id', $host->id)
                 ->whereIn('status', ['confirmed', 'pending'])
@@ -237,13 +258,19 @@ class MeetingAvailabilityService
                 throw new \DomainException('This time slot is no longer available. Please select another time.');
             }
 
-            // Check for blocked times
-            $isBlocked = MeetingBlockedTime::where('user_id', $host->id)
+            // Check for all-day or partial blocked times
+            $isAllDayBlocked = MeetingBlockedTime::where('user_id', $host->id)
+                ->where('is_all_day', true)
+                ->whereDate('start_datetime', '<=', $dateStr)
+                ->whereDate('end_datetime', '>=', $dateStr)
+                ->exists();
+
+            $isTimedBlocked = MeetingBlockedTime::where('user_id', $host->id)
                 ->where('start_datetime', '<', $effectiveEnd)
                 ->where('end_datetime', '>', $effectiveStart)
                 ->exists();
 
-            if ($isBlocked) {
+            if ($isAllDayBlocked || $isTimedBlocked) {
                 throw new \DomainException('This time slot is blocked and unavailable for booking.');
             }
 

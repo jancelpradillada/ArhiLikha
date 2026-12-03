@@ -12,7 +12,6 @@ import {
     ArrowUpRight, 
     Check, 
     UserPlus, 
-    MessageSquare, 
     Trash2,
     ShieldCheck,
     Sparkles,
@@ -216,14 +215,6 @@ export default function Network({
                                     </>
                                 )}
                             </button>
-
-                            <Link
-                                href="/dashboard/chat"
-                                className="px-4 py-2.5 rounded-xl bg-[#D4AF5A] hover:bg-[#F4D58D] text-[#0D0D0F] text-xs font-bold transition-all flex items-center gap-2 shadow-lg shadow-[#D4AF5A]/20"
-                            >
-                                <MessageSquare className="w-4 h-4" />
-                                <span>Open Messages</span>
-                            </Link>
                         </div>
                     </div>
                 </div>
@@ -615,14 +606,6 @@ export default function Network({
                                             >
                                                 <span>Profile</span>
                                                 <ExternalLink className="w-3 h-3 t-text-muted" />
-                                            </Link>
-
-                                            <Link
-                                                href={`/dashboard/chat?user=${c.id}`}
-                                                className="text-xs font-bold t-text-gold-label hover:t-text-primary bg-[#D4AF5A]/15 hover:bg-[#D4AF5A]/25 px-3 py-1.5 rounded-xl border border-[#D4AF5A]/30 transition-all flex items-center gap-1.5 shadow-sm"
-                                            >
-                                                <MessageSquare className="w-3.5 h-3.5 text-[#D4AF5A]" />
-                                                <span>Message</span>
                                             </Link>
                                         </div>
 

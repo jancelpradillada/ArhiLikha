@@ -186,5 +186,154 @@ class CardOrderShippingTest extends TestCase
         $this->assertNotNull($order->custom_logo_path);
         $this->assertStringContainsString('card_logos', $order->custom_logo_path);
     }
+
+    public function test_ordering_standard_generic_card_has_zero_customization_fee_and_omits_custom_fields()
+    {
+        Storage::fake('public');
+        Setting::set('card_customization_fee', '150');
+        Setting::set('shipping_fee_metro_manila', '100');
+        Setting::set('free_shipping_threshold', '5000');
+
+        $user = User::factory()->create(['account_type' => 'personal']);
+        $design = NfcDesign::create([
+            'name' => 'Standard Generic Card',
+            'price' => 500.00,
+            'is_active' => true,
+            'account_type' => 'personal',
+            'image_path' => '/generic.jpg',
+        ]);
+
+        $receipt = UploadedFile::fake()->image('receipt.jpg');
+
+        $response = $this->actingAs($user)->post('/dashboard/card-orders', [
+            'nfc_design_id'    => $design->id,
+            'shipping_name'    => 'Juan dela Cruz',
+            'contact_number'   => '09123456789',
+            'shipping_address' => 'Makati City, Metro Manila',
+            'shipping_region'  => 'metro_manila',
+            'is_customized'    => false,
+            'card_name'        => 'Should Not Be Engraved',
+            'payment_method'   => 'GCash',
+            'payment_proof'    => $receipt,
+        ]);
+
+        $response->assertRedirect(route('dashboard.card-orders'));
+
+        $order = CardOrder::where('user_id', $user->id)->first();
+        $this->assertNotNull($order);
+        $this->assertFalse($order->is_customized);
+        $this->assertEquals(0.00, (float)$order->customization_fee);
+        $this->assertNull($order->card_name);
+        $this->assertNull($order->custom_logo_path);
+        // Total should be 500 (card) + 100 (shipping) = 600
+        $this->assertEquals(600.00, (float)$order->amount);
+    }
+
+    public function test_ordering_customized_card_adds_admin_configured_customization_fee()
+    {
+        Storage::fake('public');
+        Setting::set('card_customization_fee', '200');
+        Setting::set('shipping_fee_metro_manila', '100');
+        Setting::set('free_shipping_threshold', '5000');
+
+        $user = User::factory()->create(['account_type' => 'personal']);
+        $design = NfcDesign::create([
+            'name' => 'Customized Silver Card',
+            'price' => 800.00,
+            'is_active' => true,
+            'account_type' => 'personal',
+            'image_path' => '/silver.jpg',
+        ]);
+
+        $receipt = UploadedFile::fake()->image('receipt.jpg');
+
+        $response = $this->actingAs($user)->post('/dashboard/card-orders', [
+            'nfc_design_id'    => $design->id,
+            'shipping_name'    => 'Maria Santos',
+            'contact_number'   => '09123456789',
+            'shipping_address' => 'Quezon City, Metro Manila',
+            'shipping_region'  => 'metro_manila',
+            'is_customized'    => true,
+            'card_name'        => 'Architect Maria Santos',
+            'payment_method'   => 'GCash',
+            'payment_proof'    => $receipt,
+        ]);
+
+        $response->assertRedirect(route('dashboard.card-orders'));
+
+        $order = CardOrder::where('user_id', $user->id)->first();
+        $this->assertNotNull($order);
+        $this->assertTrue($order->is_customized);
+        $this->assertEquals(200.00, (float)$order->customization_fee);
+        $this->assertEquals('Architect Maria Santos', $order->card_name);
+        // Total should be 800 (card) + 200 (customization) + 100 (shipping) = 1100
+        $this->assertEquals(1100.00, (float)$order->amount);
+    }
+
+    public function test_custom_engraved_card_order_persists_company_position_phone_and_email()
+    {
+        Storage::fake('public');
+        Setting::set('card_customization_fee', '150');
+        Setting::set('shipping_fee_metro_manila', '100');
+
+        $user = User::factory()->create(['account_type' => 'personal']);
+        $design = NfcDesign::create([
+            'name' => 'Signature Matte Black',
+            'price' => 1000.00,
+            'is_active' => true,
+            'account_type' => 'personal',
+            'image_path' => '/matte_black.jpg',
+        ]);
+
+        $receipt = UploadedFile::fake()->image('receipt.jpg');
+        $logo = UploadedFile::fake()->image('company_emblem.png');
+
+        $response = $this->actingAs($user)->post('/dashboard/card-orders', [
+            'nfc_design_id'       => $design->id,
+            'shipping_name'       => 'Juan dela Cruz',
+            'contact_number'      => '09123456789',
+            'shipping_address'    => 'Taguig City, Metro Manila',
+            'shipping_region'     => 'metro_manila',
+            'is_customized'       => true,
+            'card_name'           => 'Arch. Juan dela Cruz',
+            'card_company'        => 'ArhiLikha Studios',
+            'card_position'       => 'Managing Principal',
+            'card_contact_number' => '+63 917 123 4567',
+            'card_email'          => 'juan@arhilikhaph.com',
+            'custom_logo'         => $logo,
+            'payment_method'      => 'GCash',
+            'payment_proof'       => $receipt,
+        ]);
+
+        $response->assertRedirect(route('dashboard.card-orders'));
+
+        $order = CardOrder::where('user_id', $user->id)->first();
+        $this->assertNotNull($order);
+        $this->assertTrue($order->is_customized);
+        $this->assertEquals('Arch. Juan dela Cruz', $order->card_name);
+        $this->assertEquals('ArhiLikha Studios', $order->card_company);
+        $this->assertEquals('Managing Principal', $order->card_position);
+        $this->assertEquals('+63 917 123 4567', $order->card_contact_number);
+        $this->assertEquals('juan@arhilikhaph.com', $order->card_email);
+        $this->assertNotNull($order->custom_logo_path);
+        // Total = 1000 (card) + 150 (custom fee) + 100 (shipping) = 1250
+        $this->assertEquals(1250.00, (float)$order->amount);
+    }
+
+    public function test_admin_can_update_card_customization_fee_in_settings()
+    {
+        $admin = User::factory()->create([
+            'system_role' => 'admin',
+        ]);
+
+        $response = $this->actingAs($admin)->patch('/admin/settings', [
+            'card_customization_fee'    => '250',
+            'shipping_fee_metro_manila' => '120',
+            'shipping_fee_provincial'   => '200',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertEquals('250', Setting::get('card_customization_fee'));
+    }
 }
 

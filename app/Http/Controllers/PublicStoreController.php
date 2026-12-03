@@ -48,12 +48,15 @@ class PublicStoreController extends Controller
 
         return Inertia::render('Store/Show', [
             'profile' => [
-                'id'       => $user->id,
-                'name'     => $user->name,
-                'username' => $user->username,
-                'avatar'   => $user->profile_data['avatar'] ?? null,
-                'tagline'  => $user->profile_data['tagline'] ?? null,
-                'products' => $user->products,
+                'id'             => $user->id,
+                'name'           => $user->name,
+                'username'       => $user->username,
+                'avatar'         => $user->profile_data['avatar'] ?? null,
+                'tagline'        => $user->profile_data['tagline'] ?? null,
+                'nfc_active'     => $user->nfc_active,
+                'is_business'    => $user->isBusiness() || $user->isSubAccount(),
+                'products_count' => $user->products->count(),
+                'products'       => $user->products,
             ],
         ]);
     }

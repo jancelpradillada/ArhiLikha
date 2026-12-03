@@ -5,6 +5,7 @@ import { Star, CheckCircle, FileText, ShoppingCart, ShoppingBag, Target, Search,
 import { motion, AnimatePresence } from 'framer-motion';
 import PublicCardPromoModal from '@/Components/PublicCardPromoModal';
 import NfcTapBadge from '@/Components/NfcTapBadge';
+import PublicFloatingDock from '@/Components/PublicFloatingDock';
 
 /* ─────────────────────────────────────────────
    Star helpers
@@ -1580,25 +1581,19 @@ export default function StoreShow({ profile }: any) {
                 isOpen={promoOpen}
                 onClose={() => setPromoOpen(false)}
                 cardholderName={profile.name}
+                theme="dark"
             />
 
             {/* ── FLOATING DOCK NAVIGATION ──────────────────────────── */}
-            <motion.div initial={{ y: 100, opacity: 0, x: '-50%' }} animate={{ y: 0, opacity: 1, x: '-50%' }} transition={{ delay: 0.5, type: 'spring', damping: 20 }} className="floating-dock">
-                <button className="dock-item" onClick={() => window.location.href = `/p/${profile.username}`}>
-                    <span style={{ fontSize: '18px' }}><User className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span>
-                </button>
-                <button className="dock-item active">
-                    <span style={{ fontSize: '18px' }}><ShoppingBag className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span>
-                    <span>Store</span>
-                    <motion.div layoutId="dock-indicator" className="dock-indicator" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />
-                </button>
-                <button className="dock-item" onClick={() => window.location.href = `/p/${profile.username}/portfolio`}>
-                    <span style={{ fontSize: '18px' }}><FolderOpen className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span>
-                </button>
-                <button className="dock-item" onClick={() => setPromoOpen(true)} title="Get Your Smart Card">
-                    <span style={{ fontSize: '18px', color: '#f59e0b' }}><Sparkles className="inline-block w-5 h-5 mr-1 align-text-bottom" /></span>
-                </button>
-            </motion.div>
+            <PublicFloatingDock
+                username={profile.username}
+                activeTab="store"
+                showStore={true}
+                showPortfolio={Boolean(profile.nfc_active ?? true)}
+                productsCount={profile.products_count ?? profile.products?.length ?? 0}
+                theme="dark"
+                storeHref={`/p/${profile.username}/store`}
+            />
         </>
     );
 }

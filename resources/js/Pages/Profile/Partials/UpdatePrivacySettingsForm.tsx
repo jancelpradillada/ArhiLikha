@@ -20,6 +20,34 @@ interface UpdatePrivacySettingsFormProps {
     className?: string;
 }
 
+interface ToggleSwitchProps {
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    label?: string;
+}
+
+function ToggleSwitch({ checked, onChange, label }: ToggleSwitchProps) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={label}
+            onClick={() => onChange(!checked)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#D4AF5A]/50 focus:ring-offset-2 ${
+                checked ? 'bg-[#D4AF5A]' : 'bg-zinc-300 dark:bg-zinc-700'
+            }`}
+        >
+            <span
+                aria-hidden="true"
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                    checked ? 'translate-x-5' : 'translate-x-0'
+                }`}
+            />
+        </button>
+    );
+}
+
 export default function UpdatePrivacySettingsForm({ className = '' }: UpdatePrivacySettingsFormProps) {
     const user = usePage().props.auth.user as any;
     const pd = user.profile_data || {};
@@ -91,98 +119,74 @@ export default function UpdatePrivacySettingsForm({ className = '' }: UpdatePriv
 
                     {/* Toggle: Show Phone Number */}
                     <div className="p-4 rounded-2xl t-card-inner border t-border-subtle flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
                                 <Phone className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="font-bold text-xs t-text-primary">Broadcast Phone Number</div>
                                 <div className="text-[11px] t-text-muted">Display direct phone dialer and include number in vCard.</div>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => updateToggle('show_phone', !data.privacy.show_phone)}
-                            className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer ${
-                                data.privacy.show_phone ? 'bg-[#D4AF5A]' : 'bg-black/20 dark:bg-white/20'
-                            }`}
-                        >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
-                                data.privacy.show_phone ? 'translate-x-6' : 'translate-x-0'
-                            }`} />
-                        </button>
+                        <ToggleSwitch
+                            checked={data.privacy.show_phone}
+                            onChange={(val) => updateToggle('show_phone', val)}
+                            label="Broadcast Phone Number"
+                        />
                     </div>
 
                     {/* Toggle: Show Email */}
                     <div className="p-4 rounded-2xl t-card-inner border t-border-subtle flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-500 shrink-0">
                                 <Mail className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="font-bold text-xs t-text-primary">Broadcast Email Address</div>
                                 <div className="text-[11px] t-text-muted">Display direct mail button on public profile and portfolio.</div>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => updateToggle('show_email', !data.privacy.show_email)}
-                            className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer ${
-                                data.privacy.show_email ? 'bg-[#D4AF5A]' : 'bg-black/20 dark:bg-white/20'
-                            }`}
-                        >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
-                                data.privacy.show_email ? 'translate-x-6' : 'translate-x-0'
-                            }`} />
-                        </button>
+                        <ToggleSwitch
+                            checked={data.privacy.show_email}
+                            onChange={(val) => updateToggle('show_email', val)}
+                            label="Broadcast Email Address"
+                        />
                     </div>
 
                     {/* Toggle: Allow vCard Download */}
                     <div className="p-4 rounded-2xl t-card-inner border t-border-subtle flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0">
                                 <Download className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="font-bold text-xs t-text-primary">Allow 1-Tap vCard Download</div>
                                 <div className="text-[11px] t-text-muted">Allows visitors tapping your card to save your contact directly into their phonebook.</div>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => updateToggle('allow_vcard_download', !data.privacy.allow_vcard_download)}
-                            className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer ${
-                                data.privacy.allow_vcard_download ? 'bg-[#D4AF5A]' : 'bg-black/20 dark:bg-white/20'
-                            }`}
-                        >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
-                                data.privacy.allow_vcard_download ? 'translate-x-6' : 'translate-x-0'
-                            }`} />
-                        </button>
+                        <ToggleSwitch
+                            checked={data.privacy.allow_vcard_download}
+                            onChange={(val) => updateToggle('allow_vcard_download', val)}
+                            label="Allow 1-Tap vCard Download"
+                        />
                     </div>
 
                     {/* Toggle: Direct SMS / WhatsApp Messaging */}
                     <div className="p-4 rounded-2xl t-card-inner border t-border-subtle flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-500 shrink-0">
                                 <MessageSquare className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="font-bold text-xs t-text-primary">Direct SMS &amp; WhatsApp Links</div>
                                 <div className="text-[11px] t-text-muted">Allow instant SMS and messaging app launchers on your card profile.</div>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => updateToggle('allow_direct_messaging', !data.privacy.allow_direct_messaging)}
-                            className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer ${
-                                data.privacy.allow_direct_messaging ? 'bg-[#D4AF5A]' : 'bg-black/20 dark:bg-white/20'
-                            }`}
-                        >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
-                                data.privacy.allow_direct_messaging ? 'translate-x-6' : 'translate-x-0'
-                            }`} />
-                        </button>
+                        <ToggleSwitch
+                            checked={data.privacy.allow_direct_messaging}
+                            onChange={(val) => updateToggle('allow_direct_messaging', val)}
+                            label="Direct SMS & WhatsApp Links"
+                        />
                     </div>
                 </div>
 
@@ -193,50 +197,38 @@ export default function UpdatePrivacySettingsForm({ className = '' }: UpdatePriv
 
                     {/* Toggle: Search Engine Indexing */}
                     <div className="p-4 rounded-2xl t-card-inner border t-border-subtle flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
                                 <Globe className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="font-bold text-xs t-text-primary">Search Engine Visibility (SEO)</div>
                                 <div className="text-[11px] t-text-muted">Allow Google &amp; search engines to index your public portfolio. Turn off for private unlisted use.</div>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => updateToggle('search_engine_index', !data.privacy.search_engine_index)}
-                            className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer ${
-                                data.privacy.search_engine_index ? 'bg-[#D4AF5A]' : 'bg-black/20 dark:bg-white/20'
-                            }`}
-                        >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
-                                data.privacy.search_engine_index ? 'translate-x-6' : 'translate-x-0'
-                            }`} />
-                        </button>
+                        <ToggleSwitch
+                            checked={data.privacy.search_engine_index}
+                            onChange={(val) => updateToggle('search_engine_index', val)}
+                            label="Search Engine Visibility (SEO)"
+                        />
                     </div>
 
                     {/* Toggle: Require Lead Capture Before Full Case Studies */}
                     <div className="p-4 rounded-2xl t-card-inner border t-border-subtle flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-500 shrink-0">
                                 <Lock className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="font-bold text-xs t-text-primary">Lead Capture Gate for Case Studies</div>
                                 <div className="text-[11px] t-text-muted">Require prospective clients to enter their name &amp; email before unlocking full portfolio deliverables.</div>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => updateToggle('require_lead_capture', !data.privacy.require_lead_capture)}
-                            className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer ${
-                                data.privacy.require_lead_capture ? 'bg-[#D4AF5A]' : 'bg-black/20 dark:bg-white/20'
-                            }`}
-                        >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
-                                data.privacy.require_lead_capture ? 'translate-x-6' : 'translate-x-0'
-                            }`} />
-                        </button>
+                        <ToggleSwitch
+                            checked={data.privacy.require_lead_capture}
+                            onChange={(val) => updateToggle('require_lead_capture', val)}
+                            label="Lead Capture Gate for Case Studies"
+                        />
                     </div>
                 </div>
 

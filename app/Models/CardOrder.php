@@ -15,10 +15,14 @@ class CardOrder extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'shipped_at'   => 'datetime',
-        'delivered_at' => 'datetime',
-        'amount'       => 'decimal:2',
-        'shipping_fee' => 'decimal:2',
+        'shipped_at'           => 'datetime',
+        'delivered_at'         => 'datetime',
+        'acknowledged_at'      => 'datetime',
+        'amount'               => 'decimal:2',
+        'shipping_fee'         => 'decimal:2',
+        'actual_shipping_cost' => 'decimal:2',
+        'customization_fee'    => 'decimal:2',
+        'is_customized'        => 'boolean',
     ];
 
     public function user(): BelongsTo

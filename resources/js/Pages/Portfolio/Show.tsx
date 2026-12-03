@@ -1,11 +1,12 @@
-import { Head, Link } from '@inertiajs/react';
-import { Portfolio, LayoutConfig } from '@/types';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { Portfolio, LayoutConfig, PageProps } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { Sun, Moon, Hammer, Target, Eye, Trophy, MapPin, Clock, Building, Building2, Users, Mail, Phone, User, Handshake, FolderOpen, ShoppingBag, Sparkles, FileText, ExternalLink, Calendar, TrendingUp, Quote, LayoutGrid, Rows3, ChevronDown, ChevronRight, ArrowLeft, Globe, Languages, Cpu, CreditCard, MessageCircle, BookOpen, Briefcase, Download, Send, Check, CheckCircle2, AlertCircle } from 'lucide-react';
 import PublicCardPromoModal from '@/Components/PublicCardPromoModal';
 import NfcTapBadge from '@/Components/NfcTapBadge';
+import PublicFloatingDock from '@/Components/PublicFloatingDock';
 
 interface RepresentativeInfo {
     id: number;
@@ -57,6 +58,9 @@ interface PortfolioShowProps {
         phone?: string;
         tagline?: string;
         has_system_access: boolean;
+        nfc_active?: boolean;
+        has_store?: boolean;
+        products_count?: number;
         is_business?: boolean;
         is_main_business?: boolean;
         is_sub_account?: boolean;
@@ -69,6 +73,8 @@ interface PortfolioShowProps {
 }
 
 export default function PortfolioShow({ profile, representative, business, team_members, portfolio, parent_portfolio }: PortfolioShowProps) {
+    const { platform_settings } = usePage<PageProps>().props;
+    const isStoreEnabled = platform_settings?.store_enabled !== false;
     const actualPortfolio = parent_portfolio || portfolio;
     const initialViewMode = (actualPortfolio?.custom_data?.layout_type as 'signature' | 'editorial' | 'grid') || 'grid';
 
@@ -4772,40 +4778,20 @@ export default function PortfolioShow({ profile, representative, business, team_
                 isOpen={promoOpen}
                 onClose={() => setPromoOpen(false)}
                 cardholderName={actualRepresentative.name}
+                theme={theme}
             />
 
             {/* ── FLOATING DOCK NAVIGATION (Smart Scroll Responsive) ─────────── */}
-            <motion.div
-                initial={{ y: 100, opacity: 0, x: '-50%' }}
-                animate={{ y: dockVisible ? 0 : 100, opacity: dockVisible ? 1 : 0, x: '-50%' }}
-                transition={{ duration: 0.28, ease: 'easeOut' }}
-                className="floating-dock"
-                role="navigation"
-                aria-label="Portfolio Floating Dock"
-            >
-                <Link href={`/p/${profile.username}`} className="dock-item" aria-label={isBusinessAccount ? "Back to Corporate Profile" : "Back to Digital Profile"} title={isBusinessAccount ? "Back to Corporate Profile" : "Back to Digital Profile"}>
-                    {isBusinessAccount ? <Building2 className="w-4 h-4 shrink-0" /> : <User className="w-4 h-4 shrink-0" />}
-                    <span>{isBusinessAccount ? 'Corporate' : 'Profile'}</span>
-                </Link>
-                {(profile as any).has_store && (
-                    <Link href={`/p/${profile.username}?tab=store`} className="dock-item" aria-label="Store" title="Store">
-                        <ShoppingBag className="w-4 h-4 shrink-0" />
-                        <span>Store</span>
-                    </Link>
-                )}
-                <button
-                    type="button"
-                    onClick={() => navigateToSubpage('hub')}
-                    className="dock-item active"
-                    aria-current="page"
-                >
-                    <FolderOpen className="w-4 h-4 shrink-0 text-[#C9A227]" />
-                    <span>Portfolio</span>
-                    <motion.div layoutId="dock-indicator" className="dock-indicator" transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
-                        <span className="absolute top-1.5 right-2 w-1.5 h-1.5 rounded-full bg-[#C9A227]" />
-                    </motion.div>
-                </button>
-            </motion.div>
+            <PublicFloatingDock
+                username={profile.username}
+                activeTab="portfolio"
+                showStore={Boolean(isStoreEnabled && isBusinessAccount && (profile.nfc_active ?? true))}
+                showPortfolio={true}
+                productsCount={profile.products_count ?? 0}
+                theme={theme}
+                visible={dockVisible}
+                onSelectPortfolio={() => navigateToSubpage('hub')}
+            />
         </>
     );
 }

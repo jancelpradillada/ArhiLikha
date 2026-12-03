@@ -264,6 +264,13 @@ class PublicProfileController extends Controller
             abort(404, 'This portfolio is currently unavailable.');
         }
 
+        $productsCount = 0;
+        if ($user->isSubAccount() && isset($parent) && $parent && $parent->isBusiness()) {
+            $productsCount = $parent->products()->count();
+        } elseif ($user->isBusiness()) {
+            $productsCount = $user->products()->count();
+        }
+
         return Inertia::render('Portfolio/Show', [
             'profile' => [
                 'id'                => $user->id,
@@ -273,6 +280,9 @@ class PublicProfileController extends Controller
                 'avatar'            => $user->profile_data['avatar'] ?? null,
                 'tagline'           => $user->profile_data['tagline'] ?? null,
                 'has_system_access' => true,
+                'nfc_active'        => $user->nfc_active,
+                'has_store'         => $productsCount > 0,
+                'products_count'    => $productsCount,
                 'is_business'       => $user->isBusiness(),
                 'is_main_business'  => $user->isParent(),
                 'is_sub_account'    => $user->isSubAccount(),

@@ -24,9 +24,18 @@ class DashboardController extends Controller
         $last30 = Carbon::now()->subDays(30);
 
         // ── Revenue ────────────────────────────────────────────────────────────
-        $cardOrderRevenue     = CardOrder::where('payment_status', 'paid')->sum('amount');
-        $cardOrderRevenue30d  = CardOrder::where('payment_status', 'paid')
-                                         ->where('updated_at', '>=', $last30)->sum('amount');
+        $cardOrderRevenue    = (float) CardOrder::where('payment_status', 'paid')
+            ->sum(\Illuminate\Support\Facades\DB::raw('amount + COALESCE(shipping_fee, 0)'));
+        $cardOrderRevenue30d = (float) CardOrder::where('payment_status', 'paid')
+            ->where('updated_at', '>=', $last30)
+            ->sum(\Illuminate\Support\Facades\DB::raw('amount + COALESCE(shipping_fee, 0)'));
+
+        $storeRevenue        = (float) \App\Models\Order::where('payment_status', 'paid')->sum('total');
+        $storeRevenue30d     = (float) \App\Models\Order::where('payment_status', 'paid')
+            ->where('updated_at', '>=', $last30)
+            ->sum('total');
+
+        $totalRevenue        = $cardOrderRevenue + $storeRevenue;
 
         // ── User Breakdown ─────────────────────────────────────────────────────
         $totalUsers     = User::where('system_role', 'user')->count();
@@ -88,7 +97,8 @@ class DashboardController extends Controller
             ]);
 
         // ── Commercial & Health Metrics ─────────────────────────────────────
-        $aov                = $ordersPaid > 0 ? round($cardOrderRevenue / $ordersPaid, 2) : 0;
+        $totalPaidOrders    = $ordersPaid + (int) \App\Models\Order::where('payment_status', 'paid')->count();
+        $aov                = $totalPaidOrders > 0 ? round($totalRevenue / $totalPaidOrders, 2) : 0;
         $nfcPenetrationRate = $totalUsers > 0 ? round(($nfcActiveUsers / $totalUsers) * 100, 1) : 0;
         $conversionRate     = $profileViews > 0 ? round(($vcardDownloads / $profileViews) * 100, 1) : 0;
 
@@ -117,17 +127,15 @@ class DashboardController extends Controller
                 'products'             => $productsCount,
                 'pending_reports'      => $pendingReports,
                 'total_reports'        => $totalReports,
-                // legacy key kept for any old reference
-                'active_subscriptions' => $ordersPaid,
                 'total_products'       => $productsCount,
             ],
             'financials' => [
                 'card_order_revenue'    => $cardOrderRevenue,
                 'card_order_revenue_30d'=> $cardOrderRevenue30d,
-                'total_revenue'         => $cardOrderRevenue,
+                'store_revenue'         => $storeRevenue,
+                'store_revenue_30d'     => $storeRevenue30d,
+                'total_revenue'         => $totalRevenue,
                 'aov'                   => $aov,
-                // legacy key
-                'subscription_revenue'  => 0,
             ],
             'recent_orders' => $recentOrders,
             'recent_users'  => $recentUsers,

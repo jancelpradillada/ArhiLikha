@@ -15,13 +15,14 @@ class AnalyticsEnhancementTest extends TestCase
 
     public function test_analytics_dashboard_renders_for_authenticated_user()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['nfc_active' => true]);
 
         $response = $this->actingAs($user)->get(route('dashboard.analytics'));
 
         $response->assertStatus(200);
         $response->assertInertia(fn ($page) => $page
             ->component('Dashboard/Analytics')
+            ->where('has_system_access', true)
             ->has('chartLabels')
             ->has('chartData')
             ->has('metrics')
@@ -29,11 +30,26 @@ class AnalyticsEnhancementTest extends TestCase
         );
     }
 
+    public function test_analytics_is_locked_for_user_without_system_access()
+    {
+        $user = User::factory()->create(['nfc_active' => false]);
+
+        $response = $this->actingAs($user)->get(route('dashboard.analytics'));
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn ($page) => $page
+            ->component('Dashboard/Analytics')
+            ->where('has_system_access', false)
+            ->where('topLocations', [])
+            ->where('metrics.total_views', 0)
+        );
+    }
+
     public function test_analytics_respects_store_disabled_setting()
     {
         Setting::set('store_enabled', 'false');
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['nfc_active' => true]);
 
         // Create an order
         Order::create([
@@ -60,7 +76,7 @@ class AnalyticsEnhancementTest extends TestCase
 
     public function test_analytics_supports_custom_date_range()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['nfc_active' => true]);
 
         $startDate = now()->subDays(10)->format('Y-m-d');
         $endDate   = now()->subDays(2)->format('Y-m-d');
@@ -82,7 +98,7 @@ class AnalyticsEnhancementTest extends TestCase
 
     public function test_visitor_can_share_location_and_updates_profile_hit()
     {
-        $cardOwner = User::factory()->create(['username' => 'cardowner']);
+        $cardOwner = User::factory()->create(['username' => 'cardowner', 'nfc_active' => true]);
 
         // First, visitor visits public profile
         $this->get(route('public.profile', ['username' => 'cardowner']))

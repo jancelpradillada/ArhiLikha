@@ -14,21 +14,38 @@ import {
     ExternalLink, 
     Sparkles,
     Save,
-    Check
+    Check,
+    Zap,
+    CreditCard,
+    Truck
 } from 'lucide-react';
 
 interface CardSetupProps {
     user: any;
     card?: any;
+    order?: any;
+    is_delivered?: boolean;
     public_url: string;
     activation_code?: string;
 }
 
-export default function CardSetup({ user, card, public_url }: CardSetupProps) {
+export default function CardSetup({ user, card, order, is_delivered, public_url, activation_code }: CardSetupProps) {
     const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const initialStep = searchParams ? parseInt(searchParams.get('step') || '1', 10) : 1;
     const [currentStep, setCurrentStep] = useState(initialStep >= 1 && initialStep <= 6 ? initialStep : 1);
     const [cardTapSuccess, setCardTapSuccess] = useState(false);
+
+    const isCardActive = Boolean(card?.is_active || card?.status === 'active' || user?.nfc_active);
+    const isDelivered = Boolean(
+        is_delivered || 
+        order?.status === 'delivered' || 
+        order?.status === 'completed' || 
+        Boolean(order?.delivered_at) ||
+        card?.status === 'awaiting_activation' ||
+        card?.status === 'delivered'
+    );
+    const token = card?.activation_code || card?.activation_token || activation_code;
+    const activationUrl = token ? `/activate-card/${token}` : '/dashboard/card-orders';
 
     const { data, setData, post, processing, recentlySuccessful } = useForm({
         tagline: user.profile_data?.tagline || '',
@@ -44,13 +61,21 @@ export default function CardSetup({ user, card, public_url }: CardSetupProps) {
         });
     };
 
+    const hasOrder = Boolean((order && order.status !== 'cancelled' && order.status !== 'failed') || card);
+
     const steps = [
         { id: 1, title: 'Profile Information', icon: User, desc: 'Your public name, headline, avatar, and introduction.' },
         { id: 2, title: 'Contact Information', icon: Mail, desc: 'Direct phone, email, WhatsApp, and social reach.' },
         { id: 3, title: 'Professional & Work', icon: Briefcase, desc: 'Highlight services, skillset, and showcase gallery.' },
         { id: 4, title: 'Payment & QR Vault', icon: QrCode, desc: 'GCash, Maya, and custom payment QR codes for instant transactions.' },
         { id: 5, title: 'Public Presence', icon: Globe, desc: 'Preview your live public profile and custom brand appearance.' },
-        { id: 6, title: 'Test Physical Card', icon: SmartphoneNfc, desc: 'Confirm hardware tap response on your mobile device.' },
+        isCardActive
+            ? { id: 6, title: 'Test Physical Card', icon: SmartphoneNfc, desc: 'Confirm hardware tap response on your mobile device.' }
+            : isDelivered
+                ? { id: 6, title: 'Card Activation', icon: Zap, desc: 'Activate your delivered physical smart card.' }
+                : hasOrder
+                    ? { id: 6, title: 'Card In Transit / Production', icon: Truck, desc: 'Your smart card is being manufactured or shipped.' }
+                    : { id: 6, title: 'Order Card Now', icon: CreditCard, desc: 'Order your physical ArhiLikha NFC Smart Card.' },
     ];
 
     return (
@@ -65,14 +90,36 @@ export default function CardSetup({ user, card, public_url }: CardSetupProps) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative z-10">
                         <div className="space-y-2">
                             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF5A]/20 border border-[#D4AF5A]/40 text-[#8C6D23] dark:text-[#D4AF5A] text-xs font-bold uppercase tracking-wider">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                <span>Card Successfully Activated</span>
+                                {isCardActive ? (
+                                    <>
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                        <span>Card Successfully Activated</span>
+                                    </>
+                                ) : isDelivered ? (
+                                    <>
+                                        <Zap className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
+                                        <span>Physical Card Delivered • Ready for Activation</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Sparkles className="w-3.5 h-3.5 text-[#D4AF5A]" />
+                                        <span>Digital Identity &amp; Card Setup</span>
+                                    </>
+                                )}
                             </div>
                             <h1 className="text-2xl sm:text-3xl font-black t-text-primary tracking-tight">
-                                Welcome to Your Digital Identity
+                                {isCardActive 
+                                    ? 'Welcome to Your Digital Identity' 
+                                    : isDelivered 
+                                        ? 'Your Physical Card Has Arrived' 
+                                        : 'Personalize Your Digital Profile'}
                             </h1>
                             <p className="text-xs sm:text-sm t-text-secondary max-w-xl leading-relaxed">
-                                Your physical NFC card is active and operational. Complete these quick steps to customize what people see when they tap or scan your card.
+                                {isCardActive
+                                    ? 'Your physical NFC card is active and operational. Complete these quick steps to customize what people see when they tap or scan your card.'
+                                    : isDelivered
+                                        ? 'Your ArhiLikha physical card delivery is complete! Review your details below and activate your hardware token in Step 6 to start tapping.'
+                                        : 'Configure your profile details and showcase presence before your physical card package arrives.'}
                             </p>
                         </div>
 
@@ -323,37 +370,161 @@ export default function CardSetup({ user, card, public_url }: CardSetupProps) {
                         )}
 
                         {currentStep === 6 && (
-                            <div className="space-y-6 text-center py-6">
-                                <div className="relative inline-flex items-center justify-center">
-                                    <div className="w-20 h-20 rounded-full bg-[#D4AF5A]/15 border border-[#D4AF5A]/40 flex items-center justify-center text-[#8C6D23] dark:text-[#D4AF5A] shadow-[0_0_30px_rgba(212,175,90,0.25)]">
-                                        <SmartphoneNfc className="w-10 h-10 animate-pulse" />
+                            isCardActive ? (
+                                <div className="space-y-6 text-center py-6">
+                                    <div className="relative inline-flex items-center justify-center">
+                                        <div className="w-20 h-20 rounded-full bg-[#D4AF5A]/15 border border-[#D4AF5A]/40 flex items-center justify-center text-[#8C6D23] dark:text-[#D4AF5A] shadow-[0_0_30px_rgba(212,175,90,0.25)]">
+                                            <SmartphoneNfc className="w-10 h-10 animate-pulse" />
+                                        </div>
+                                    </div>
+                                    <div className="max-w-md mx-auto space-y-2">
+                                        <h3 className="text-xl font-black t-text-primary">Tap Your Physical Card</h3>
+                                        <p className="text-xs t-text-secondary leading-relaxed">
+                                            Hold your ArhiLikha Smart Card against the back of your smartphone (near the camera module on iPhone, or center back on Android) to test instant contact sharing.
+                                        </p>
+                                    </div>
+
+                                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setCardTapSuccess(true)}
+                                            className="px-5 py-3 rounded-2xl t-bg-subtle hover:t-bg-soft t-text-primary text-xs font-semibold border t-border transition-all cursor-pointer shadow-xs"
+                                        >
+                                            {cardTapSuccess ? '✓ Card Responded Successfully' : 'Test Tap Simulation'}
+                                        </button>
+
+                                        <Link
+                                            href="/dashboard"
+                                            className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#D4AF5A] hover:bg-[#E8CB87] text-[#0D0D12] font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                                        >
+                                            <Sparkles className="w-4 h-4" />
+                                            <span>Complete &amp; Go to Dashboard</span>
+                                        </Link>
                                     </div>
                                 </div>
-                                <div className="max-w-md mx-auto space-y-2">
-                                    <h3 className="text-xl font-black t-text-primary">Tap Your Physical Card</h3>
-                                    <p className="text-xs t-text-secondary leading-relaxed">
-                                        Hold your ArhiLikha Smart Card against the back of your smartphone (near the camera module on iPhone, or center back on Android) to test instant contact sharing.
+                            ) : isDelivered ? (
+                                <div className="space-y-6 text-center py-6">
+                                    <div className="relative inline-flex items-center justify-center">
+                                        <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-500/20 to-[#D4AF5A]/30 border border-[#D4AF5A]/50 flex items-center justify-center text-[#8C6D23] dark:text-[#D4AF5A] shadow-[0_0_35px_rgba(212,175,90,0.35)]">
+                                            <Zap className="w-10 h-10 text-[#D4AF5A] animate-pulse" />
+                                        </div>
+                                    </div>
+                                    <div className="max-w-md mx-auto space-y-2">
+                                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
+                                            <CheckCircle2 className="w-3.5 h-3.5" />
+                                            <span>Package Delivered &amp; Ready</span>
+                                        </div>
+                                        <h3 className="text-xl sm:text-2xl font-black t-text-primary">
+                                            Activate Your Physical Card
+                                        </h3>
+                                        <p className="text-xs t-text-secondary leading-relaxed">
+                                            Your physical smart card has arrived! Activate it now to instantly bind the physical NFC chip and encrypted QR to your live public profile.
+                                        </p>
+                                    </div>
+
+                                    {(card?.card_label || order?.id) && (
+                                        <div className="max-w-sm mx-auto p-4 rounded-2xl t-card-inner border t-border-subtle text-left flex items-center justify-between">
+                                            <div>
+                                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C6D23] dark:text-[#D4AF5A]">Hardware Unit</span>
+                                                <div className="font-bold text-xs t-text-primary mt-0.5">{card?.card_label || order?.card_name || 'ArhiLikha NFC Smart Card'}</div>
+                                                {order?.id && (
+                                                    <span className="text-[11px] t-text-muted">Order #{order.id}</span>
+                                                )}
+                                            </div>
+                                            <div className="px-2.5 py-1 rounded-lg bg-[#D4AF5A]/15 border border-[#D4AF5A]/30 text-[#8C6D23] dark:text-[#D4AF5A] text-[10px] font-bold">
+                                                Awaiting Activation
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                                        <Link
+                                            href={activationUrl}
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:from-[#E8CB87] hover:to-[#FBE7B5] text-[#0D0D12] font-black text-xs uppercase tracking-wider transition-all shadow-lg active:scale-95 cursor-pointer"
+                                        >
+                                            <Zap className="w-4 h-4 fill-current" />
+                                            <span>Activate Smart Card Now</span>
+                                        </Link>
+
+                                        <Link
+                                            href="/dashboard"
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl t-bg-subtle hover:t-bg-soft border t-border t-text-primary font-bold text-xs transition-all cursor-pointer shadow-xs"
+                                        >
+                                            <span>Skip to Dashboard</span>
+                                        </Link>
+                                    </div>
+
+                                    <p className="text-[11px] t-text-muted max-w-xs mx-auto">
+                                        Tip: You can also tap your physical card against the top of your phone right now to launch instant activation.
                                     </p>
                                 </div>
+                            ) : hasOrder ? (
+                                <div className="space-y-6 text-center py-6">
+                                    <div className="relative inline-flex items-center justify-center">
+                                        <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-500/20 to-[#D4AF5A]/30 border border-[#D4AF5A]/50 flex items-center justify-center text-[#8C6D23] dark:text-[#D4AF5A] shadow-[0_0_35px_rgba(212,175,90,0.35)]">
+                                            <Truck className="w-10 h-10 text-[#D4AF5A] animate-pulse" />
+                                        </div>
+                                    </div>
+                                    <div className="max-w-md mx-auto space-y-2">
+                                        <h3 className="text-xl sm:text-2xl font-black t-text-primary">
+                                            Card In Production / Transit
+                                        </h3>
+                                        <p className="text-xs t-text-secondary leading-relaxed">
+                                            Your physical smart card is currently being prepared and delivered. Card activation will become available as soon as your package arrives.
+                                        </p>
+                                    </div>
 
-                                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setCardTapSuccess(true)}
-                                        className="px-5 py-3 rounded-2xl t-bg-subtle hover:t-bg-soft t-text-primary text-xs font-semibold border t-border transition-all cursor-pointer shadow-xs"
-                                    >
-                                        {cardTapSuccess ? '✓ Card Responded Successfully' : 'Test Tap Simulation'}
-                                    </button>
+                                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                                        <Link
+                                            href="/dashboard/card-orders"
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:from-[#E8CB87] hover:to-[#FBE7B5] text-[#0D0D12] font-black text-xs uppercase tracking-wider transition-all shadow-lg active:scale-95 cursor-pointer"
+                                        >
+                                            <Truck className="w-4 h-4" />
+                                            <span>Track Order Progress</span>
+                                        </Link>
 
-                                    <Link
-                                        href="/dashboard"
-                                        className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#D4AF5A] hover:bg-[#E8CB87] text-[#0D0D12] font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
-                                    >
-                                        <Sparkles className="w-4 h-4" />
-                                        <span>Complete &amp; Go to Dashboard</span>
-                                    </Link>
+                                        <Link
+                                            href="/dashboard"
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl t-bg-subtle hover:t-bg-soft border t-border t-text-primary font-bold text-xs transition-all cursor-pointer shadow-xs"
+                                        >
+                                            <span>Back to Dashboard</span>
+                                        </Link>
+                                    </div>
                                 </div>
-                            </div>
+                            ) : (
+                                <div className="space-y-6 text-center py-6">
+                                    <div className="relative inline-flex items-center justify-center">
+                                        <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-500/20 to-[#D4AF5A]/30 border border-[#D4AF5A]/50 flex items-center justify-center text-[#8C6D23] dark:text-[#D4AF5A] shadow-[0_0_35px_rgba(212,175,90,0.35)]">
+                                            <CreditCard className="w-10 h-10 text-[#D4AF5A]" />
+                                        </div>
+                                    </div>
+                                    <div className="max-w-md mx-auto space-y-2">
+                                        <h3 className="text-xl sm:text-2xl font-black t-text-primary">
+                                            Order Your Physical Smart Card
+                                        </h3>
+                                        <p className="text-xs t-text-secondary leading-relaxed">
+                                            You haven't ordered your physical ArhiLikha NFC Smart Card yet. Get your custom card to begin sharing your digital identity with a single tap.
+                                        </p>
+                                    </div>
+
+                                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                                        <Link
+                                            href="/dashboard/card-orders"
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#D4AF5A] to-[#F4D58D] hover:from-[#E8CB87] hover:to-[#FBE7B5] text-[#0D0D12] font-black text-xs uppercase tracking-wider transition-all shadow-lg active:scale-95 cursor-pointer"
+                                        >
+                                            <CreditCard className="w-4 h-4" />
+                                            <span>Order Card Now</span>
+                                        </Link>
+
+                                        <Link
+                                            href="/dashboard"
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl t-bg-subtle hover:t-bg-soft border t-border t-text-primary font-bold text-xs transition-all cursor-pointer shadow-xs"
+                                        >
+                                            <span>Back to Dashboard</span>
+                                        </Link>
+                                    </div>
+                                </div>
+                            )
                         )}
                     </div>
 

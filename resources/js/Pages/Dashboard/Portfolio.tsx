@@ -559,8 +559,8 @@ export default function PortfolioDashboard({ portfolio, templates }: PortfolioDa
                                 </>
                             ) : (
                                 <>
-                                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
-                                    <span className="text-amber-400">Preview Mode Only</span>
+                                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
+                                    <span className="text-amber-700 dark:text-amber-400 font-semibold">Preview Mode Only</span>
                                 </>
                             )}
                         </div>
@@ -573,33 +573,33 @@ export default function PortfolioDashboard({ portfolio, templates }: PortfolioDa
 
                 {/* ── NOTIFICATIONS & WARNINGS ───────────────────────────────── */}
                 {!canPublish && (
-                    <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-3">
-                        <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0" />
-                        <div>
-                            <span className="font-bold">Preview Mode:</span> You can build, configure, and save your portfolio anytime. It will become publicly visible once you activate your NFC card or subscribe.
+                    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-3 shadow-sm">
+                        <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                        <div className="leading-relaxed">
+                            <span className="font-bold text-amber-950 dark:text-amber-100">Preview Mode:</span> You can build, configure, and save your portfolio anytime. It will become publicly visible once you activate your NFC card or subscribe.
                         </div>
                     </div>
                 )}
 
                 {user?.parent_id && (
-                    <div className="p-4 rounded-2xl bg-[#7C3AED]/15 border border-[#7C3AED]/30 text-[#C4B5FD] text-xs flex items-center gap-3">
-                        <Building2 className="w-5 h-5 text-[#A78BFA] flex-shrink-0" />
-                        <div>
-                            <span className="font-bold">Business Representative Account:</span> Your portfolio automatically synchronizes your representative bio with your parent organization's commercial projects and milestones.
+                    <div className="p-4 rounded-2xl bg-purple-50 dark:bg-[#7C3AED]/15 border border-purple-200 dark:border-[#7C3AED]/30 text-purple-900 dark:text-[#C4B5FD] text-xs flex items-center gap-3 shadow-sm">
+                        <Building2 className="w-5 h-5 text-purple-600 dark:text-[#A78BFA] flex-shrink-0" />
+                        <div className="leading-relaxed">
+                            <span className="font-bold text-purple-950 dark:text-purple-100">Business Representative Account:</span> Your portfolio automatically synchronizes your representative bio with your parent organization's commercial projects and milestones.
                         </div>
                     </div>
                 )}
 
                 {error && (
-                    <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-3">
-                        <AlertTriangle className="w-5 h-5 text-rose-400 flex-shrink-0" />
+                    <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-900 dark:text-rose-300 text-xs flex items-center gap-3 shadow-sm">
+                        <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
                         <span className="font-semibold">{error}</span>
                     </div>
                 )}
 
                 {saved && (
-                    <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-3">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                    <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-300 text-xs flex items-center gap-3 shadow-sm">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                         <span className="font-semibold">{saveSuccessMessage}</span>
                     </div>
                 )}
